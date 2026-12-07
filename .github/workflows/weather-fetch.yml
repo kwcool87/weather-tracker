@@ -70,6 +70,10 @@ jobs:
           BAM_PASSWORD: ${{ secrets.BAM_PASSWORD }}
         run: python fetch_weather.py
 
+      - name: Generate blended custom forecast
+        if: steps.check.outputs.already_ran != 'true'
+        run: python custom_forecast.py
+
       - name: Commit and push updated data
         if: steps.check.outputs.already_ran != 'true'
         run: |
