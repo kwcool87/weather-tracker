@@ -49,15 +49,65 @@ DATA_ROOT = ROOT / "data"
 # idx strings differ by model (GFS uses :TMP:2 m above ground:, HRRR
 # the same spelling, NBM slightly different in some messages) — we
 # standardise so downstream code never branches on idx text.
+#
+# `plausible_range` is used by acquisition integrity checks. Any value
+# outside the physical range flags the fetch as corrupt (we've seen
+# idx-offset arithmetic errors silently return garbage before).
 STANDARD_VARIABLES = {
-    "TMP_2m":    {"idx_var": "TMP", "idx_level": "2 m above ground",
-                  "units": "K", "description": "2-metre temperature"},
-    # Add as acquisition expands:
-    # "APCP_srf": {"idx_var": "APCP", "idx_level": "surface", "units": "kg/m^2",
-    #              "description": "accumulated precipitation"},
-    # "DPT_2m":  {"idx_var": "DPT",  "idx_level": "2 m above ground", "units": "K"},
-    # "UGRD_10m","VGRD_10m","TCDC_...","CAPE_srf", etc.
+    "TMP_2m": {
+        "idx_var": "TMP", "idx_level": "2 m above ground",
+        "units": "K", "description": "2-metre air temperature",
+        "plausible_range": (200.0, 330.0),       # -73°C to +57°C
+    },
+    "DPT_2m": {
+        "idx_var": "DPT", "idx_level": "2 m above ground",
+        "units": "K", "description": "2-metre dew point",
+        "plausible_range": (180.0, 310.0),
+    },
+    "UGRD_10m": {
+        "idx_var": "UGRD", "idx_level": "10 m above ground",
+        "units": "m/s", "description": "10-m east-west wind",
+        "plausible_range": (-80.0, 80.0),
+    },
+    "VGRD_10m": {
+        "idx_var": "VGRD", "idx_level": "10 m above ground",
+        "units": "m/s", "description": "10-m north-south wind",
+        "plausible_range": (-80.0, 80.0),
+    },
+    "PWAT_atm": {
+        "idx_var": "PWAT", "idx_level": "entire atmosphere (considered as a single layer)",
+        "units": "kg/m^2", "description": "precipitable water (total column)",
+        "plausible_range": (0.0, 100.0),
+    },
+    "CAPE_srf": {
+        "idx_var": "CAPE", "idx_level": "surface",
+        "units": "J/kg", "description": "surface-based CAPE",
+        "plausible_range": (0.0, 8000.0),
+    },
+    "TCDC_atm": {
+        "idx_var": "TCDC", "idx_level": "entire atmosphere",
+        "units": "%", "description": "total cloud cover",
+        "plausible_range": (0.0, 100.0),
+    },
+    # Precipitation accumulation is handled specially: HRRR stores a
+    # cumulative APCP since model init; GFS stores step-range values.
+    # Store the raw value as-fetched; aggregation is a downstream step.
+    "APCP_srf": {
+        "idx_var": "APCP", "idx_level": "surface",
+        "units": "kg/m^2",
+        "description": "accumulated precipitation (model-specific accumulation window)",
+        "plausible_range": (0.0, 500.0),
+    },
 }
+
+
+def plausible(variable: str, value: float) -> bool:
+    """Return True if `value` is within the declared plausible_range."""
+    spec = STANDARD_VARIABLES.get(variable)
+    if not spec or value is None:
+        return False
+    lo, hi = spec["plausible_range"]
+    return lo <= value <= hi
 
 
 def _month_key(iso_datetime: str) -> str:
@@ -162,3 +212,34 @@ def read_dedup(model: str, month: str) -> list[dict]:
         k = (r["station_id"], r["model"], r["init_datetime"], r["fxx"], r["variable"])
         keyed[k] = r
     return list(keyed.values())
+
+
+def existing_keys(model: str, year_month: str | None = None) -> set[tuple]:
+    """
+    Return the set of (station_id, model, init_datetime, fxx, variable)
+    tuples already present in this model's JSONL store. Used by the
+    acquisition driver to skip work that's already done (resumability).
+
+    year_month: restrict to a single YYYY-MM month; None scans all.
+    """
+    model_dir = DATA_ROOT / model
+    if not model_dir.exists():
+        return set()
+    files = sorted(model_dir.glob("*.jsonl"))
+    if year_month:
+        files = [f for f in files if f.stem == year_month]
+    keys = set()
+    for p in files:
+        for line in p.read_text().splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            keys.add((
+                r.get("station_id"), r.get("model"),
+                r.get("init_datetime"), r.get("fxx"), r.get("variable"),
+            ))
+    return keys
