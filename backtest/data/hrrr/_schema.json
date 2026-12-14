@@ -1,0 +1,17 @@
+{
+  "model": "hrrr",
+  "standard_variables": {
+    "TMP_2m": {
+      "idx_var": "TMP",
+      "idx_level": "2 m above ground",
+      "units": "K",
+      "description": "2-metre temperature"
+    }
+  },
+  "schema_generated_at": "2026-12-14T14:08:57.044192+00:00",
+  "notes": [
+    "Each JSONL line is one observation of (station, init, fxx, variable).",
+    "Deduplicate on (station_id, model, init_datetime, fxx, variable); later writes win.",
+    "Units are raw-model: Kelvin for temperature, kg/m\u00b2 for precip accumulation. Convert at analysis time, not at persistence time, so the archive stays close to the source."
+  ]
+}
