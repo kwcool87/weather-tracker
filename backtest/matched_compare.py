@@ -159,10 +159,21 @@ PAIRS = [
     # Mean vs median bias
     ("v3_biasskill_ind",  "v3m_medianbias_ind"),
     ("v3_biasskill_enh",  "v3m_medianbias_enh"),
+    # CONDITIONAL vs unconditional bias — the main research question
+    # introduced in this iteration. Does ridge regression on
+    # (cloud, season) beat the plain sample mean bias?
+    ("v3_biasskill_ind",  "v4_condbias_ind"),
+    ("v3_biasskill_enh",  "v4_condbias_enh"),
+    ("v1b_equalbias_ind", "v4_condbias_ind"),
+    ("v1b_equalbias_enh", "v4_condbias_enh"),
     # Independent vs enhanced (does NWS actually help?)
     ("v3_biasskill_ind",  "v3_biasskill_enh"),
+    ("v4_condbias_ind",   "v4_condbias_enh"),
     # Named-benchmark comparisons
     ("v3_biasskill_enh",  "nws"),
+    ("v4_condbias_enh",   "nws"),
+    ("v4_condbias_ind",   "hrrr"),
+    ("v4_condbias_ind",   "om_gfs"),
     ("v3_biasskill_ind",  "hrrr"),      # low temp: variant vs best raw
     ("v3_biasskill_ind",  "om_gfs"),
     ("v3m_medianbias_ind","bam"),       # precip-amount benchmark

@@ -72,7 +72,7 @@ ET = ZoneInfo("America/Indiana/Indianapolis")
 # Engine identifier recorded in every issuance row. Bump when the
 # blending algorithm changes in a way that should break comparability
 # of future issuances with past ones.
-ENGINE_VERSION = "forecast_engine/1.2.0"
+ENGINE_VERSION = "forecast_engine/1.3.0"
 
 DATA_DIR      = Path("data")
 VARIANTS_DIR  = DATA_DIR / "variants"
@@ -138,6 +138,13 @@ VARIANTS = [
     # for our error distribution.
     ("v3m_medianbias_ind",   "skill_median_bias", "independent"),
     ("v3m_medianbias_enh",   "skill_median_bias", "enhanced"),
+    # V4: skill weighting + CONDITIONAL bias correction. Per-source
+    # ridge regression of signed error on (cloud, season sin/cos) using
+    # training data only. Tests the hypothesis that model errors depend
+    # on identifiable atmospheric conditions and the dependence can be
+    # exploited out-of-sample.
+    ("v4_condbias_ind",      "skill_condbias",    "independent"),
+    ("v4_condbias_enh",      "skill_condbias",    "enhanced"),
 ]
 
 GROUPS = {"independent": INDEPENDENT, "enhanced": ENHANCED}
@@ -160,7 +167,13 @@ def compute_skill(forecasts, actuals, training_cutoff):
             "training_cutoff is required — pass the latest usable observation "
             "date to prevent future-leak in backtest runs"
         )
-    buckets = defaultdict(lambda: {"abs": [], "signed": [], "brier": []})
+    # Deferred import so unit tests that mock skill tables don't drag numpy.
+    from conditional_bias import (
+        compute_predictors, fit_ridge, MIN_COND_N, FEATURE_NAMES,
+    )
+
+    buckets = defaultdict(lambda: {"abs": [], "signed": [], "brier": [],
+                                    "cond_X": [], "cond_y": []})
     for row in forecasts:
         if row["source"] == "hrrr" and row["logged_date"] < "2026-05-20":
             continue  # pre-APCP-fix bug
@@ -185,6 +198,13 @@ def compute_skill(forecasts, actuals, training_cutoff):
                     continue
                 buckets[(key, var)]["abs"].append(abs(fv - av))
                 buckets[(key, var)]["signed"].append(fv - av)
+                # Record (predictors, signed_error) for the conditional-
+                # bias ridge fit. Only MAE variables get this treatment —
+                # probability calibration is a separate problem.
+                xs = compute_predictors(row)
+                if xs is not None:
+                    buckets[(key, var)]["cond_X"].append(xs)
+                    buckets[(key, var)]["cond_y"].append(fv - av)
             elif kind == "brier":
                 ap = act.get("precip_amount")
                 if ap is None:
@@ -214,9 +234,18 @@ def compute_skill(forecasts, actuals, training_cutoff):
             var_s = sum((x - mu) ** 2 for x in b["signed"]) / (len(b["signed"]) - 1)
             bias_se = math.sqrt(var_s / len(b["signed"]))
         n = max(len(b["abs"]), len(b["brier"]))
+        # Conditional-bias ridge fit — only for MAE variables, and only
+        # when we have at least MIN_COND_N (= 60) training rows. Below
+        # that, fall back to the unconditional mean/median bias.
+        cond_bias_beta = None
+        if len(b["cond_X"]) >= MIN_COND_N:
+            cond_bias_beta = fit_ridge(b["cond_X"], b["cond_y"])
         out[(src, lead, var)] = {
             "mae": mae, "brier": brier,
             "bias": bias, "bias_median": bias_median, "bias_se": bias_se,
+            "cond_bias_beta":    cond_bias_beta,
+            "cond_feature_names": list(FEATURE_NAMES) if cond_bias_beta else None,
+            "cond_n":             len(b["cond_X"]),
             "n": n,
         }
     return out
@@ -301,9 +330,13 @@ def should_correct_bias(rec):
 # ───── blend math ───────────────────────────────────────────────────────
 
 def blend_sources(method, lead, variable, kind, bias_correct,
-                  source_values, skill_table, group_sources):
+                  source_values, skill_table, group_sources,
+                  source_rows=None):
     """
     source_values: {src: raw_value} — MUST be pre-filtered to group_sources.
+    source_rows:   {src: full_row}  — optional; required for method
+                   "skill_condbias" which needs the forecast's own
+                   predictor features (cloud cover, target date).
     Returns (value, {src: {"value", "weight", "bias"}}).
     """
     if not source_values:
@@ -312,6 +345,10 @@ def blend_sources(method, lead, variable, kind, bias_correct,
     provenance = {}
     weighted_sum = 0.0
     total_w = 0.0
+
+    # Lazy import so unit tests of blend math stay numpy-free.
+    if method == "skill_condbias":
+        from conditional_bias import apply_conditional_bias
 
     for src, raw in source_values.items():
         if src in BLEND_BLOCKED:
@@ -328,15 +365,28 @@ def blend_sources(method, lead, variable, kind, bias_correct,
         # Which methods apply bias correction:
         #   skill_bias         — V3: subtract mean signed error (gated on significance)
         #   skill_median_bias  — V3m: subtract median signed error (gated on N)
+        #   skill_condbias     — V4: subtract conditional (ridge-predicted) bias
         #   equal_bias         — V1b: equal weight + mean bias correction
-        apply_bias = bias_correct and method in ("skill_bias", "skill_median_bias", "equal_bias")
+        apply_bias = bias_correct and method in (
+            "skill_bias", "skill_median_bias", "skill_condbias", "equal_bias",
+        )
         if apply_bias and rec is not None:
             if method == "skill_median_bias":
-                # Use median bias only when we have enough samples; no SE
-                # significance gate for the median because its noise
-                # characterisation differs.
                 if rec.get("n", 0) >= MIN_N and rec.get("bias_median") is not None:
                     bias_used = rec["bias_median"]
+                    adjusted = raw - bias_used
+            elif method == "skill_condbias":
+                # Need the source's forecast row to compute predictors.
+                # If source_rows wasn't passed (unit-test shortcut) or
+                # the ridge wasn't fit (insufficient history), fall back
+                # to the same gated mean bias V3 uses.
+                beta = rec.get("cond_bias_beta")
+                fr = (source_rows or {}).get(src)
+                if beta is not None and fr is not None:
+                    bias_used = apply_conditional_bias(beta, fr)
+                if bias_used is None and should_correct_bias(rec):
+                    bias_used = rec["bias"]
+                if bias_used is not None:
                     adjusted = raw - bias_used
             else:
                 # Mean bias — gated on significance (|bias| > bias_se)
@@ -346,7 +396,7 @@ def blend_sources(method, lead, variable, kind, bias_correct,
 
         # Weighting:
         #   equal, equal_bias           → weight = 1 (equal)
-        #   skill, skill_bias, skill_median_bias → inverse-error weights
+        #   skill, skill_bias, skill_median_bias, skill_condbias → inverse-error weights
         if method in ("equal", "equal_bias"):
             w = 1.0
         else:
@@ -502,6 +552,7 @@ def main():
                 "skill":              "skill-shrunk-prior/1.0",
                 "skill_bias":         "skill-shrunk-prior-biascorr/1.0",
                 "skill_median_bias":  "skill-shrunk-prior-medianbias/1.0",
+                "skill_condbias":     "skill-shrunk-prior-condbias-ridge/1.0",
             }.get(method, "unknown/0.0")
 
             day = {
@@ -525,6 +576,7 @@ def main():
                             for s in group_rows if group_rows[s].get(var) is not None}
                 val, prov = blend_sources(
                     method, lead, var, kind, bc, src_vals, skill_table, group_sources,
+                    source_rows=group_rows,
                 )
                 day[var] = val
                 day["inputs"][var] = prov
