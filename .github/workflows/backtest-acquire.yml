@@ -1,0 +1,103 @@
+name: Backtest Acquisition
+
+# Dispatchable acquisition of historical forecasts (from AWS Open Data)
+# and ASOS daily observations (from IEM) at the backtest replica
+# stations. The live weather-tracker already proves both endpoints are
+# reachable from GitHub Actions runners; this workflow just runs the
+# acquisition modules over a user-supplied date range and commits the
+# JSONL output back to main.
+#
+# Resumability: each module skips work already present in the compact
+# JSONL store, so a re-run with the same inputs is cheap.
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: 'first run_date / observation_date (YYYY-MM-DD)'
+        required: true
+      end:
+        description: 'last run_date / observation_date (YYYY-MM-DD) inclusive'
+        required: true
+      what:
+        description: 'what to acquire'
+        required: true
+        default: 'both'
+        type: choice
+        options: [forecasts, observations, both]
+      models:
+        description: 'space-separated model list (forecasts only)'
+        required: false
+        default: 'hrrr'
+      cycles:
+        description: 'space-separated UTC cycle hours (forecasts only)'
+        required: false
+        default: '6'
+      vars:
+        description: 'space-separated variable keys (forecasts only)'
+        required: false
+        default: 'TMP_2m DPT_2m UGRD_10m VGRD_10m PWAT_atm CAPE_srf'
+      max_fxx_hrrr:
+        description: 'HRRR max forecast hour'
+        required: false
+        default: '24'
+      max_fxx_gfs:
+        description: 'GFS max forecast hour'
+        required: false
+        default: '72'
+
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system GRIB2 library
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes-dev
+
+      - name: Install dependencies
+        run: pip install requests boto3 cfgrib xarray numpy
+
+      - name: Run forecast acquisition
+        if: inputs.what == 'forecasts' || inputs.what == 'both'
+        run: |
+          python -m backtest.acquire \
+            --start ${{ inputs.start }} \
+            --end   ${{ inputs.end }} \
+            --models ${{ inputs.models }} \
+            --cycles ${{ inputs.cycles }} \
+            --vars ${{ inputs.vars }} \
+            --max-fxx-hrrr ${{ inputs.max_fxx_hrrr }} \
+            --max-fxx-gfs  ${{ inputs.max_fxx_gfs }}
+
+      - name: Run observation acquisition
+        if: inputs.what == 'observations' || inputs.what == 'both'
+        run: |
+          python -m backtest.observations \
+            --start ${{ inputs.start }} \
+            --end   ${{ inputs.end }}
+
+      - name: Commit and push acquired data
+        run: |
+          git config --local user.email "weather-bot@users.noreply.github.com"
+          git config --local user.name "Weather Bot"
+          git add backtest/data/ backtest/acquire_runs.jsonl
+          if git diff --staged --quiet; then
+            echo "No new data to commit."
+          else
+            git commit -m "backtest acquisition: ${{ inputs.what }} ${{ inputs.start }} → ${{ inputs.end }}"
+            git push
+          fi
