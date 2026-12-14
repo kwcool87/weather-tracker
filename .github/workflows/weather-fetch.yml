@@ -74,6 +74,14 @@ jobs:
         if: steps.check.outputs.already_ran != 'true'
         run: python custom_forecast.py
 
+      - name: Generate V1/V2/V3 variant forecasts
+        if: steps.check.outputs.already_ran != 'true'
+        run: python forecast_engine.py
+
+      - name: Refresh persisted accuracy metrics
+        if: steps.check.outputs.already_ran != 'true'
+        run: python accuracy.py
+
       - name: Commit and push updated data
         if: steps.check.outputs.already_ran != 'true'
         run: |
