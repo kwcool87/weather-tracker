@@ -52,19 +52,33 @@ SUMMARY_PATH  = ROOT / "backtest" / "summary.json"
 
 # What we replay. Same catalogue as production minus v0 (which is read
 # from a daily snapshot rather than regenerable from history).
+#
+# Four-tuple now: (name, method, source_group, training_window_days).
+# training_window_days = None means expanding window (use all history
+# before cutoff). An integer N means use only the last N days of
+# history relative to the issuance cutoff.
 BACKTEST_VARIANTS = [
-    ("v1_equal_ind",        "equal",              "independent"),
-    ("v1_equal_enh",        "equal",              "enhanced"),
-    ("v1b_equalbias_ind",   "equal_bias",         "independent"),
-    ("v1b_equalbias_enh",   "equal_bias",         "enhanced"),
-    ("v2_skill_ind",        "skill",              "independent"),
-    ("v2_skill_enh",        "skill",              "enhanced"),
-    ("v3_biasskill_ind",    "skill_bias",         "independent"),
-    ("v3_biasskill_enh",    "skill_bias",         "enhanced"),
-    ("v3m_medianbias_ind",  "skill_median_bias",  "independent"),
-    ("v3m_medianbias_enh",  "skill_median_bias",  "enhanced"),
-    ("v4_condbias_ind",     "skill_condbias",     "independent"),
-    ("v4_condbias_enh",     "skill_condbias",     "enhanced"),
+    ("v1_equal_ind",        "equal",              "independent",  None),
+    ("v1_equal_enh",        "equal",              "enhanced",     None),
+    ("v1b_equalbias_ind",   "equal_bias",         "independent",  None),
+    ("v1b_equalbias_enh",   "equal_bias",         "enhanced",     None),
+    ("v2_skill_ind",        "skill",              "independent",  None),
+    ("v2_skill_enh",        "skill",              "enhanced",     None),
+    ("v3_biasskill_ind",    "skill_bias",         "independent",  None),
+    ("v3_biasskill_enh",    "skill_bias",         "enhanced",     None),
+    ("v3m_medianbias_ind",  "skill_median_bias",  "independent",  None),
+    ("v3m_medianbias_enh",  "skill_median_bias",  "enhanced",     None),
+    ("v4_condbias_ind",     "skill_condbias",     "independent",  None),
+    ("v4_condbias_enh",     "skill_condbias",     "enhanced",     None),
+    # Rolling-window variants of V1b (our best-performing bias-corrected
+    # variant on temperature). Testing the hypothesis that older
+    # training data pollutes the current bias estimate.
+    ("v1b_r30_ind",         "equal_bias",         "independent",  30),
+    ("v1b_r60_ind",         "equal_bias",         "independent",  60),
+    ("v1b_r90_ind",         "equal_bias",         "independent",  90),
+    ("v1b_r30_enh",         "equal_bias",         "enhanced",     30),
+    ("v1b_r60_enh",         "equal_bias",         "enhanced",     60),
+    ("v1b_r90_enh",         "equal_bias",         "enhanced",     90),
 ]
 
 
@@ -124,9 +138,17 @@ def run_backtest(forecasts, actuals, variants=BACKTEST_VARIANTS,
             training_actuals = {t: a for t, a in actuals.items() if t <= cutoff}
             if not training_actuals or not training_forecasts:
                 continue
-            skill_table = compute_skill(
-                training_forecasts, training_actuals, training_cutoff=cutoff,
-            )
+            # Cache a skill table per training-window-days value so we
+            # only pay the compute_skill cost once per window per day.
+            skill_cache = {}
+            def _skill_for_window(window):
+                if window not in skill_cache:
+                    skill_cache[window] = compute_skill(
+                        training_forecasts, training_actuals,
+                        training_cutoff=cutoff,
+                        training_window_days=window,
+                    )
+                return skill_cache[window]
 
             # For each forecast logged on D, apply each variant's blend.
             for lead, srcmap in by_issuance[D].items():
@@ -134,7 +156,14 @@ def run_backtest(forecasts, actuals, variants=BACKTEST_VARIANTS,
                 obs = actuals.get(target)
                 if not obs:
                     continue   # cannot score what we cannot observe
-                for variant_name, method, group_name in variants:
+                for variant_entry in variants:
+                    # Backwards-compat: accept 3-tuple variants too.
+                    if len(variant_entry) == 4:
+                        variant_name, method, group_name, window = variant_entry
+                    else:
+                        variant_name, method, group_name = variant_entry
+                        window = None
+                    skill_table = _skill_for_window(window)
                     group = GROUPS[group_name]
                     src_vals = {s: srcmap[s] for s in group if s in srcmap}
                     group_rows = {s: srcmap[s] for s in group if s in srcmap}

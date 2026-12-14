@@ -152,7 +152,7 @@ GROUPS = {"independent": INDEPENDENT, "enhanced": ENHANCED}
 
 # ───── historical skill + bias ──────────────────────────────────────────
 
-def compute_skill(forecasts, actuals, training_cutoff):
+def compute_skill(forecasts, actuals, training_cutoff, training_window_days=None):
     """
     For each (source, lead_days, variable) return:
       {"mae": float|None, "brier": float|None, "bias": float|None,
@@ -161,6 +161,11 @@ def compute_skill(forecasts, actuals, training_cutoff):
     training_cutoff: ISO date (REQUIRED). Observations with
       target_date > training_cutoff are excluded. Pass the last observed
       date in live mode; pass the backtest "as-of" date for replays.
+
+    training_window_days: if set to int N, also exclude observations with
+      target_date < (training_cutoff - N days) — i.e. use only the last
+      N days of history. Default None = expanding window (everything up
+      to the cutoff).
     """
     if not training_cutoff:
         raise ValueError(
@@ -172,6 +177,16 @@ def compute_skill(forecasts, actuals, training_cutoff):
         compute_predictors, fit_ridge, MIN_COND_N, FEATURE_NAMES,
     )
 
+    # Rolling-window cutoff — None means no lower bound.
+    window_start = None
+    if training_window_days is not None:
+        from datetime import date as _date, timedelta
+        try:
+            window_start = (_date.fromisoformat(training_cutoff)
+                            - timedelta(days=int(training_window_days))).isoformat()
+        except (ValueError, TypeError):
+            window_start = None
+
     buckets = defaultdict(lambda: {"abs": [], "signed": [], "brier": [],
                                     "cond_X": [], "cond_y": []})
     for row in forecasts:
@@ -179,6 +194,8 @@ def compute_skill(forecasts, actuals, training_cutoff):
             continue  # pre-APCP-fix bug
         tgt = row["target_date"]
         if tgt > training_cutoff:
+            continue
+        if window_start is not None and tgt < window_start:
             continue
         act = actuals.get(tgt)
         if not act:
