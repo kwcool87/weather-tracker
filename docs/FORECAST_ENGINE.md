@@ -242,4 +242,125 @@ For the larger project:
 - [ ] A variant ties or beats BAM on a lead/variable where BAM is marketed as superior, over a fair comparison window.
 - [ ] An EMOS‑based probabilistic precip forecast is **calibrated** (reliability diagram stays near the diagonal) against held‑out observations.
 
-If none of those become true after two full seasonal cycles of backtest, the honest conclusion is that a single‑location statistical post‑processor cannot materially beat the modern post‑processed free models for this location — and the operational recommendation for Cool Soil IQ is to blend the free sources and spend the engineering budget on decision‑support UX rather than forecast R&D.
+If none of those become true after two full seasonal cycles of backtest, the honest conclusion is that a single‑location statistical post‑processor cannot materially beat the modern post‑processed free models for this location — and the operational recommendation for Cool Soil App is to blend the free sources and spend the engineering budget on decision‑support UX rather than forecast R&D.
+
+---
+
+## 8. Review-driven corrections (post initial PR #8 submission)
+
+The initial PR #8 was reviewed directly against the code (not the summary) and five methodological issues were flagged. All five are now corrected on the same branch before merge.
+
+### 8.1 Source independence — BAM removed from blends
+
+**Problem:** the initial `SOURCES` list included `"bam"`; the blend pulled from every available source. This conflated "sources we score" with "sources eligible to produce a forecast." For a research question asking whether we can match BAM using only independent guidance, allowing BAM into the blend invalidates the comparison.
+
+**Fix:** three explicit groups in `forecast_engine.py`:
+
+| Group | Members | Use |
+|---|---|---|
+| `INDEPENDENT` | om_gfs, om_ecmwf, om_icon, hrrr | Blend input for `*_ind` variants (primary research objective) |
+| `ENHANCED`    | INDEPENDENT + nws (NBM when ingested) | Blend input for `*_enh` variants (best practical product) |
+| `BENCHMARKS`  | ENHANCED + bam | Scored only; never a blend input |
+
+Hard guard: `BLEND_BLOCKED = {"bam"}` in the blender itself, so a future caller that forgets to filter still cannot contaminate a blend. Regression test `test_bam_excluded_from_blend_hardcode` proves this.
+
+### 8.2 Variant catalogue expanded, V0 preserved
+
+Instead of V1/V2/V3 single track, we now issue **seven variants** in parallel:
+
+- `v0_handtuned_enh`  (read from `data/custom_forecast.json`) — the pre-existing best-of-breed picker, preserved verbatim as the baseline every methodological improvement must beat
+- `v1_equal_ind`, `v1_equal_enh`
+- `v2_skill_ind`, `v2_skill_enh`
+- `v3_biasskill_ind`, `v3_biasskill_enh`
+
+Each variant records its `source_group` so comparisons can match on it.
+
+### 8.3 Skill weighting — proper prior + shrinkage
+
+**Problem:** the initial formula `w = 1/(MAE + 0.5)` gave a numeric result for sources with real MAE (typically 0.28-0.5), but the "no history yet" fallback returned 0.5, which exceeded every sensible weight — an untested source would dominate a well-tested one.
+
+**Fix:**
+
+- `MIN_N = 20` sample threshold. Below it, a source does not use its own measured skill.
+- Below-threshold sources fall back to a **climatological prior** = the median raw weight across all group peers that DO meet `N >= MIN_N` at the same (lead, variable). Peer-anchored; cannot exceed the group median.
+- Sample-size **shrinkage**: `w *= N / (N + SHRINK_K)` with `SHRINK_K = 20`. A source with 3 rows can never outweigh one with 200.
+- A below-threshold source gets `SHRINK_K * 2` (deeper penalty) because its "evidence" is a group-level prior, not its own measurement.
+
+Regression tests `test_untested_source_does_not_outweigh_well_tested` and `test_min_sample_threshold_triggers_prior` prove this.
+
+### 8.4 Temporal integrity
+
+Added to every issuance record in `data/variants.jsonl`:
+
+- `issuance_id`           — uuid4, unique per row
+- `method`                — "equal" / "skill" / "skill_bias" / "handtuned"
+- `source_group`          — "independent" / "enhanced"
+- `training_window_end`   — last observed date used to fit weights/biases
+- `training_sample_counts`— per source, per variable, the N used
+
+`existing_keys()` reads the log at startup and skips any `(variant, logged_date, lead_days)` already recorded; running the engine twice in one day **cannot** duplicate rows. Regression test `test_variant_log_is_idempotent` proves this.
+
+`compute_skill` now accepts a `training_cutoff` ISO date. When set, observations after that date are excluded from skill fitting. This is the key guardrail for backtest work — a backtest replay of 2026-06 will not leak observations from 2026-11 into training. Regression test `test_training_cutoff_blocks_future_leakage` proves this.
+
+### 8.5 Verification: matched-sample over pooled
+
+**Problem:** the first `accuracy.py` ranked sources by pooled MAE across every row they had. HRRR only forecasts leads 0-2, GFS forecasts 0-9; BAM only has data from Sept-2026 onward. Pooled rankings conflate forecast horizon and coverage window with skill.
+
+**Fix:** `accuracy.py` now emits:
+
+- `leaderboard_matched`: for each (variable, lead):
+  - **universal**: metrics computed on the set of target_dates where EVERY contender has a forecast at that lead. This is the fair head-to-head.
+  - **pairwise**: against the single highest-coverage "pivot" label, each other label's matched MAE and delta. Gives a secondary view when the universal set is empty (common when BAM is in the mix — its coverage window is narrow).
+- `leaderboard_pooled` is retained as **descriptive only**. The `caveats.pooled_vs_matched` block in `accuracy.json` names this explicitly for consumers.
+
+### 8.6 V3 bias correction gated on significance
+
+Bias is subtracted only when `|bias| > bias_se` (one SE from zero) AND `N >= MIN_N`. Within-noise biases are no longer "corrected" (which would just inject noise). Regression test `test_v3_bias_correction_only_when_distinguishable` proves this.
+
+V3 still leaves `precip_prob` and `cloud_cover` alone — probability needs proper calibration (deferred to V5 / EMOS), and cloud cover has no validated signed-bias worth subtracting.
+
+### 8.7 Precipitation probability definition mismatch — surfaced
+
+`accuracy.json` now carries a `caveats.probability_definition_mismatch` block warning consumers that:
+
+- NWS `probabilityOfPrecipitation` is a per 12-hour period field
+- Open-Meteo `precipitation_probability_max` is **max hourly** over the day
+- BAM uses a product-specific definition
+
+Brier comparisons across these sources are therefore **not strictly apples-to-apples** as "probability of measurable precipitation on the calendar day." A follow-up PR will fetch `precipitation_probability` at hourly resolution from Open-Meteo and derive a normalised daily occurrence probability, so a fair Brier can replace the current comparison. Until then, probability leaderboard numbers are flagged as preliminary.
+
+### 8.8 HRRR high-temperature aggregation bug
+
+HRRR's pooled high MAE (~5.8°F) is anomalously larger than its low MAE (~3.5°F). The aggregation in `fetch_hrrr` is suspected (daily-max computed over wrong window / TZ). This PR tags the metric in `accuracy.json` with `caveats.hrrr_high_bug_suspected` but does not fix the fetcher — that belongs in its own PR so the data correction is auditable.
+
+### 8.9 Branding
+
+All `Cool Soil IQ` references in this document replaced with `Cool Soil App`.
+
+### 8.10 Backtesting prioritisation
+
+The initial report's suggestion that EMOS work shouldn't begin before mid-2027 was overly calendar-driven. Corrected to:
+
+> Advancement is determined by data sufficiency and validation — not by calendar. Once the AWS archive backtest harness is populated with sufficient historical GFS/HRRR/GEFS member data, EMOS experimentation may begin. The next priority after this PR lands is the backtesting infrastructure, not waiting for more live data.
+
+---
+
+## 9. Validation report for this PR
+
+Regression tests in `tests/test_forecast_engine.py` (11 total, all passing):
+
+- `test_bam_excluded_from_blend_hardcode` — BAM values don't contaminate even if passed in
+- `test_bam_never_in_independent_or_enhanced_groups` — group constants are correct
+- `test_untested_source_does_not_outweigh_well_tested` — weighting prior + shrinkage holds
+- `test_min_sample_threshold_triggers_prior` — N < MIN_N falls back to prior
+- `test_v3_bias_correction_only_when_distinguishable` — significance gate holds
+- `test_v3_does_not_correct_precip_prob` — V3 preserves raw probability
+- `test_v1_equal_weight_is_arithmetic_mean` — V1 math
+- `test_variant_log_is_idempotent` — dedupe on (variant, logged_date, lead)
+- `test_source_group_filter_excludes_nws_from_independent` — group boundary enforced
+- `test_training_cutoff_blocks_future_leakage` — backtest guardrail
+- `test_variants_cover_both_source_groups` — catalogue completeness
+
+Run via `pytest tests/ -v` from the repo root.
+
+Smoke run (12-14 2026): 77 variant rows issued (7 variants × 11 leads), second run skipped 77 duplicates. V3 bias correction visibly shifts overnight lows ~3°F cooler than V2. V1_ind and V1_enh differ at leads where NWS is available. V0 (passthrough from custom_forecast.py) matches `data/custom_forecast.json` exactly.

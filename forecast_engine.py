@@ -1,26 +1,67 @@
 """
-forecast_engine.py — produce V1/V2/V3 forecast variants with full provenance.
+forecast_engine.py — produce V0–V3 forecast variants with full provenance.
 
-Reads the most recent logged_date from data/forecasts.json, fits per-source
-historical skill and bias from data/forecasts.json + data/actuals.json, and
-writes three independent variant forecasts:
+Source-group discipline (from the research charter):
 
-  V1 — equal-weight model average
-  V2 — historical skill-weighted average (weight ∝ 1 / MAE or 1 / Brier)
-  V3 — skill-weighted average with per-source systematic bias correction
-       on temperature; precipitation-amount bias correction applied via
-       the same mean-signed-error subtraction; precipitation probability
-       and cloud cover inherit V2 (probability calibration deferred to V5)
+  INDEPENDENT = ["om_gfs", "om_ecmwf", "om_icon", "hrrr"]
+      Numerical model guidance only. NWS, NBM, and BAM are excluded.
+      Variants ending in "_ind" are built from this group.
 
-Each issued forecast is appended to data/variants.jsonl with provenance
-(per-source raw value, weight, bias) so later analysis can reconstruct
-exactly which inputs produced which blend. Latest variants also written
-to data/variants/latest_v{1,2,3}.json for convenience.
+  ENHANCED    = INDEPENDENT + ["nws"]   (NBM will be added when fetched)
+      Numerical guidance plus NWS office forecast. Variants ending in
+      "_enh" are built from this group.
 
-Nothing in this file mutates history: data/variants.jsonl is append-only.
+  BENCHMARKS  = all sources, including BAM, NWS, and individual numerical
+      models. These are scored but NEVER enter a blend.
+
+BAM is never an input to a variant. It stays in actuals-scoring only.
+
+Variants produced each run:
+
+  v0_handtuned_enh   reads data/custom_forecast.json produced earlier in
+                     the pipeline — the hand-tuned best-of-breed blend
+                     preserved as the operational baseline.
+  v1_equal_ind       equal-weight mean, independent group
+  v1_equal_enh       equal-weight mean, enhanced group
+  v2_skill_ind       skill-weighted mean, independent group
+  v2_skill_enh       skill-weighted mean, enhanced group
+  v3_biasskill_ind   v2 + systematic-bias correction on temp + precip amt
+  v3_biasskill_enh   v3 on enhanced group
+
+Weighting (v2, v3):
+
+    w_i = 1 / (metric_i + reg)          when N_i >= MIN_N
+    w_i = climatological prior          when N_i < MIN_N
+
+  climatological prior = median w over all sources that DO meet N >= MIN_N
+  at the same (lead, variable). This prevents an untested source from
+  getting more weight than a historically accurate source.
+
+  Shrinkage: w_i *= N_i / (N_i + SHRINK_K) so a source with 3 lucky rows
+  cannot outweigh one with 200 reasonable rows.
+
+Bias correction (v3):
+
+    Applied only when N_i >= MIN_N AND |bias_i| exceeds its standard
+    error (otherwise the bias is within noise and correcting adds error).
+
+Archival (data/variants.jsonl):
+
+  Append-only, idempotent. Before appending, each (variant, logged_date,
+  lead_days) is checked for an existing entry — first write wins. Each
+  entry carries issuance_id (uuid4), training_window_end (last actual
+  used), training_sample_counts per source, and the exact per-source
+  value/weight/bias.
+
+Probability-definition caveat: NWS periods are 12-hour day/night;
+Open-Meteo precipitation_probability_max is MAX hourly probability over
+the day; BAM uses its own definition. These are not strictly comparable
+as single-day-occurrence Brier inputs. Documented in docs/FORECAST_ENGINE.md.
 """
 
 import json
+import math
+import uuid
 from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
@@ -28,100 +69,189 @@ from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/Indiana/Indianapolis")
 
-DATA_DIR = Path("data")
-VARIANTS_DIR = DATA_DIR / "variants"
-VARIANTS_LOG = DATA_DIR / "variants.jsonl"
+DATA_DIR      = Path("data")
+VARIANTS_DIR  = DATA_DIR / "variants"
+VARIANTS_LOG  = DATA_DIR / "variants.jsonl"
+CUSTOM_FCST   = DATA_DIR / "custom_forecast.json"
 
-# Variables we produce per day. Each has a "kind" that governs the metric
-# used to compute skill weights (lower = better) and whether to apply
-# systematic-bias correction.
+INDEPENDENT = ["om_gfs", "om_ecmwf", "om_icon", "hrrr"]
+ENHANCED    = INDEPENDENT + ["nws"]     # NBM added when ingested
+BENCHMARKS  = ENHANCED + ["bam"]        # scoring only; never a blend input
+
+# BAM must never contribute to any blend. Guard constant for tests.
+BLEND_BLOCKED = {"bam"}
+
+# Weighting controls
+MIN_N      = 20      # need at least this many obs before a source's own skill is trusted
+SHRINK_K   = 20      # Bayesian-style shrinkage strength on effective weight
+REG_MAE    = 0.5     # temperature / amount regularisation to avoid 1/0
+REG_BRIER  = 0.05    # probability regularisation
+
 VARIABLES = [
     # (name, kind, bias-correct-in-V3?)
     ("high",          "mae",   True),
     ("low",           "mae",   True),
     ("precip_amount", "mae",   True),
-    ("precip_prob",   "brier", False),   # calibration deferred to V5
-    ("cloud_cover",   "mae",   False),   # no observed vs forecast in actuals; skip bias
+    ("precip_prob",   "brier", False),   # calibration deferred to EMOS
+    ("cloud_cover",   "mae",   False),   # no observed vs forecast bias correction warranted
 ]
 
-# Sources that actually contribute to blends. Order controls tie-breaking.
-SOURCES = ["nws", "om_gfs", "om_ecmwf", "om_icon", "hrrr", "bam"]
+# Variant catalogue. Each entry: (name, method, source_group_name).
+VARIANTS = [
+    ("v0_handtuned_enh",   "handtuned",   "enhanced"),
+    ("v1_equal_ind",       "equal",       "independent"),
+    ("v1_equal_enh",       "equal",       "enhanced"),
+    ("v2_skill_ind",       "skill",       "independent"),
+    ("v2_skill_enh",       "skill",       "enhanced"),
+    ("v3_biasskill_ind",   "skill_bias",  "independent"),
+    ("v3_biasskill_enh",   "skill_bias",  "enhanced"),
+]
+
+GROUPS = {"independent": INDEPENDENT, "enhanced": ENHANCED}
 
 
 # ───── historical skill + bias ──────────────────────────────────────────
 
-def compute_skill(forecasts, actuals):
+def compute_skill(forecasts, actuals, training_cutoff=None):
     """
     For each (source, lead_days, variable) return:
-      {"mae": float | None, "brier": float | None, "bias": float | None, "n": int}
+      {"mae": float|None, "brier": float|None, "bias": float|None,
+       "bias_se": float|None, "n": int}
 
-    Skill is computed over all history available in forecasts.json joined
-    against actuals.json. HRRR rows logged before 2026-05-20 (pre-APCP-fix)
-    are excluded so their bugged precip values don't poison the weights.
+    training_cutoff: ISO date; if set, only observations with
+      target_date <= training_cutoff are used (prevents future-leak in
+      backtest). Default: use everything (live mode).
     """
     buckets = defaultdict(lambda: {"abs": [], "signed": [], "brier": []})
     for row in forecasts:
         if row["source"] == "hrrr" and row["logged_date"] < "2026-05-20":
+            continue  # pre-APCP-fix bug
+        tgt = row["target_date"]
+        if training_cutoff and tgt > training_cutoff:
             continue
-        act = actuals.get(row["target_date"])
+        act = actuals.get(tgt)
         if not act:
             continue
-        key_prefix = (row["source"], row["lead_days"])
+        key = (row["source"], row["lead_days"])
         for var, kind, _ in VARIABLES:
             fv = row.get(var)
             if fv is None:
                 continue
             if kind == "mae":
-                # Observed value must exist in actuals
                 av = act.get(var)
                 if av is None:
                     continue
-                buckets[(key_prefix, var)]["abs"].append(abs(fv - av))
-                buckets[(key_prefix, var)]["signed"].append(fv - av)
+                buckets[(key, var)]["abs"].append(abs(fv - av))
+                buckets[(key, var)]["signed"].append(fv - av)
             elif kind == "brier":
-                # Precipitation probability: calibrate against occurrence of
-                # measurable precipitation (> 0.01 in).
                 ap = act.get("precip_amount")
                 if ap is None:
                     continue
                 obs = 1.0 if ap > 0.01 else 0.0
-                buckets[(key_prefix, var)]["brier"].append(((fv / 100.0) - obs) ** 2)
+                buckets[(key, var)]["brier"].append(((fv / 100.0) - obs) ** 2)
 
     out = {}
     for (prefix, var), b in buckets.items():
         src, lead = prefix
-        mae    = sum(b["abs"])    / len(b["abs"])    if b["abs"]    else None
-        brier  = sum(b["brier"])  / len(b["brier"])  if b["brier"]  else None
-        bias   = sum(b["signed"]) / len(b["signed"]) if b["signed"] else None
-        n      = max(len(b["abs"]), len(b["brier"]))
-        out[(src, lead, var)] = {"mae": mae, "brier": brier, "bias": bias, "n": n}
+        mae = sum(b["abs"]) / len(b["abs"]) if b["abs"] else None
+        brier = sum(b["brier"]) / len(b["brier"]) if b["brier"] else None
+        bias = sum(b["signed"]) / len(b["signed"]) if b["signed"] else None
+        # SE of mean signed error
+        bias_se = None
+        if b["signed"] and len(b["signed"]) >= 2:
+            mu = bias
+            var_s = sum((x - mu) ** 2 for x in b["signed"]) / (len(b["signed"]) - 1)
+            bias_se = math.sqrt(var_s / len(b["signed"]))
+        n = max(len(b["abs"]), len(b["brier"]))
+        out[(src, lead, var)] = {
+            "mae": mae, "brier": brier, "bias": bias, "bias_se": bias_se, "n": n,
+        }
     return out
+
+
+# ───── weight computation ───────────────────────────────────────────────
+
+def _raw_weight(rec, kind):
+    """Inverse-error weight for a single source. None if not computable."""
+    if kind == "mae":
+        mae = rec.get("mae")
+        if mae is None or mae < 0:
+            return None
+        return 1.0 / (mae + REG_MAE)
+    if kind == "brier":
+        br = rec.get("brier")
+        if br is None or br < 0:
+            return None
+        return 1.0 / (br + REG_BRIER)
+    return None
+
+
+def climatological_prior(skill_table, group_sources, lead, variable, kind):
+    """
+    Median raw weight across all group_sources that have N >= MIN_N at
+    this (lead, variable). None if no source meets the bar.
+    """
+    ws = []
+    for s in group_sources:
+        rec = skill_table.get((s, lead, variable))
+        if not rec or rec["n"] < MIN_N:
+            continue
+        w = _raw_weight(rec, kind)
+        if w is not None:
+            ws.append(w)
+    if not ws:
+        return None
+    ws.sort()
+    mid = len(ws) // 2
+    if len(ws) % 2:
+        return ws[mid]
+    return 0.5 * (ws[mid - 1] + ws[mid])
+
+
+def source_weight(skill_table, group_sources, src, lead, variable, kind):
+    """
+    Final weight for source src at (lead, variable), applying:
+      - climatological prior fallback when N < MIN_N
+      - sample-size shrinkage N / (N + SHRINK_K)
+
+    Returns (weight, used_prior_bool, n).
+    """
+    rec = skill_table.get((src, lead, variable), {"n": 0})
+    n = rec.get("n", 0)
+    if n >= MIN_N:
+        raw = _raw_weight(rec, kind)
+        if raw is None:
+            # has N but kind is wrong (e.g. HRRR has no brier)
+            return (0.0, False, n)
+        shrunk = raw * (n / (n + SHRINK_K))
+        return (shrunk, False, n)
+    # Not enough samples: use prior, shrunk as if we had a tiny prior sample
+    prior = climatological_prior(skill_table, group_sources, lead, variable, kind)
+    if prior is None:
+        return (0.0, True, n)
+    # Prior gets scaled DOWN: we don't trust it as hard as a well-observed source
+    return (prior * (max(n, 1) / (max(n, 1) + SHRINK_K * 2)), True, n)
+
+
+def should_correct_bias(rec):
+    """Only correct bias when it's statistically distinguishable from zero."""
+    if not rec:
+        return False
+    bias, se, n = rec.get("bias"), rec.get("bias_se"), rec.get("n", 0)
+    if bias is None or n < MIN_N:
+        return False
+    if se is None or se <= 0:
+        return False
+    return abs(bias) > se
 
 
 # ───── blend math ───────────────────────────────────────────────────────
 
-def _skill_weight(skill_record, kind):
-    """Convert a per-source skill record into an unnormalised weight."""
-    if kind == "mae":
-        mae = skill_record.get("mae")
-        if mae is None or mae < 0:
-            return None
-        return 1.0 / (mae + 0.5)    # floor so one near-zero source doesn't dominate
-    if kind == "brier":
-        br = skill_record.get("brier")
-        if br is None or br < 0:
-            return None
-        return 1.0 / (br + 0.05)
-    return None
-
-
-def blend(variant, lead, variable, kind, source_values, skill_table, bias_correct):
+def blend_sources(method, lead, variable, kind, bias_correct,
+                  source_values, skill_table, group_sources):
     """
-    Return (value, provenance) where provenance is a per-source dict:
-      {src: {"value": ..., "weight": ..., "bias": ...}}
-
-    variant: "v1" | "v2" | "v3"
-    source_values: {src: raw_value}
+    source_values: {src: raw_value} — MUST be pre-filtered to group_sources.
+    Returns (value, {src: {"value", "weight", "bias"}}).
     """
     if not source_values:
         return None, {}
@@ -131,26 +261,24 @@ def blend(variant, lead, variable, kind, source_values, skill_table, bias_correc
     total_w = 0.0
 
     for src, raw in source_values.items():
+        if src in BLEND_BLOCKED:
+            # Hard guard — belt-and-braces with source-group filter above.
+            continue
         if raw is None:
             continue
         rec = skill_table.get((src, lead, variable))
-        bias = (rec or {}).get("bias")
-        # Only use bias correction in V3 and only when we have one, and only for
-        # variables flagged for bias correction.
         adjusted = raw
         bias_used = None
-        if variant == "v3" and bias_correct and bias is not None:
-            adjusted = raw - bias
-            bias_used = bias
+        if method == "skill_bias" and bias_correct and should_correct_bias(rec):
+            bias_used = rec["bias"]
+            adjusted = raw - bias_used
 
-        if variant == "v1":
+        if method == "equal":
             w = 1.0
         else:
-            w = _skill_weight(rec or {}, kind)
-            if w is None:
-                # Fall back to equal weight if skill is unknown for this
-                # source/lead/variable — better to include than exclude.
-                w = 0.5
+            w, _, _ = source_weight(skill_table, group_sources, src, lead, variable, kind)
+            if w <= 0:
+                continue  # excluded this source for this variable (no usable skill)
 
         provenance[src] = {"value": raw, "weight": w, "bias": bias_used}
         weighted_sum += w * adjusted
@@ -160,11 +288,9 @@ def blend(variant, lead, variable, kind, source_values, skill_table, bias_correc
         return None, provenance
 
     value = weighted_sum / total_w
-    # Normalise weights in provenance for readability
     for src in provenance:
         provenance[src]["weight"] = round(provenance[src]["weight"] / total_w, 4)
 
-    # Variable-appropriate rounding
     if variable in ("high", "low", "cloud_cover", "precip_prob"):
         value = round(value)
         if variable == "precip_prob":
@@ -176,71 +302,186 @@ def blend(variant, lead, variable, kind, source_values, skill_table, bias_correc
     return value, provenance
 
 
+# ───── v0 passthrough ───────────────────────────────────────────────────
+
+def load_v0_from_custom_forecast():
+    """Return day-dicts shaped like the blend output, read from custom_forecast.json."""
+    if not CUSTOM_FCST.exists():
+        return None
+    data = json.loads(CUSTOM_FCST.read_text())
+    out = []
+    for d in data.get("days", []):
+        out.append({
+            "lead_days":     d["lead_days"],
+            "target_date":   d["target_date"],
+            "high":          d.get("high"),
+            "low":           d.get("low"),
+            "precip_amount": d.get("precip_amount"),
+            "precip_prob":   d.get("precip_prob"),
+            "cloud_cover":   d.get("cloud_cover"),
+            # V0 provenance: which source was chosen per variable, by the
+            # hand-tuned best-of-breed picker.
+            "inputs":        {var: {"chosen_source": d.get("sources", {}).get(var)}
+                              for var in ("high", "low", "precip_amount", "precip_prob", "cloud_cover")},
+        })
+    return out
+
+
+# ───── idempotent append ────────────────────────────────────────────────
+
+def existing_keys():
+    """Return set of (variant, logged_date, lead_days) already recorded."""
+    if not VARIANTS_LOG.exists():
+        return set()
+    seen = set()
+    for line in VARIANTS_LOG.read_text().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            row = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        seen.add((row.get("variant"), row.get("logged_date"), row.get("lead_days")))
+    return seen
+
+
 # ───── main ─────────────────────────────────────────────────────────────
+
+def _max_available_actual(actuals):
+    return max(actuals.keys()) if actuals else None
+
 
 def main():
     forecasts = json.load(open(DATA_DIR / "forecasts.json"))
     actuals   = json.load(open(DATA_DIR / "actuals.json"))
 
+    training_window_end = _max_available_actual(actuals)
     skill_table = compute_skill(forecasts, actuals)
 
-    # Current day's raw forecasts, grouped by lead
+    # Current day's raw forecasts, grouped by lead. Filter to benchmarked
+    # sources but blending will further filter to each variant's group.
     latest_logged = max(x["logged_date"] for x in forecasts)
-    today_rows = [x for x in forecasts if x["logged_date"] == latest_logged]
-    by_lead = defaultdict(dict)   # lead -> {source: row}
+    today_rows = [x for x in forecasts if x["logged_date"] == latest_logged
+                                      and x["source"] in BENCHMARKS]
+    by_lead = defaultdict(dict)
     for r in today_rows:
         by_lead[r["lead_days"]][r["source"]] = r
 
     now_iso = datetime.now(ET).isoformat()
 
-    outputs = {"v1": [], "v2": [], "v3": []}
+    v0_days = load_v0_from_custom_forecast() or []
+    v0_by_lead = {d["lead_days"]: d for d in v0_days}
+
+    already = existing_keys()
+    outputs = defaultdict(list)   # variant_name -> list of day dicts
 
     for lead in sorted(by_lead):
         rows = by_lead[lead]
         target_date = next(iter(rows.values()))["target_date"]
-        for variant in ("v1", "v2", "v3"):
+
+        for variant_name, method, group_name in VARIANTS:
+            key = (variant_name, latest_logged, lead)
+            if key in already:
+                continue   # idempotent: already issued today
+
+            if method == "handtuned":
+                v0 = v0_by_lead.get(lead)
+                if not v0:
+                    continue
+                day = {
+                    "variant":              variant_name,
+                    "method":               method,
+                    "source_group":         group_name,
+                    "issuance_id":          str(uuid.uuid4()),
+                    "issued_at":            now_iso,
+                    "training_window_end":  training_window_end,
+                    "logged_date":          latest_logged,
+                    "target_date":          v0["target_date"],
+                    "lead_days":            v0["lead_days"],
+                    "high":                 v0.get("high"),
+                    "low":                  v0.get("low"),
+                    "precip_amount":        v0.get("precip_amount"),
+                    "precip_prob":          v0.get("precip_prob"),
+                    "cloud_cover":          v0.get("cloud_cover"),
+                    "inputs":               v0.get("inputs", {}),
+                }
+                outputs[variant_name].append(day)
+                continue
+
+            group_sources = GROUPS[group_name]
+            group_rows = {s: rows[s] for s in group_sources if s in rows}
+
             day = {
-                "variant":     variant,
-                "issued_at":   now_iso,
-                "logged_date": latest_logged,
-                "target_date": target_date,
-                "lead_days":   lead,
-                "inputs":      {},
+                "variant":              variant_name,
+                "method":               method,
+                "source_group":         group_name,
+                "issuance_id":          str(uuid.uuid4()),
+                "issued_at":            now_iso,
+                "training_window_end":  training_window_end,
+                "logged_date":          latest_logged,
+                "target_date":          target_date,
+                "lead_days":            lead,
+                "inputs":               {},
+                "training_sample_counts": {},
             }
             for var, kind, bc in VARIABLES:
-                src_vals = {s: rows[s].get(var) for s in rows if rows[s].get(var) is not None}
-                val, prov = blend(variant, lead, var, kind, src_vals, skill_table, bc)
+                src_vals = {s: group_rows[s].get(var)
+                            for s in group_rows if group_rows[s].get(var) is not None}
+                val, prov = blend_sources(
+                    method, lead, var, kind, bc, src_vals, skill_table, group_sources,
+                )
                 day[var] = val
                 day["inputs"][var] = prov
-            outputs[variant].append(day)
+                # record N per source for this (lead, variable)
+                day["training_sample_counts"][var] = {
+                    s: skill_table.get((s, lead, var), {}).get("n", 0)
+                    for s in group_rows
+                }
+            outputs[variant_name].append(day)
 
-    # Write latest per variant (overwrites)
+    # Write latest snapshot per variant
     VARIANTS_DIR.mkdir(parents=True, exist_ok=True)
-    for v, days in outputs.items():
+    for variant_name, days in outputs.items():
+        if not days:
+            continue
         latest = {"logged_date": latest_logged, "issued_at": now_iso, "days": days}
-        (VARIANTS_DIR / f"latest_{v}.json").write_text(json.dumps(latest, indent=2))
+        (VARIANTS_DIR / f"latest_{variant_name}.json").write_text(json.dumps(latest, indent=2))
 
-    # Append each variant's full issuance into the immutable log
-    with open(VARIANTS_LOG, "a") as fp:
-        for v in ("v1", "v2", "v3"):
-            for day in outputs[v]:
-                fp.write(json.dumps(day) + "\n")
+    # Append to the immutable log
+    appended = 0
+    if any(outputs.values()):
+        with open(VARIANTS_LOG, "a") as fp:
+            for variant_name, _, _ in VARIANTS:
+                for day in outputs.get(variant_name, []):
+                    fp.write(json.dumps(day) + "\n")
+                    appended += 1
 
     # Short stdout summary
     print(f"\nForecast engine — issued {now_iso}")
-    print(f"logged_date: {latest_logged}   leads: {len(by_lead)}   "
-          f"skill-table size: {len(skill_table)} entries")
-    print(f"\n{'variant':<4} {'+':>3} {'high':>5} {'low':>5} {'precip':>7} {'prob':>5}")
-    print("-" * 36)
+    print(f"logged_date: {latest_logged}   training_window_end: {training_window_end}")
+    print(f"variants appended: {appended}   (skipped duplicates: "
+          f"{len(VARIANTS) * len(by_lead) - appended})")
+
+    if not appended:
+        print("No new issuances to emit.")
+        return
+
+    print(f"\n{'variant':<22} {'+':>3} {'high':>5} {'low':>5} {'precip':>7} {'prob':>5}")
+    print("-" * 56)
     for i, lead in enumerate(sorted(by_lead)):
-        for v in ("v1", "v2", "v3"):
-            d = outputs[v][i]
+        for variant_name, _, _ in VARIANTS:
+            days = outputs.get(variant_name, [])
+            d = next((x for x in days if x["lead_days"] == lead), None)
+            if not d:
+                continue
             hi = f"{d['high']}°" if d['high'] is not None else "—"
             lo = f"{d['low']}°"  if d['low']  is not None else "—"
-            pa = f'{d["precip_amount"]:.2f}"' if d["precip_amount"] is not None else "—"
-            pp = f'{d["precip_prob"]}%' if d["precip_prob"] is not None else "—"
-            print(f"{v:<4} {lead:>3} {hi:>5} {lo:>5} {pa:>7} {pp:>5}")
-    print(f"\nWrote data/variants/latest_v[1-3].json and appended to data/variants.jsonl")
+            pa = d.get("precip_amount")
+            pa_s = f'{pa:.2f}"' if pa is not None else "—"
+            pp = d.get("precip_prob")
+            pp_s = f'{pp}%' if pp is not None else "—"
+            print(f"{variant_name:<22} {lead:>3} {hi:>5} {lo:>5} {pa_s:>7} {pp_s:>5}")
 
 
 if __name__ == "__main__":
