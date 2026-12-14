@@ -63,6 +63,8 @@ BACKTEST_VARIANTS = [
     ("v3_biasskill_enh",    "skill_bias",         "enhanced"),
     ("v3m_medianbias_ind",  "skill_median_bias",  "independent"),
     ("v3m_medianbias_enh",  "skill_median_bias",  "enhanced"),
+    ("v4_condbias_ind",     "skill_condbias",     "independent"),
+    ("v4_condbias_enh",     "skill_condbias",     "enhanced"),
 ]
 
 
@@ -135,6 +137,7 @@ def run_backtest(forecasts, actuals, variants=BACKTEST_VARIANTS,
                 for variant_name, method, group_name in variants:
                     group = GROUPS[group_name]
                     src_vals = {s: srcmap[s] for s in group if s in srcmap}
+                    group_rows = {s: srcmap[s] for s in group if s in srcmap}
                     for var, kind, bc in VARIABLES:
                         pv = {s: srcmap[s].get(var)
                               for s in src_vals
@@ -142,6 +145,7 @@ def run_backtest(forecasts, actuals, variants=BACKTEST_VARIANTS,
                         val, _ = blend_sources(
                             method, lead, var, kind, bc, pv,
                             skill_table, group,
+                            source_rows=group_rows,
                         )
                         if val is None:
                             continue
