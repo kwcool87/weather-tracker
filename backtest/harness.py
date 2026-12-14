@@ -53,12 +53,16 @@ SUMMARY_PATH  = ROOT / "backtest" / "summary.json"
 # What we replay. Same catalogue as production minus v0 (which is read
 # from a daily snapshot rather than regenerable from history).
 BACKTEST_VARIANTS = [
-    ("v1_equal_ind",      "equal",      "independent"),
-    ("v1_equal_enh",      "equal",      "enhanced"),
-    ("v2_skill_ind",      "skill",      "independent"),
-    ("v2_skill_enh",      "skill",      "enhanced"),
-    ("v3_biasskill_ind",  "skill_bias", "independent"),
-    ("v3_biasskill_enh",  "skill_bias", "enhanced"),
+    ("v1_equal_ind",        "equal",              "independent"),
+    ("v1_equal_enh",        "equal",              "enhanced"),
+    ("v1b_equalbias_ind",   "equal_bias",         "independent"),
+    ("v1b_equalbias_enh",   "equal_bias",         "enhanced"),
+    ("v2_skill_ind",        "skill",              "independent"),
+    ("v2_skill_enh",        "skill",              "enhanced"),
+    ("v3_biasskill_ind",    "skill_bias",         "independent"),
+    ("v3_biasskill_enh",    "skill_bias",         "enhanced"),
+    ("v3m_medianbias_ind",  "skill_median_bias",  "independent"),
+    ("v3m_medianbias_enh",  "skill_median_bias",  "enhanced"),
 ]
 
 

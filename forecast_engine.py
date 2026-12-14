@@ -72,7 +72,7 @@ ET = ZoneInfo("America/Indiana/Indianapolis")
 # Engine identifier recorded in every issuance row. Bump when the
 # blending algorithm changes in a way that should break comparability
 # of future issuances with past ones.
-ENGINE_VERSION = "forecast_engine/1.1.0"
+ENGINE_VERSION = "forecast_engine/1.2.0"
 
 DATA_DIR      = Path("data")
 VARIANTS_DIR  = DATA_DIR / "variants"
@@ -111,14 +111,33 @@ VARIABLES = [
 ]
 
 # Variant catalogue. Each entry: (name, method, source_group_name).
+# The naming convention is:
+#   v{tier}{method_suffix}_{group_suffix}
+# Tier numbering is historical — the ordering shouldn't be read as
+# "v3 beats v2 beats v1" in general; it's a tag to reference the
+# commit that introduced each, not a claim.
 VARIANTS = [
-    ("v0_handtuned_enh",   "handtuned",   "enhanced"),
-    ("v1_equal_ind",       "equal",       "independent"),
-    ("v1_equal_enh",       "equal",       "enhanced"),
-    ("v2_skill_ind",       "skill",       "independent"),
-    ("v2_skill_enh",       "skill",       "enhanced"),
-    ("v3_biasskill_ind",   "skill_bias",  "independent"),
-    ("v3_biasskill_enh",   "skill_bias",  "enhanced"),
+    ("v0_handtuned_enh",     "handtuned",         "enhanced"),
+    # V1: equal-weight baseline
+    ("v1_equal_ind",         "equal",             "independent"),
+    ("v1_equal_enh",         "equal",             "enhanced"),
+    # V1b: equal weight + mean bias correction. Isolates the
+    # "bias correction value" from the "skill weighting value" — if V1b
+    # performs close to V3, bias correction is the dominant factor and
+    # skill weighting adds little on top.
+    ("v1b_equalbias_ind",    "equal_bias",        "independent"),
+    ("v1b_equalbias_enh",    "equal_bias",        "enhanced"),
+    # V2: historical skill-weighted average
+    ("v2_skill_ind",         "skill",             "independent"),
+    ("v2_skill_enh",         "skill",             "enhanced"),
+    # V3: skill weighting + mean bias correction
+    ("v3_biasskill_ind",     "skill_bias",        "independent"),
+    ("v3_biasskill_enh",     "skill_bias",        "enhanced"),
+    # V3m: skill weighting + median bias correction (robust to outlier
+    # busts). Tests whether median or mean bias is the better summary
+    # for our error distribution.
+    ("v3m_medianbias_ind",   "skill_median_bias", "independent"),
+    ("v3m_medianbias_enh",   "skill_median_bias", "enhanced"),
 ]
 
 GROUPS = {"independent": INDEPENDENT, "enhanced": ENHANCED}
@@ -179,6 +198,15 @@ def compute_skill(forecasts, actuals, training_cutoff):
         mae = sum(b["abs"]) / len(b["abs"]) if b["abs"] else None
         brier = sum(b["brier"]) / len(b["brier"]) if b["brier"] else None
         bias = sum(b["signed"]) / len(b["signed"]) if b["signed"] else None
+        # Median bias — robust to outlier days (big busts) that dominate
+        # the mean. When precip errors or occasional 15°F misses skew
+        # the mean bias, median is a less-noisy summary.
+        bias_median = None
+        if b["signed"]:
+            srt = sorted(b["signed"])
+            n_ = len(srt)
+            mid = n_ // 2
+            bias_median = srt[mid] if n_ % 2 else 0.5 * (srt[mid - 1] + srt[mid])
         # SE of mean signed error
         bias_se = None
         if b["signed"] and len(b["signed"]) >= 2:
@@ -187,7 +215,9 @@ def compute_skill(forecasts, actuals, training_cutoff):
             bias_se = math.sqrt(var_s / len(b["signed"]))
         n = max(len(b["abs"]), len(b["brier"]))
         out[(src, lead, var)] = {
-            "mae": mae, "brier": brier, "bias": bias, "bias_se": bias_se, "n": n,
+            "mae": mae, "brier": brier,
+            "bias": bias, "bias_median": bias_median, "bias_se": bias_se,
+            "n": n,
         }
     return out
 
@@ -295,11 +325,29 @@ def blend_sources(method, lead, variable, kind, bias_correct,
         rec = skill_table.get((src, lead, variable))
         adjusted = raw
         bias_used = None
-        if method == "skill_bias" and bias_correct and should_correct_bias(rec):
-            bias_used = rec["bias"]
-            adjusted = raw - bias_used
+        # Which methods apply bias correction:
+        #   skill_bias         — V3: subtract mean signed error (gated on significance)
+        #   skill_median_bias  — V3m: subtract median signed error (gated on N)
+        #   equal_bias         — V1b: equal weight + mean bias correction
+        apply_bias = bias_correct and method in ("skill_bias", "skill_median_bias", "equal_bias")
+        if apply_bias and rec is not None:
+            if method == "skill_median_bias":
+                # Use median bias only when we have enough samples; no SE
+                # significance gate for the median because its noise
+                # characterisation differs.
+                if rec.get("n", 0) >= MIN_N and rec.get("bias_median") is not None:
+                    bias_used = rec["bias_median"]
+                    adjusted = raw - bias_used
+            else:
+                # Mean bias — gated on significance (|bias| > bias_se)
+                if should_correct_bias(rec):
+                    bias_used = rec["bias"]
+                    adjusted = raw - bias_used
 
-        if method == "equal":
+        # Weighting:
+        #   equal, equal_bias           → weight = 1 (equal)
+        #   skill, skill_bias, skill_median_bias → inverse-error weights
+        if method in ("equal", "equal_bias"):
             w = 1.0
         else:
             w, _, _ = source_weight(skill_table, group_sources, src, lead, variable, kind)
@@ -449,9 +497,11 @@ def main():
             # Algorithm version is per-method so a code change to one
             # method does not silently invalidate comparisons for others.
             algo_version = {
-                "equal":       "equal/1.0",
-                "skill":       "skill-shrunk-prior/1.0",
-                "skill_bias":  "skill-shrunk-prior-biascorr/1.0",
+                "equal":              "equal/1.0",
+                "equal_bias":         "equal-biascorr/1.0",
+                "skill":              "skill-shrunk-prior/1.0",
+                "skill_bias":         "skill-shrunk-prior-biascorr/1.0",
+                "skill_median_bias":  "skill-shrunk-prior-medianbias/1.0",
             }.get(method, "unknown/0.0")
 
             day = {

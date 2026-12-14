@@ -13,11 +13,22 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 import backtest.harness as hb
 import forecast_engine as fe
+
+
+@pytest.fixture(autouse=True)
+def _redirect_results_log(tmp_path, monkeypatch):
+    """
+    Point run_backtest() at a scratch file per test so the real
+    backtest/results.jsonl is never overwritten by test runs.
+    """
+    monkeypatch.setattr(hb, "RESULTS_LOG", tmp_path / "results.jsonl")
 
 
 def _row(src, logged, target, lead, **vars_):
