@@ -65,17 +65,17 @@ def test_untested_source_does_not_outweigh_well_tested():
     """
     An untested source (N=3) gets the climatological prior, NOT 1.0, and gets
     shrunk down further. It must end up with less total weight than a
-    well-tested source.
+    well-tested source. (Uses 'low' because HRRR 'high' is quarantined.)
     """
     st = _skill_table({
-        ("om_gfs",   1, "high"): _skill_entry(mae=2.5, n=200),
-        ("om_icon",  1, "high"): _skill_entry(mae=2.2, n=200),
-        ("om_ecmwf", 1, "high"): _skill_entry(mae=2.8, n=200),
-        ("hrrr",     1, "high"): _skill_entry(mae=1.0, n=3),   # 3 lucky rows
+        ("om_gfs",   1, "low"): _skill_entry(mae=2.5, n=200),
+        ("om_icon",  1, "low"): _skill_entry(mae=2.2, n=200),
+        ("om_ecmwf", 1, "low"): _skill_entry(mae=2.8, n=200),
+        ("hrrr",     1, "low"): _skill_entry(mae=1.0, n=3),   # 3 lucky rows
     })
-    srcs = {"om_gfs": 70, "om_icon": 70, "om_ecmwf": 70, "hrrr": 70}
+    srcs = {"om_gfs": 50, "om_icon": 50, "om_ecmwf": 50, "hrrr": 50}
     _, prov = fe.blend_sources(
-        "skill", lead=1, variable="high", kind="mae", bias_correct=False,
+        "skill", lead=1, variable="low", kind="mae", bias_correct=False,
         source_values=srcs, skill_table=st, group_sources=fe.INDEPENDENT,
     )
     assert "hrrr" in prov, "HRRR with any usable weight should appear"
@@ -92,13 +92,13 @@ def test_min_sample_threshold_triggers_prior():
     st = _skill_table({
         ("om_gfs",   1, "high"): _skill_entry(mae=2.5, n=200),
         ("om_icon",  1, "high"): _skill_entry(mae=2.5, n=200),
-        ("hrrr",     1, "high"): _skill_entry(mae=0.1, n=fe.MIN_N - 1),  # tiny mae, few rows
+        ("hrrr",     1, "low"): _skill_entry(mae=0.1, n=fe.MIN_N - 1),  # tiny mae, few rows
     })
     w_tested, used_prior, _ = fe.source_weight(
         st, fe.INDEPENDENT, "om_gfs", 1, "high", "mae",
     )
     w_fresh, used_prior_fresh, _ = fe.source_weight(
-        st, fe.INDEPENDENT, "hrrr",   1, "high", "mae",
+        st, fe.INDEPENDENT, "hrrr",   1, "low", "mae",
     )
     assert not used_prior, "Well-tested source should not use prior"
     assert used_prior_fresh, "Under-sampled source should fall back to prior"
@@ -134,11 +134,12 @@ def test_v3_does_not_correct_precip_prob():
 
 
 def test_v1_equal_weight_is_arithmetic_mean():
-    """With method='equal', blend must equal the arithmetic mean (rounded)."""
+    """With method='equal', blend must equal the arithmetic mean (rounded).
+    Uses 'low' because HRRR 'high' is quarantined and would be excluded."""
     st = {}  # equal weighting doesn't consult skill
     srcs = {"om_gfs": 70, "om_icon": 60, "om_ecmwf": 50, "hrrr": 80}
     value, prov = fe.blend_sources(
-        "equal", lead=1, variable="high", kind="mae", bias_correct=False,
+        "equal", lead=1, variable="low", kind="mae", bias_correct=False,
         source_values=srcs, skill_table=st, group_sources=fe.INDEPENDENT,
     )
     expected = round(sum(srcs.values()) / len(srcs))
@@ -219,3 +220,174 @@ def test_variants_cover_both_source_groups():
         assert f"{prefix}_ind" in names, f"missing {prefix}_ind"
         assert f"{prefix}_enh" in names, f"missing {prefix}_enh"
     assert "v0_handtuned_enh" in names, "V0 passthrough missing"
+
+
+# ───── post-second-review additions ─────────────────────────────────────
+
+def test_training_cutoff_now_required():
+    """compute_skill must refuse to run without a cutoff — no silent future-leak."""
+    import pytest
+    with pytest.raises(ValueError):
+        fe.compute_skill([], {}, training_cutoff=None)
+    with pytest.raises(ValueError):
+        fe.compute_skill([], {}, training_cutoff="")
+
+
+def test_hrrr_high_quarantined_from_skill_table():
+    """HRRR 'high' must be excluded from both skill fitting and blending."""
+    forecasts = [
+        {"source": "hrrr", "logged_date": "2026-06-01", "target_date": "2026-06-02",
+         "lead_days": 1, "high": 70, "low": 55, "precip_amount": 0.1},
+    ]
+    actuals = {"2026-06-02": {"high": 68, "low": 52, "precip_amount": 0.0}}
+    st = fe.compute_skill(forecasts, actuals, training_cutoff="2026-06-30")
+    assert ("hrrr", 1, "high") not in st, "HRRR high must be quarantined from skill table"
+    # But HRRR low and precip_amount still train normally
+    assert ("hrrr", 1, "low") in st
+    assert ("hrrr", 1, "precip_amount") in st
+
+
+def test_hrrr_high_not_in_blend_even_if_passed():
+    """The blend must refuse HRRR's high even if a caller forgets to filter."""
+    st = {}
+    srcs = {"om_gfs": 70, "om_icon": 68, "hrrr": 999}  # HRRR's bogus high
+    _, prov = fe.blend_sources(
+        "equal", lead=1, variable="high", kind="mae", bias_correct=False,
+        source_values=srcs, skill_table=st, group_sources=fe.INDEPENDENT,
+    )
+    assert "hrrr" not in prov, "HRRR high leaked into blend despite quarantine"
+
+
+def test_engine_version_recorded(tmp_path, monkeypatch):
+    """Every issued row must carry ENGINE_VERSION and algorithm_version."""
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "variants").mkdir()
+    (data / "forecasts.json").write_text(json.dumps([
+        {"logged_date": "2026-12-14", "target_date": "2026-12-15", "lead_days": 1,
+         "source": "om_gfs",   "high": 50, "low": 30, "precip_amount": 0.0,
+         "precip_prob": 10, "cloud_cover": 50},
+        {"logged_date": "2026-12-14", "target_date": "2026-12-15", "lead_days": 1,
+         "source": "om_icon",  "high": 52, "low": 31, "precip_amount": 0.0,
+         "precip_prob": 15, "cloud_cover": 55},
+        {"logged_date": "2026-12-14", "target_date": "2026-12-15", "lead_days": 1,
+         "source": "om_ecmwf", "high": 49, "low": 29, "precip_amount": 0.0,
+         "precip_prob": 20, "cloud_cover": 45},
+    ]))
+    (data / "actuals.json").write_text(json.dumps({
+        "2026-12-14": {"high": 50, "low": 30, "precip_amount": 0.0}
+    }))
+    (data / "custom_forecast.json").write_text(json.dumps({"days": []}))
+
+    monkeypatch.setattr(fe, "DATA_DIR",     data)
+    monkeypatch.setattr(fe, "VARIANTS_DIR", data / "variants")
+    monkeypatch.setattr(fe, "VARIANTS_LOG", data / "variants.jsonl")
+    monkeypatch.setattr(fe, "CUSTOM_FCST",  data / "custom_forecast.json")
+
+    fe.main()
+    rows = [json.loads(line) for line in (data / "variants.jsonl").read_text().splitlines()]
+    assert rows, "no rows written"
+    for r in rows:
+        assert r.get("engine_version") == fe.ENGINE_VERSION
+        assert r.get("algorithm_version"), f"missing algorithm_version on {r['variant']}"
+        assert r.get("issuance_id"), "missing issuance_id"
+
+
+def test_e2e_double_run_is_idempotent(tmp_path, monkeypatch):
+    """Full engine.main() twice must leave variants.jsonl unchanged after run 1."""
+    data = tmp_path / "data"
+    data.mkdir()
+    (data / "variants").mkdir()
+    (data / "forecasts.json").write_text(json.dumps([
+        {"logged_date": "2026-12-14", "target_date": "2026-12-15", "lead_days": 1,
+         "source": s, "high": 50, "low": 30, "precip_amount": 0.0,
+         "precip_prob": 10, "cloud_cover": 50}
+        for s in ["om_gfs", "om_icon", "om_ecmwf"]
+    ]))
+    (data / "actuals.json").write_text(json.dumps({
+        "2026-12-14": {"high": 50, "low": 30, "precip_amount": 0.0}
+    }))
+    (data / "custom_forecast.json").write_text(json.dumps({"days": []}))
+
+    monkeypatch.setattr(fe, "DATA_DIR",     data)
+    monkeypatch.setattr(fe, "VARIANTS_DIR", data / "variants")
+    monkeypatch.setattr(fe, "VARIANTS_LOG", data / "variants.jsonl")
+    monkeypatch.setattr(fe, "CUSTOM_FCST",  data / "custom_forecast.json")
+
+    fe.main()
+    first = (data / "variants.jsonl").read_text().splitlines()
+    fe.main()
+    second = (data / "variants.jsonl").read_text().splitlines()
+    assert len(first) == len(second), (
+        f"second run appended rows: before={len(first)} after={len(second)}"
+    )
+    assert first == second, "second run altered the log"
+
+
+# ───── matched-sample verification tests (accuracy.py) ──────────────────
+
+import accuracy as acc  # noqa: E402
+
+
+def test_matched_leaderboard_universal_only_counts_shared_dates():
+    rows_by_label = {
+        "A": [
+            {"source": "A", "target_date": "2026-12-01", "lead_days": 1, "high": 70},
+            {"source": "A", "target_date": "2026-12-02", "lead_days": 1, "high": 65},
+            {"source": "A", "target_date": "2026-12-03", "lead_days": 1, "high": 55},
+        ],
+        "B": [
+            {"source": "B", "target_date": "2026-12-01", "lead_days": 1, "high": 72},
+            {"source": "B", "target_date": "2026-12-02", "lead_days": 1, "high": 64},
+            # B is missing 2026-12-03
+        ],
+    }
+    actuals = {
+        "2026-12-01": {"high": 71}, "2026-12-02": {"high": 65},
+        "2026-12-03": {"high": 56},
+    }
+    board = acc.matched_leaderboard(rows_by_label, actuals)
+    lead1 = board["high"]["1"]["universal"]
+    # Both labels should be ranked on the 2 shared dates only (not 3)
+    for row in lead1:
+        assert row["n_scored"] == 2, f"{row['label']} scored over wrong sample: {row}"
+
+
+def test_matched_leaderboard_pairwise_vs_pivot():
+    rows_by_label = {
+        "A": [{"source": "A", "target_date": "2026-12-01", "lead_days": 1, "high": 70},
+              {"source": "A", "target_date": "2026-12-02", "lead_days": 1, "high": 65}],
+        "B": [{"source": "B", "target_date": "2026-12-01", "lead_days": 1, "high": 68},
+              {"source": "B", "target_date": "2026-12-03", "lead_days": 1, "high": 55}],
+    }
+    actuals = {
+        "2026-12-01": {"high": 71}, "2026-12-02": {"high": 64}, "2026-12-03": {"high": 55},
+    }
+    board = acc.matched_leaderboard(rows_by_label, actuals)
+    pairwise = board["high"]["1"]["pairwise"]
+    assert pairwise, "pairwise produced nothing"
+    # Pivot should be whichever has better coverage with actuals (tied here → first one)
+    assert pairwise[0]["vs_pivot"] in ("A", "B")
+
+
+def test_named_pairwise_absent_benchmark_marked_unavailable():
+    board = acc.named_pairwise({}, {}, benchmarks=["bam", "nws"])
+    assert board["bam"]["available"] is False
+    assert board["nws"]["available"] is False
+
+
+def test_named_pairwise_produces_delta():
+    rows_by_label = {
+        "bam": [{"source": "bam", "target_date": "2026-12-01", "lead_days": 1, "high": 68}],
+        "v2_skill_ind": [{"source": "v2_skill_ind", "target_date": "2026-12-01",
+                          "lead_days": 1, "high": 71}],
+    }
+    actuals = {"2026-12-01": {"high": 70}}
+    board = acc.named_pairwise(rows_by_label, actuals, benchmarks=["bam"])
+    assert board["bam"]["available"] is True
+    lead1 = board["bam"]["high"]["1"]
+    row = next((r for r in lead1 if r["label"] == "v2_skill_ind"), None)
+    assert row is not None, "V2 vs BAM comparison missing"
+    # v2 off by 1, bam off by 2 → delta = v2 mae (1) - bam mae (2) = -1 (v2 better)
+    assert row["mae"] == 1.0 and row["benchmark_mae"] == 2.0
+    assert row["delta"] == -1.0

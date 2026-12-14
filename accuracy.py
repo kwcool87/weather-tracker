@@ -211,13 +211,23 @@ def matched_leaderboard(rows_by_label, actuals):
                             continue
                         vals.append(abs(fv - av))
                         signed.append(fv - av)
-                row = {"label": L, "n_matched": len(common)}
+                # n_scored reflects observations actually used in this
+                # variable's scoring (not the size of the intersection
+                # set, which can over-count when a row has a null for
+                # the specific variable being scored).
+                scored_n = len(vals) if primary_metric == "mae" else len(briers)
+                row = {
+                    "label":        L,
+                    "n_candidates": len(common),
+                    "n_scored":     scored_n,
+                }
                 if primary_metric == "mae" and vals:
                     row["mae"]  = round(_mean(vals), 4)
                     row["bias"] = round(_mean(signed), 4)
                 elif primary_metric == "brier" and briers:
-                    row["brier"] = round(_mean(briers), 4)
-                    row["hit50"] = round(100 * _mean(hits), 2)
+                    row["brier"]        = round(_mean(briers), 4)
+                    row["hit50"]        = round(100 * _mean(hits), 2)
+                    row["experimental"] = True  # def mismatch surfaced below
                 universal_rows.append(row)
             universal_rows = [r for r in universal_rows
                               if r.get(primary_metric) is not None]
@@ -254,15 +264,21 @@ def matched_leaderboard(rows_by_label, actuals):
                                 continue
                             vals_p.append(abs(fv_p - av))
                             vals_L.append(abs(fv_L - av))
-                    entry = {"vs_pivot": pivot, "label": L, "n_matched": len(shared)}
+                    entry = {
+                        "vs_pivot":     pivot,
+                        "label":        L,
+                        "n_candidates": len(shared),
+                        "n_scored":     len(vals_p) if primary_metric == "mae" else len(briers_p),
+                    }
                     if primary_metric == "mae" and vals_p:
                         entry["mae"]       = round(_mean(vals_L), 4)
                         entry["pivot_mae"] = round(_mean(vals_p), 4)
                         entry["delta"]     = round(entry["mae"] - entry["pivot_mae"], 4)
                     elif primary_metric == "brier" and briers_p:
-                        entry["brier"]       = round(_mean(briers_L), 4)
-                        entry["pivot_brier"] = round(_mean(briers_p), 4)
-                        entry["delta"]       = round(entry["brier"] - entry["pivot_brier"], 4)
+                        entry["brier"]        = round(_mean(briers_L), 4)
+                        entry["pivot_brier"]  = round(_mean(briers_p), 4)
+                        entry["delta"]        = round(entry["brier"] - entry["pivot_brier"], 4)
+                        entry["experimental"] = True
                     pairwise.append(entry)
                 pairwise.sort(key=lambda r: r.get("delta", 1e9))
 
@@ -286,6 +302,85 @@ def pooled_leaderboard(scored_by_label):
         rows.sort(key=lambda r: r["value"])
         board[var] = rows
     return board
+
+
+def named_pairwise(rows_by_label, actuals, benchmarks):
+    """
+    For each named benchmark (BAM, NWS, NBM, V0 baseline, …) and each
+    (variable, lead): report every other label's matched MAE / Brier
+    against the benchmark, over the set of target_dates where BOTH have
+    a forecast and an actual exists.
+
+    Returns {benchmark: {variable: {lead: [{label, n_scored, metric, benchmark_metric, delta}]}}}.
+    """
+    # per-label index: var -> (tgt, lead) -> value
+    lookup = defaultdict(lambda: defaultdict(dict))
+    for label, rows in rows_by_label.items():
+        for r in rows:
+            tgt, lead = r.get("target_date"), r.get("lead_days")
+            for var in METRIC_FOR:
+                fv = r.get(var)
+                if fv is not None:
+                    lookup[label][var][(tgt, lead)] = fv
+
+    out = {}
+    for bench in benchmarks:
+        if bench not in rows_by_label:
+            out[bench] = {"available": False}
+            continue
+        out[bench] = {"available": True}
+        for var, primary_metric in METRIC_FOR.items():
+            per_lead = defaultdict(list)
+            for label in rows_by_label:
+                if label == bench:
+                    continue
+                shared_keys = set(lookup[bench][var].keys()) & set(lookup[label][var].keys())
+                shared_keys = {(t, l) for (t, l) in shared_keys if t in actuals}
+                # group by lead
+                by_lead_keys = defaultdict(list)
+                for (t, l) in shared_keys:
+                    by_lead_keys[l].append(t)
+                for lead, dates in by_lead_keys.items():
+                    vals_b, vals_L, briers_b, briers_L, hits_b, hits_L = ([] for _ in range(6))
+                    for t in sorted(dates):
+                        act = actuals.get(t, {})
+                        fv_b = lookup[bench][var].get((t, lead))
+                        fv_L = lookup[label][var].get((t, lead))
+                        if fv_b is None or fv_L is None:
+                            continue
+                        if var == "precip_prob":
+                            ap = act.get("precip_amount")
+                            if ap is None:
+                                continue
+                            obs = 1.0 if ap > 0.01 else 0.0
+                            briers_b.append(((fv_b / 100.0) - obs) ** 2)
+                            briers_L.append(((fv_L / 100.0) - obs) ** 2)
+                        else:
+                            av = act.get(var)
+                            if av is None:
+                                continue
+                            vals_b.append(abs(fv_b - av))
+                            vals_L.append(abs(fv_L - av))
+                    row = {
+                        "label":        label,
+                        "n_candidates": len(dates),
+                        "n_scored":     len(vals_b) if primary_metric == "mae" else len(briers_b),
+                    }
+                    if primary_metric == "mae" and vals_b:
+                        row["mae"]           = round(_mean(vals_L), 4)
+                        row["benchmark_mae"] = round(_mean(vals_b), 4)
+                        row["delta"]         = round(row["mae"] - row["benchmark_mae"], 4)
+                    elif primary_metric == "brier" and briers_b:
+                        row["brier"]           = round(_mean(briers_L), 4)
+                        row["benchmark_brier"] = round(_mean(briers_b), 4)
+                        row["delta"]           = round(row["brier"] - row["benchmark_brier"], 4)
+                        row["experimental"]    = True
+                    if "delta" in row:
+                        per_lead[str(lead)].append(row)
+            for lead_key in per_lead:
+                per_lead[lead_key].sort(key=lambda r: r["delta"])
+            out[bench][var] = dict(per_lead)
+    return out
 
 
 def main():
@@ -312,6 +407,12 @@ def main():
 
     pooled_board    = pooled_leaderboard(combined_scores)
     matched_board   = matched_leaderboard(combined_rows, actuals)
+    # Named benchmarks: explicit pairwise vs the comparators the research
+    # charter names (BAM, NWS, NBM when ingested, and the V0 operational
+    # baseline). Each benchmark is treated as the pivot and every other
+    # label's matched MAE/Brier relative to it is reported.
+    named_board = named_pairwise(combined_rows, actuals,
+                                 benchmarks=["bam", "nws", "nbm", "v0_handtuned_enh"])
 
     out = {
         "generated_at":          datetime.now(ET).isoformat(),
@@ -323,6 +424,7 @@ def main():
         "by_variant":            variant_scores,
         "leaderboard_pooled":    pooled_board,
         "leaderboard_matched":   matched_board,
+        "named_pairwise":        named_board,
         "caveats": {
             "probability_definition_mismatch": {
                 "note": "NWS probabilityOfPrecipitation is per 12-hour period; "

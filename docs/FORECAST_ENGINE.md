@@ -364,3 +364,72 @@ Regression tests in `tests/test_forecast_engine.py` (11 total, all passing):
 Run via `pytest tests/ -v` from the repo root.
 
 Smoke run (12-14 2026): 77 variant rows issued (7 variants × 11 leads), second run skipped 77 duplicates. V3 bias correction visibly shifts overnight lows ~3°F cooler than V2. V1_ind and V1_enh differ at leads where NWS is available. V0 (passthrough from custom_forecast.py) matches `data/custom_forecast.json` exactly.
+
+---
+
+## 10. Second-review corrections (post PR #8 re-review)
+
+Addressed before merge. Each item cross-references the review bullet.
+
+### 10.1 Training cutoff enforced in the main path, not optional
+
+`compute_skill(forecasts, actuals, training_cutoff)` — `training_cutoff` is now a REQUIRED positional-style argument. Calling it with `None` or `""` raises `ValueError`. `main()` computes `training_window_end = _max_available_actual(actuals)` and passes it explicitly, and refuses to run when `actuals` is empty (no skill table can be built). Backtest callers must pass their as-of date; there is no way to silently use "all data" any more. Test: `test_training_cutoff_now_required`.
+
+### 10.2 Matched sample counts reflect observations actually scored
+
+`accuracy.matched_leaderboard` now reports `n_candidates` (size of the intersection set at that lead) **and** `n_scored` (observations actually used to compute the metric for that variable — which can be smaller if a specific row had a null for that variable). The sort still uses the metric; the count fields let a consumer see when candidate / scored diverge (e.g., a source that reports high but not low). Same fields on `pairwise` entries. Tests: `test_matched_leaderboard_universal_only_counts_shared_dates`, `test_matched_leaderboard_pairwise_vs_pivot`.
+
+### 10.3 Explicit named-pairwise vs BAM / NWS / NBM / V0
+
+`accuracy.named_pairwise` runs each named benchmark (`bam`, `nws`, `nbm`, `v0_handtuned_enh`) as the pivot and reports every other label's matched MAE / Brier against it, per (variable, lead), with `delta` field (negative = contender beats the benchmark). Benchmarks that aren't present yet (NBM) return `{"available": false}` so consumers can detect this rather than guessing. Written to `accuracy.json` under `named_pairwise`. Tests: `test_named_pairwise_absent_benchmark_marked_unavailable`, `test_named_pairwise_produces_delta`.
+
+### 10.4 Algorithm version identifiers in every issuance
+
+Each issuance row now carries:
+- `engine_version`     — module constant, bumped when the engine's data layout or output changes
+- `algorithm_version`  — per-method (`handtuned/1.0`, `equal/1.0`, `skill-shrunk-prior/1.0`, `skill-shrunk-prior-biascorr/1.0`), bumped when that specific method's math changes
+
+A change to one method cannot silently invalidate comparability of the others. Test: `test_engine_version_recorded`.
+
+### 10.5 End-to-end idempotency test
+
+`test_e2e_double_run_is_idempotent` builds synthetic data in a temp dir, invokes `fe.main()` twice, and asserts the variants log is byte-identical after the second call. Complements the earlier unit-level dedupe test with a full-pipeline guarantee.
+
+### 10.6 HRRR high isolated from blending until fetcher is fixed
+
+`FIELD_QUARANTINE = {("hrrr", "high"): "..."}`. The quarantine is enforced in TWO places:
+1. `compute_skill` skips quarantined `(source, variable)` pairs entirely — no bugged data trains any weight
+2. `blend_sources` refuses quarantined pairs even if a caller forgets to filter — defence in depth
+
+Tests: `test_hrrr_high_quarantined_from_skill_table`, `test_hrrr_high_not_in_blend_even_if_passed`. When the HRRR daily-max aggregation is fixed in `fetch_hrrr`, the fix PR will remove the quarantine entry.
+
+### 10.7 Precipitation probability marked experimental
+
+Every issuance row has `precip_prob_experimental: true`. Every matched-sample / named-pairwise row with a Brier metric carries `experimental: true`. The `accuracy.json` `caveats.probability_definition_mismatch` block already named the underlying issue; now the metric rows themselves also carry the flag so a dashboard filter will catch them without needing to cross-reference caveats.
+
+### 10.8 Smoke-test issuances scrubbed from the production archive
+
+`data/variants.jsonl` emptied before this PR merges. The first live operational issuances will be produced by the scheduled workflow (or the manual dispatch immediately after merge). This way no ad-hoc dev-machine run is ever recorded as a "genuine operational issuance."
+
+### 10.9 Workflow persistence confirmed
+
+`.github/workflows/weather-fetch.yml` step "Commit and push updated data" runs `git add data/` after `forecast_engine.py` and `accuracy.py` have written. That captures `data/variants.jsonl`, `data/variants/latest_*.json`, and `data/accuracy.json` in every successful run. Documented here so a future workflow refactor can't quietly drop one of them without the discrepancy being obvious in review.
+
+### 10.10 Backtesting deferral removed
+
+The "Phase 4+ / not before mid-2027" language earlier in this document is superseded by section 8.10 and re-emphasised here: the next PR after this one is the Phase 2 backtest pilot, which begins acquiring real GFS and HRRR archive data from AWS Open Data now.
+
+---
+
+## 11. Phase 1 — final state
+
+- 7 variants × 11 leads × 1 issuance / day, immutable append-only log
+- Source-group discipline enforced in two layers (group filter + blend guard)
+- HRRR `high` quarantined until fetcher fix
+- Skill weighting with proper prior + shrinkage, backed by regression tests
+- V3 bias correction gated on significance
+- Matched-sample leaderboard (universal + pairwise) + named benchmarks
+- Full provenance recorded per issuance (engine + algo versions, uuid, training window end, per-variable sample counts)
+- Training cutoff enforced — no silent future-leak possible
+- 20 regression tests covering every invariant above; all pass
+- `data/variants.jsonl` empty; first production rows will be written by the scheduled run after merge

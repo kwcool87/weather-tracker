@@ -69,6 +69,11 @@ from zoneinfo import ZoneInfo
 
 ET = ZoneInfo("America/Indiana/Indianapolis")
 
+# Engine identifier recorded in every issuance row. Bump when the
+# blending algorithm changes in a way that should break comparability
+# of future issuances with past ones.
+ENGINE_VERSION = "forecast_engine/1.1.0"
+
 DATA_DIR      = Path("data")
 VARIANTS_DIR  = DATA_DIR / "variants"
 VARIANTS_LOG  = DATA_DIR / "variants.jsonl"
@@ -80,6 +85,15 @@ BENCHMARKS  = ENHANCED + ["bam"]        # scoring only; never a blend input
 
 # BAM must never contribute to any blend. Guard constant for tests.
 BLEND_BLOCKED = {"bam"}
+
+# Per-source field quarantine. Entries here are excluded from both the
+# skill table (so nothing is trained on bad data) and the blend inputs
+# (so nothing uses them even if the skill table did list them). This is
+# the mechanism for isolating known upstream bugs until their fetcher
+# fix lands. Documented in docs/FORECAST_ENGINE.md §8.11.
+FIELD_QUARANTINE = {
+    ("hrrr", "high"): "HRRR daily-max aggregation suspected wrong; see caveats",
+}
 
 # Weighting controls
 MIN_N      = 20      # need at least this many obs before a source's own skill is trusted
@@ -112,28 +126,37 @@ GROUPS = {"independent": INDEPENDENT, "enhanced": ENHANCED}
 
 # ───── historical skill + bias ──────────────────────────────────────────
 
-def compute_skill(forecasts, actuals, training_cutoff=None):
+def compute_skill(forecasts, actuals, training_cutoff):
     """
     For each (source, lead_days, variable) return:
       {"mae": float|None, "brier": float|None, "bias": float|None,
        "bias_se": float|None, "n": int}
 
-    training_cutoff: ISO date; if set, only observations with
-      target_date <= training_cutoff are used (prevents future-leak in
-      backtest). Default: use everything (live mode).
+    training_cutoff: ISO date (REQUIRED). Observations with
+      target_date > training_cutoff are excluded. Pass the last observed
+      date in live mode; pass the backtest "as-of" date for replays.
     """
+    if not training_cutoff:
+        raise ValueError(
+            "training_cutoff is required — pass the latest usable observation "
+            "date to prevent future-leak in backtest runs"
+        )
     buckets = defaultdict(lambda: {"abs": [], "signed": [], "brier": []})
     for row in forecasts:
         if row["source"] == "hrrr" and row["logged_date"] < "2026-05-20":
             continue  # pre-APCP-fix bug
         tgt = row["target_date"]
-        if training_cutoff and tgt > training_cutoff:
+        if tgt > training_cutoff:
             continue
         act = actuals.get(tgt)
         if not act:
             continue
         key = (row["source"], row["lead_days"])
         for var, kind, _ in VARIABLES:
+            # Field-level quarantine: known-bad source-variable pairs never
+            # enter the skill table.
+            if (row["source"], var) in FIELD_QUARANTINE:
+                continue
             fv = row.get(var)
             if fv is None:
                 continue
@@ -264,6 +287,9 @@ def blend_sources(method, lead, variable, kind, bias_correct,
         if src in BLEND_BLOCKED:
             # Hard guard — belt-and-braces with source-group filter above.
             continue
+        if (src, variable) in FIELD_QUARANTINE:
+            # Quarantined source/variable — exclude from blend entirely.
+            continue
         if raw is None:
             continue
         rec = skill_table.get((src, lead, variable))
@@ -357,7 +383,12 @@ def main():
     actuals   = json.load(open(DATA_DIR / "actuals.json"))
 
     training_window_end = _max_available_actual(actuals)
-    skill_table = compute_skill(forecasts, actuals)
+    if not training_window_end:
+        raise RuntimeError(
+            "No actuals in data/actuals.json — cannot establish a training "
+            "cutoff. Refusing to issue variants from an empty skill table."
+        )
+    skill_table = compute_skill(forecasts, actuals, training_cutoff=training_window_end)
 
     # Current day's raw forecasts, grouped by lead. Filter to benchmarked
     # sources but blending will further filter to each variant's group.
@@ -393,6 +424,8 @@ def main():
                     "variant":              variant_name,
                     "method":               method,
                     "source_group":         group_name,
+                    "engine_version":       ENGINE_VERSION,
+                    "algorithm_version":    "handtuned/1.0",
                     "issuance_id":          str(uuid.uuid4()),
                     "issued_at":            now_iso,
                     "training_window_end":  training_window_end,
@@ -403,6 +436,7 @@ def main():
                     "low":                  v0.get("low"),
                     "precip_amount":        v0.get("precip_amount"),
                     "precip_prob":          v0.get("precip_prob"),
+                    "precip_prob_experimental": True,
                     "cloud_cover":          v0.get("cloud_cover"),
                     "inputs":               v0.get("inputs", {}),
                 }
@@ -412,10 +446,20 @@ def main():
             group_sources = GROUPS[group_name]
             group_rows = {s: rows[s] for s in group_sources if s in rows}
 
+            # Algorithm version is per-method so a code change to one
+            # method does not silently invalidate comparisons for others.
+            algo_version = {
+                "equal":       "equal/1.0",
+                "skill":       "skill-shrunk-prior/1.0",
+                "skill_bias":  "skill-shrunk-prior-biascorr/1.0",
+            }.get(method, "unknown/0.0")
+
             day = {
                 "variant":              variant_name,
                 "method":               method,
                 "source_group":         group_name,
+                "engine_version":       ENGINE_VERSION,
+                "algorithm_version":    algo_version,
                 "issuance_id":          str(uuid.uuid4()),
                 "issued_at":            now_iso,
                 "training_window_end":  training_window_end,
@@ -424,6 +468,7 @@ def main():
                 "lead_days":            lead,
                 "inputs":               {},
                 "training_sample_counts": {},
+                "precip_prob_experimental": True,
             }
             for var, kind, bc in VARIABLES:
                 src_vals = {s: group_rows[s].get(var)
