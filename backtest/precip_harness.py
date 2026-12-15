@@ -49,6 +49,14 @@ ET = ZoneInfo("America/Indiana/Indianapolis")
 MM_PER_KG_M2 = 1.0           # kg/m² of water = 1 mm liquid equivalent
 MM_TO_IN = 0.0393700787
 
+# Accumulation-period integrity gate. Observations are daily totals
+# (24-hour MRMS QPE). To compare apples-to-apples we require that the
+# forecast's hourly series for the local day covers at least this many
+# of the 24 hours. Below that, the forecast is a partial-day accumulation
+# and will systematically understate — scoring it against a full-day
+# observation would manufacture a spurious dry bias.
+MIN_COVERAGE_HOURS = 20
+
 THRESHOLDS = [
     ("trace",    THRESHOLD_TRACE),
     ("moderate", THRESHOLD_MODERATE),
@@ -56,17 +64,20 @@ THRESHOLDS = [
 ]
 
 
-def daily_apcp_in(records: list[dict]) -> dict[tuple, dict[str, float]]:
+def daily_apcp_in(records: list[dict]) -> dict[tuple, dict[str, dict]]:
     """
     records: APCP_srf records (one per fxx per station).
-    Returns {(station, init_iso): {local_date_iso: daily_accum_in}}
+    Returns {(station, init_iso): {local_date_iso:
+                                    {"accum_in": float, "n_hours": int}}}
 
     Steps:
       1. Group by (station, init)
       2. Build {fxx: cumulative_kg_per_m2}
       3. Difference to hourly, convert to inches
       4. Assign each hourly increment to the local-ET calendar day of
-         its valid_time, sum.
+         its valid_time, sum. Count the number of distinct hours per
+         local day so the harness can enforce a coverage gate before
+         scoring.
     """
     by_init = defaultdict(dict)
     for r in records:
@@ -74,7 +85,8 @@ def daily_apcp_in(records: list[dict]) -> dict[tuple, dict[str, float]]:
             continue
         by_init[(r["station_id"], r["model"], r["init_datetime"])][r["fxx"]] = r["value"]
 
-    out = defaultdict(lambda: defaultdict(float))
+    out: dict[tuple, dict[str, dict]] = defaultdict(
+        lambda: defaultdict(lambda: {"accum_in": 0.0, "n_hours": 0}))
     for (station, model, init_iso), fxx_cum in by_init.items():
         hourly_kgm2 = diff_cumulative(fxx_cum)
         init_dt = datetime.fromisoformat(init_iso)
@@ -83,7 +95,9 @@ def daily_apcp_in(records: list[dict]) -> dict[tuple, dict[str, float]]:
                 continue
             valid_utc = init_dt + __import__("datetime").timedelta(hours=fxx)
             local_day = valid_utc.astimezone(ET).strftime("%Y-%m-%d")
-            out[(station, init_iso)][local_day] += kgm2 * MM_PER_KG_M2 * MM_TO_IN
+            bucket = out[(station, init_iso)][local_day]
+            bucket["accum_in"] += kgm2 * MM_PER_KG_M2 * MM_TO_IN
+            bucket["n_hours"] += 1
     return out
 
 
@@ -96,36 +110,48 @@ def run():
     obs = load_observations()
 
     # Flatten to (station, init, target_date, lead_days, forecast_in,
-    # observed_in) for every forecast daily total that has an observation.
+    # observed_in) for every forecast daily total that has an observation
+    # AND meets the 24-hour coverage gate.
     rows: list[dict] = []
+    skipped_partial = 0
     for (station, init_iso), by_day in daily.items():
         init_dt = datetime.fromisoformat(init_iso)
         init_local_day = init_dt.astimezone(ET).strftime("%Y-%m-%d")
-        for day, f_in in by_day.items():
-            # Lead days from init's local day
+        for day, bucket in by_day.items():
+            f_in    = bucket["accum_in"]
+            n_hours = bucket["n_hours"]
             f_date = datetime.fromisoformat(day).date()
             i_date = datetime.fromisoformat(init_local_day).date()
             lead = (f_date - i_date).days
-            # Only count days with enough hourly coverage to be real;
-            # the aggregator sums present hours, so for lead 0 we have
-            # ~16 hours and lead 1 ~7 — we accept both but tag the day
-            # with n_hours so callers can filter.
+            # Enforce accumulation-period integrity: the forecast must
+            # cover near-full 24 hours of the local day, else comparing
+            # its total to a 24-hour MRMS observation manufactures a
+            # systematic dry bias.
+            if n_hours < MIN_COVERAGE_HOURS:
+                skipped_partial += 1
+                continue
             o_rec = obs.get(station, {}).get(day)
             if not o_rec:
                 continue
             o_in = o_rec.get("precip_in")
             if o_in is None:
+                # NEVER treat a missing observation as zero precipitation.
+                # Explicit skip, not implicit impute.
                 continue
             rows.append({
                 "station_id":   station,
                 "init":         init_iso,
                 "target_date":  day,
                 "lead_days":    lead,
+                "n_hours":      n_hours,
+                "precip_source": o_rec.get("precip_source"),
                 "forecast_in":  round(f_in, 3),
                 "observed_in":  round(o_in, 3),
                 "abs_error":    round(abs(f_in - o_in), 3),
                 "signed_error": round(f_in - o_in, 3),
             })
+    print(f"Scored {len(rows)} rows; skipped {skipped_partial} partial-coverage days "
+          f"(< {MIN_COVERAGE_HOURS} h coverage)")
 
     # Append to JSONL
     with open(RESULTS_LOG, "w") as fp:
