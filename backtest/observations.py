@@ -43,6 +43,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OBS_DIR = ROOT / "backtest" / "data" / "observations"
 
 IEM_DAILY_URL = "https://mesonet.agron.iastate.edu/api/1/daily.json"
+IEM_MRMS_URL  = "https://mesonet.agron.iastate.edu/iemre/daily"
 
 # Plausibility — same spirit as the forecast datastore's range checks.
 # Values outside these bounds flag a probable sensor glitch and are
@@ -62,7 +63,15 @@ def _station_path(station_id: str) -> Path:
     return OBS_DIR / f"{station_id}.jsonl"
 
 
-def existing_dates(station_id: str) -> set[str]:
+def existing_dates(station_id: str, require_fields: tuple = ()) -> set[str]:
+    """
+    Return dates already in the store for this station.
+
+    When `require_fields` is non-empty, only count dates where EVERY
+    named field is non-None. This lets a re-run refill dates that were
+    stored with missing precipitation (because ASOS pday was absent)
+    so the MRMS fallback added later can populate them.
+    """
     p = _station_path(station_id)
     if not p.exists():
         return set()
@@ -73,10 +82,13 @@ def existing_dates(station_id: str) -> set[str]:
             continue
         try:
             r = json.loads(line)
-            if "date" in r:
-                out.add(r["date"])
         except json.JSONDecodeError:
             continue
+        if "date" not in r:
+            continue
+        if require_fields and any(r.get(f) is None for f in require_fields):
+            continue
+        out.add(r["date"])
     return out
 
 
@@ -92,7 +104,18 @@ def _plausible(field: str, value) -> bool:
 
 
 def fetch_station_day(station: dict, iso_date: str, timeout: int = 20) -> dict | None:
-    """Return a shaped observation record or None on failure."""
+    """Return a shaped observation record or None on failure.
+
+    Precipitation is a two-source lookup:
+      1. ASOS `pday` for the station (from /api/1/daily.json).
+      2. MRMS QPE at the station's lat/lon (from /iemre/daily/.../json)
+         — much more reliable than ASOS tipping buckets for daily
+         accumulation. Falls back from (1) to (2) when `pday` is None.
+
+    The live weather tracker uses the same MRMS endpoint for its
+    primary location's actual precipitation; we're just applying the
+    same approach at the replicas.
+    """
     network = station.get("network")
     if not network:
         return None   # ZIP-centroid "stations" have no network
@@ -114,6 +137,28 @@ def fetch_station_day(station: dict, iso_date: str, timeout: int = 20) -> dict |
                            ("sknt_max", "max_sknt")):
         raw = row.get(iem_key)
         out[field] = round(float(raw), 2) if _plausible(field, raw) else None
+
+    # Fall back to MRMS QPE at the station's lat/lon when ASOS pday is
+    # absent or implausible. MRMS is radar + gauge multi-sensor QPE and
+    # tends to be more reliable than a single tipping-bucket gauge.
+    if out["precip_in"] is None and station.get("lat") is not None:
+        try:
+            lat, lon = station["lat"], station["lon"]
+            rm = requests.get(f"{IEM_MRMS_URL}/{iso_date}/{lat}/{lon}/json",
+                              timeout=timeout)
+            rm.raise_for_status()
+            mdata = rm.json().get("data") or []
+            if mdata:
+                mval = mdata[0].get("mrms_precip_in")
+                if mval is not None and _plausible("precip_in", mval):
+                    out["precip_in"] = round(float(mval), 2)
+                    out["precip_source"] = "mrms"
+        except Exception:
+            pass
+    else:
+        if out["precip_in"] is not None:
+            out["precip_source"] = "asos"
+
     out["retrieved_at"] = datetime.now(timezone.utc).isoformat()
     return out
 
@@ -129,11 +174,16 @@ def write_records(station_id: str, records: list[dict]) -> int:
 
 
 def acquire(start: str, end: str, stations: list[dict] | None = None,
-            sleep_between: float = 0.05) -> dict:
+            sleep_between: float = 0.05,
+            require_precip: bool = True) -> dict:
     """
     Pull daily observations for every station over [start, end].
 
     IEM is modest-traffic; we're polite with a small inter-call sleep.
+
+    When require_precip is True (default), days whose stored record is
+    missing precip_in are re-fetched — this lets the MRMS fallback fill
+    them in without re-fetching dates that already have complete data.
     """
     stations = stations or [s for s in backtest_stations() if s.get("network")]
     counts: dict[str, int] = {}
@@ -141,7 +191,8 @@ def acquire(start: str, end: str, stations: list[dict] | None = None,
     missing: list[str] = []
     t0 = time.time()
     for s in stations:
-        already = existing_dates(s["id"])
+        req = ("precip_in",) if require_precip else ()
+        already = existing_dates(s["id"], require_fields=req)
         records: list[dict] = []
         d = date.fromisoformat(start)
         end_d = date.fromisoformat(end)

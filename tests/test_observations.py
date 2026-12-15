@@ -97,15 +97,16 @@ def test_existing_dates_round_trip(tmp_path, monkeypatch):
 def test_acquire_skips_existing_dates(tmp_path, monkeypatch):
     """Resumability: dates already in store shouldn't be re-fetched."""
     monkeypatch.setattr(obs, "OBS_DIR", tmp_path)
-    # Pre-seed one day
+    # Pre-seed one day with ALL fields populated so require_precip=True
+    # considers it complete
     obs.write_records("RID", [{"station_id": "RID", "date": "2026-06-01",
-                               "high": 70, "low": 50}])
+                               "high": 70, "low": 50, "precip_in": 0.1}])
     calls = {"n": 0}
 
     def _mock_fetch(station, iso_date, timeout=20):
         calls["n"] += 1
         return {"station_id": station["id"], "network": station["network"],
-                "date": iso_date, "high": 71, "low": 51,
+                "date": iso_date, "high": 71, "low": 51, "precip_in": 0.2,
                 "retrieved_at": "2026-12-14T00:00:00Z"}
 
     monkeypatch.setattr(obs, "fetch_station_day", _mock_fetch)
@@ -113,7 +114,30 @@ def test_acquire_skips_existing_dates(tmp_path, monkeypatch):
                     stations=[{"id": "RID", "network": "IN_ASOS",
                                "lat": 0, "lon": 0, "role": "x"}],
                     sleep_between=0)
-    # 06-01 pre-seeded → skipped; 06-02, 06-03 → 2 fetches
+    # 06-01 pre-seeded complete → skipped; 06-02, 06-03 → 2 fetches
     assert calls["n"] == 2
     assert r["counts"]["RID"] == 2
     assert r["skipped"] == 1
+
+
+def test_acquire_refetches_days_missing_precip(tmp_path, monkeypatch):
+    """New semantic: a stored record with precip_in=None is treated as incomplete."""
+    monkeypatch.setattr(obs, "OBS_DIR", tmp_path)
+    obs.write_records("RID", [{"station_id": "RID", "date": "2026-06-01",
+                               "high": 70, "low": 50,
+                               "precip_in": None}])     # missing precip
+    calls = {"n": 0}
+
+    def _mock_fetch(station, iso_date, timeout=20):
+        calls["n"] += 1
+        return {"station_id": station["id"], "network": station["network"],
+                "date": iso_date, "high": 70, "low": 50,
+                "precip_in": 0.25, "precip_source": "mrms",
+                "retrieved_at": "2026-12-14T00:00:00Z"}
+
+    monkeypatch.setattr(obs, "fetch_station_day", _mock_fetch)
+    r = obs.acquire("2026-06-01", "2026-06-01",
+                    stations=[{"id": "RID", "network": "IN_ASOS",
+                               "lat": 40.0, "lon": -85.0, "role": "x"}],
+                    sleep_between=0)
+    assert calls["n"] == 1, "day with None precip should be re-fetched"
