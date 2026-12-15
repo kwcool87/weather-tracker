@@ -1,0 +1,98 @@
+{
+  "summary": {
+    "CMH": {
+      "n": 66,
+      "pooled_stage1_brier": 0.0517,
+      "pooled_compound_mae": 0.068,
+      "n_train_pool_final": 292
+    },
+    "DAY": {
+      "n": 66,
+      "pooled_stage1_brier": 0.0762,
+      "pooled_compound_mae": 0.0602,
+      "n_train_pool_final": 292
+    },
+    "IND": {
+      "n": 66,
+      "pooled_stage1_brier": 0.0807,
+      "pooled_compound_mae": 0.0516,
+      "n_train_pool_final": 292
+    },
+    "SPI": {
+      "n": 66,
+      "pooled_stage1_brier": 0.068,
+      "pooled_compound_mae": 0.054,
+      "n_train_pool_final": 292
+    }
+  },
+  "per_station_ref": {
+    "CMH": {
+      "station": "CMH",
+      "n": 44,
+      "raw": {
+        "mae": 0.0411,
+        "bias": -0.0353,
+        "pod": 0.9286,
+        "far": 0.0714,
+        "csi": 0.8667,
+        "brier_det": 0.0455
+      },
+      "two_stage": {
+        "stage1_brier": 0.0329,
+        "compound_mae": 0.0486,
+        "n_with_compound": 31
+      }
+    },
+    "DAY": {
+      "station": "DAY",
+      "n": 44,
+      "raw": {
+        "mae": 0.0395,
+        "bias": -0.0025,
+        "pod": 0.7857,
+        "far": 0.1538,
+        "csi": 0.6875,
+        "brier_det": 0.1136
+      },
+      "two_stage": {
+        "stage1_brier": 0.0908,
+        "compound_mae": 0.0699,
+        "n_with_compound": 39
+      }
+    },
+    "IND": {
+      "station": "IND",
+      "n": 44,
+      "raw": {
+        "mae": 0.0652,
+        "bias": 0.0177,
+        "pod": 0.9091,
+        "far": 0.2857,
+        "csi": 0.6667,
+        "brier_det": 0.1136
+      },
+      "two_stage": {
+        "stage1_brier": 0.0684,
+        "compound_mae": 0.0888,
+        "n_with_compound": 32
+      }
+    },
+    "SPI": {
+      "station": "SPI",
+      "n": 44,
+      "raw": {
+        "mae": 0.0404,
+        "bias": 0.0015,
+        "pod": 0.9091,
+        "far": 0.2308,
+        "csi": 0.7143,
+        "brier_det": 0.0909
+      },
+      "two_stage": {
+        "stage1_brier": 0.0784,
+        "compound_mae": 0.0977,
+        "n_with_compound": 17
+      }
+    }
+  }
+}
