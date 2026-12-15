@@ -105,6 +105,25 @@ def _fetch_one(stations, model, run_date, cycle, fxx, variable):
 
 # ───── planner ─────────────────────────────────────────────────────────
 
+DEFAULT_MAX_FXX = {
+    "hrrr": 48, "gfs": 72, "nbm": 48,
+    "gefs_mean": 240,
+}
+
+
+def _resolve_max_fxx(model: str, max_fxx: dict) -> int:
+    """Max forecast hour for a model, with sensible default for unknown
+    models (240 h — typical GEFS/ensemble horizon)."""
+    if model in max_fxx:
+        return max_fxx[model]
+    if model in DEFAULT_MAX_FXX:
+        return DEFAULT_MAX_FXX[model]
+    # Per-member GEFS archives are named gefs_gep01..gefs_gep30 or gefs_gec00
+    if model.startswith("gefs_"):
+        return 240
+    return 48
+
+
 def _plan(start, end, models, cycles, variables, max_fxx, stations, existing_by_model):
     """
     Build a list of work units: (model, run_date_iso, cycle, fxx, variable).
@@ -120,7 +139,7 @@ def _plan(start, end, models, cycles, variables, max_fxx, stations, existing_by_
             for cycle in cycles:
                 init_iso = f"{run_date_iso}T{cycle:02d}:00:00+00:00"
                 existing = existing_by_model.get(model, set())
-                model_max_fxx = max_fxx[model]
+                model_max_fxx = _resolve_max_fxx(model, max_fxx)
                 for fxx in range(1, model_max_fxx + 1):
                     for variable in variables:
                         if _already_have(existing, model, init_iso, fxx,
