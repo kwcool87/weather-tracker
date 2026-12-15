@@ -80,7 +80,43 @@ NBM = ModelArchive(
     cycles=tuple(range(0, 24)),
 )
 
-MODELS = {m.name: m for m in (HRRR, GFS, NBM)}
+
+# GEFS ensemble mean — a single stream per cycle covering fxx 0-240 at
+# 0.5 degree resolution. For per-member access, use GEFS_MEMBER with
+# a `member` kwarg in the key format call.
+GEFS_MEAN = ModelArchive(
+    name="gefs_mean",
+    bucket="noaa-gefs-pds",
+    key_template="gefs.{yyyymmdd}/{cycle:02d}/atmos/pgrb2ap5/geavg.t{cycle:02d}z.pgrb2a.0p50.f{fxx:03d}",
+    idx_suffix=".idx",
+    cycles=(0, 6, 12, 18),
+)
+
+# GEFS individual members gec00 (control) + gep01..gep30 (perturbed).
+# Not a ModelArchive by itself — use gefs_member_archive(member_id)
+# below to build the archive for a specific member because the key
+# template requires a per-member filename substitution.
+
+MODELS = {m.name: m for m in (HRRR, GFS, NBM, GEFS_MEAN)}
+
+
+def gefs_member_archive(member_id: str) -> "ModelArchive":
+    """
+    Return a ModelArchive for a GEFS member.
+
+    member_id: "gec00" (control) or "gep01".."gep30" (perturbed)
+    """
+    valid = {"gec00"} | {f"gep{i:02d}" for i in range(1, 31)}
+    if member_id not in valid:
+        raise ValueError(f"unknown GEFS member {member_id!r}")
+    return ModelArchive(
+        name=f"gefs_{member_id}",
+        bucket="noaa-gefs-pds",
+        key_template=("gefs.{yyyymmdd}/{cycle:02d}/atmos/pgrb2ap5/"
+                      + member_id + ".t{cycle:02d}z.pgrb2a.0p50.f{fxx:03d}"),
+        idx_suffix=".idx",
+        cycles=(0, 6, 12, 18),
+    )
 
 
 # ───── idx parsing ──────────────────────────────────────────────────────
