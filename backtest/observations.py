@@ -224,13 +224,62 @@ def acquire(start: str, end: str, stations: list[dict] | None = None,
     }
 
 
-def fetch_hourly_mrms(station: dict, iso_date: str, timeout: int = 30) -> list[dict] | None:
-    """
-    Fetch 24 hourly MRMS QPE increments for a station on a given UTC date.
-    Returns a list of {hour_utc, precip_in} or None on failure.
+OPEN_METEO_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+MM_TO_IN = 0.0393700787
 
-    IEM's /iemre/hourly endpoint serves one UTC day at a time at the
-    nearest MRMS grid point to the requested lat/lon.
+
+def _fetch_hourly_openmeteo(station: dict, iso_date: str, timeout: int = 30) -> list[dict] | None:
+    """
+    Fetch 24 hourly precipitation values for a UTC date from Open-Meteo's
+    archive API (which serves ERA5 / interpolated station data). Returns
+    list of {hour_utc, precip_in} or None on failure.
+
+    Open-Meteo returns precipitation in mm; convert to inches to match
+    the rest of the pipeline. Times are returned in the requested
+    timezone — we request UTC so hour_utc indexing is direct.
+    """
+    lat = station.get("lat")
+    lon = station.get("lon")
+    if lat is None or lon is None:
+        return None
+    try:
+        r = requests.get(OPEN_METEO_ARCHIVE_URL, params={
+            "latitude":  lat, "longitude": lon,
+            "start_date": iso_date, "end_date": iso_date,
+            "hourly":   "precipitation",
+            "timezone": "UTC",
+        }, timeout=timeout)
+        r.raise_for_status()
+    except Exception:
+        return None
+    try:
+        data = r.json()
+    except ValueError:
+        return None
+    h = data.get("hourly") or {}
+    times = h.get("time") or []
+    precips = h.get("precipitation") or []
+    if not times or not precips:
+        return None
+    out = []
+    for i, (t, p) in enumerate(zip(times, precips)):
+        if p is None:
+            continue
+        try:
+            pf = float(p)
+        except (TypeError, ValueError):
+            continue
+        # Open-Meteo returns mm; convert to inches.
+        pi = pf * MM_TO_IN
+        if not (0.0 <= pi <= 10.0):
+            continue
+        out.append({"hour_utc": i, "precip_in": round(pi, 4)})
+    return out or None
+
+
+def _fetch_hourly_iem(station: dict, iso_date: str, timeout: int = 30) -> list[dict] | None:
+    """Original IEM /iemre/hourly MRMS fetcher — known to fail; kept as
+    fallback for future retry.
     """
     lat = station.get("lat")
     lon = station.get("lon")
@@ -256,6 +305,21 @@ def fetch_hourly_mrms(station: dict, iso_date: str, timeout: int = 30) -> list[d
             continue
         out.append({"hour_utc": i, "precip_in": round(f, 4)})
     return out or None
+
+
+def fetch_hourly_mrms(station: dict, iso_date: str, timeout: int = 30) -> list[dict] | None:
+    """
+    Fetch 24 hourly precipitation values for a station/date.
+
+    PRIMARY: Open-Meteo archive (works from GitHub Actions runners).
+    FALLBACK: IEM /iemre/hourly — currently broken but kept for parity.
+
+    Returns list of {hour_utc, precip_in} or None.
+    """
+    out = _fetch_hourly_openmeteo(station, iso_date, timeout=timeout)
+    if out:
+        return out
+    return _fetch_hourly_iem(station, iso_date, timeout=timeout)
 
 
 def _hourly_path(station_id: str) -> Path:
