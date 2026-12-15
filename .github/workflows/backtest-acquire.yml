@@ -97,7 +97,14 @@ jobs:
           git add backtest/data/ backtest/acquire_runs.jsonl
           if git diff --staged --quiet; then
             echo "No new data to commit."
-          else
-            git commit -m "backtest acquisition: ${{ inputs.what }} ${{ inputs.start }} → ${{ inputs.end }}"
-            git push
+            exit 0
           fi
+          git commit -m "backtest acquisition: ${{ inputs.what }} ${{ inputs.start }} → ${{ inputs.end }}"
+          # The daily weather-fetch workflow can commit to main while a
+          # long acquisition runs, so a naïve push races and loses. Pull
+          # with rebase before push, retry up to 5 times with backoff.
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main && git push && break
+            echo "push attempt $attempt rejected; sleeping and retrying..."
+            sleep $((attempt * 5))
+          done
