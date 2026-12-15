@@ -1,6 +1,11 @@
 {
-  "n_rows": 0,
-  "stations": [],
+  "n_rows": 296,
+  "stations": [
+    "CMH",
+    "DAY",
+    "IND",
+    "SPI"
+  ],
   "thresholds": [
     [
       "trace",
@@ -15,5 +20,234 @@
       0.5
     ]
   ],
-  "summary": {}
+  "summary": {
+    "CMH|0": {
+      "station": "CMH",
+      "lead_days": 0,
+      "n": 74,
+      "mae": 0.0395,
+      "bias": -0.0342,
+      "threshold_scores": {
+        "trace": {
+          "threshold_in": 0.01,
+          "ct": {
+            "hits": 18,
+            "misses": 1,
+            "false_alarms": 3,
+            "correct_neg": 52,
+            "n": 74,
+            "threshold": 0.01
+          },
+          "pod": 0.9474,
+          "far": 0.1429,
+          "csi": 0.8182,
+          "bias_score": 1.1053,
+          "brier_det": 0.0541
+        },
+        "moderate": {
+          "threshold_in": 0.1,
+          "ct": {
+            "hits": 10,
+            "misses": 4,
+            "false_alarms": 0,
+            "correct_neg": 60,
+            "n": 74,
+            "threshold": 0.1
+          },
+          "pod": 0.7143,
+          "far": 0.0,
+          "csi": 0.7143,
+          "bias_score": 0.7143,
+          "brier_det": 0.0541
+        },
+        "heavy": {
+          "threshold_in": 0.5,
+          "ct": {
+            "hits": 3,
+            "misses": 1,
+            "false_alarms": 0,
+            "correct_neg": 70,
+            "n": 74,
+            "threshold": 0.5
+          },
+          "pod": 0.75,
+          "far": 0.0,
+          "csi": 0.75,
+          "bias_score": 0.75,
+          "brier_det": 0.0135
+        }
+      }
+    },
+    "DAY|0": {
+      "station": "DAY",
+      "lead_days": 0,
+      "n": 74,
+      "mae": 0.0389,
+      "bias": -0.013,
+      "threshold_scores": {
+        "trace": {
+          "threshold_in": 0.01,
+          "ct": {
+            "hits": 16,
+            "misses": 3,
+            "false_alarms": 3,
+            "correct_neg": 52,
+            "n": 74,
+            "threshold": 0.01
+          },
+          "pod": 0.8421,
+          "far": 0.1579,
+          "csi": 0.7273,
+          "bias_score": 1.0,
+          "brier_det": 0.0811
+        },
+        "moderate": {
+          "threshold_in": 0.1,
+          "ct": {
+            "hits": 10,
+            "misses": 5,
+            "false_alarms": 1,
+            "correct_neg": 58,
+            "n": 74,
+            "threshold": 0.1
+          },
+          "pod": 0.6667,
+          "far": 0.0909,
+          "csi": 0.625,
+          "bias_score": 0.7333,
+          "brier_det": 0.0811
+        },
+        "heavy": {
+          "threshold_in": 0.5,
+          "ct": {
+            "hits": 4,
+            "misses": 2,
+            "false_alarms": 2,
+            "correct_neg": 66,
+            "n": 74,
+            "threshold": 0.5
+          },
+          "pod": 0.6667,
+          "far": 0.3333,
+          "csi": 0.5,
+          "bias_score": 1.0,
+          "brier_det": 0.0541
+        }
+      }
+    },
+    "IND|0": {
+      "station": "IND",
+      "lead_days": 0,
+      "n": 74,
+      "mae": 0.0479,
+      "bias": 0.0049,
+      "threshold_scores": {
+        "trace": {
+          "threshold_in": 0.01,
+          "ct": {
+            "hits": 13,
+            "misses": 3,
+            "false_alarms": 4,
+            "correct_neg": 54,
+            "n": 74,
+            "threshold": 0.01
+          },
+          "pod": 0.8125,
+          "far": 0.2353,
+          "csi": 0.65,
+          "bias_score": 1.0625,
+          "brier_det": 0.0946
+        },
+        "moderate": {
+          "threshold_in": 0.1,
+          "ct": {
+            "hits": 8,
+            "misses": 4,
+            "false_alarms": 1,
+            "correct_neg": 61,
+            "n": 74,
+            "threshold": 0.1
+          },
+          "pod": 0.6667,
+          "far": 0.1111,
+          "csi": 0.6154,
+          "bias_score": 0.75,
+          "brier_det": 0.0676
+        },
+        "heavy": {
+          "threshold_in": 0.5,
+          "ct": {
+            "hits": 3,
+            "misses": 1,
+            "false_alarms": 1,
+            "correct_neg": 69,
+            "n": 74,
+            "threshold": 0.5
+          },
+          "pod": 0.75,
+          "far": 0.25,
+          "csi": 0.6,
+          "bias_score": 1.0,
+          "brier_det": 0.027
+        }
+      }
+    },
+    "SPI|0": {
+      "station": "SPI",
+      "lead_days": 0,
+      "n": 74,
+      "mae": 0.0387,
+      "bias": -0.0122,
+      "threshold_scores": {
+        "trace": {
+          "threshold_in": 0.01,
+          "ct": {
+            "hits": 14,
+            "misses": 1,
+            "false_alarms": 4,
+            "correct_neg": 55,
+            "n": 74,
+            "threshold": 0.01
+          },
+          "pod": 0.9333,
+          "far": 0.2222,
+          "csi": 0.7368,
+          "bias_score": 1.2,
+          "brier_det": 0.0676
+        },
+        "moderate": {
+          "threshold_in": 0.1,
+          "ct": {
+            "hits": 8,
+            "misses": 4,
+            "false_alarms": 0,
+            "correct_neg": 62,
+            "n": 74,
+            "threshold": 0.1
+          },
+          "pod": 0.6667,
+          "far": 0.0,
+          "csi": 0.6667,
+          "bias_score": 0.6667,
+          "brier_det": 0.0541
+        },
+        "heavy": {
+          "threshold_in": 0.5,
+          "ct": {
+            "hits": 3,
+            "misses": 1,
+            "false_alarms": 0,
+            "correct_neg": 70,
+            "n": 74,
+            "threshold": 0.5
+          },
+          "pod": 0.75,
+          "far": 0.0,
+          "csi": 0.75,
+          "bias_score": 0.75,
+          "brier_det": 0.0135
+        }
+      }
+    }
+  }
 }
