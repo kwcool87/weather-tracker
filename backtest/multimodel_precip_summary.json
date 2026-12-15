@@ -1,0 +1,234 @@
+{
+  "stations": [
+    "CMH",
+    "DAY",
+    "IND",
+    "SPI"
+  ],
+  "summary": {
+    "CMH": {
+      "n_eval": 54,
+      "n_train_start": 20,
+      "variants": {
+        "hrrr_raw": {
+          "mae": 0.0335,
+          "bias": -0.0288,
+          "pod_trace": 0.929,
+          "far_trace": 0.071,
+          "csi_trace": 0.867,
+          "pod_moderate": 0.9,
+          "far_moderate": 0.0,
+          "csi_moderate": 0.9
+        },
+        "gfs_raw": {
+          "mae": 0.032,
+          "bias": -0.0105,
+          "pod_trace": 0.857,
+          "far_trace": 0.143,
+          "csi_trace": 0.75,
+          "pod_moderate": 0.8,
+          "far_moderate": 0.0,
+          "csi_moderate": 0.8
+        },
+        "equal_blend": {
+          "mae": 0.0275,
+          "bias": -0.0196,
+          "pod_trace": 1.0,
+          "far_trace": 0.067,
+          "csi_trace": 0.933,
+          "pod_moderate": 0.8,
+          "far_moderate": 0.0,
+          "csi_moderate": 0.8
+        },
+        "bias_corrected": {
+          "mae": 0.0407,
+          "bias": 0.0004,
+          "pod_trace": 1.0,
+          "far_trace": 0.741,
+          "csi_trace": 0.259,
+          "pod_moderate": 0.9,
+          "far_moderate": 0.0,
+          "csi_moderate": 0.9
+        },
+        "skill_weighted": {
+          "mae": 0.0277,
+          "bias": -0.0195,
+          "pod_trace": 1.0,
+          "far_trace": 0.067,
+          "csi_trace": 0.933,
+          "pod_moderate": 0.8,
+          "far_moderate": 0.0,
+          "csi_moderate": 0.8
+        }
+      }
+    },
+    "DAY": {
+      "n_eval": 54,
+      "n_train_start": 20,
+      "variants": {
+        "hrrr_raw": {
+          "mae": 0.0322,
+          "bias": -0.002,
+          "pod_trace": 0.786,
+          "far_trace": 0.154,
+          "csi_trace": 0.688,
+          "pod_moderate": 0.7,
+          "far_moderate": 0.125,
+          "csi_moderate": 0.636
+        },
+        "gfs_raw": {
+          "mae": 0.0432,
+          "bias": 0.0071,
+          "pod_trace": 0.857,
+          "far_trace": 0.0,
+          "csi_trace": 0.857,
+          "pod_moderate": 0.7,
+          "far_moderate": 0.125,
+          "csi_moderate": 0.636
+        },
+        "equal_blend": {
+          "mae": 0.0368,
+          "bias": 0.0026,
+          "pod_trace": 0.857,
+          "far_trace": 0.077,
+          "csi_trace": 0.8,
+          "pod_moderate": 0.7,
+          "far_moderate": 0.125,
+          "csi_moderate": 0.636
+        },
+        "bias_corrected": {
+          "mae": 0.0477,
+          "bias": 0.0179,
+          "pod_trace": 0.929,
+          "far_trace": 0.735,
+          "csi_trace": 0.26,
+          "pod_moderate": 0.7,
+          "far_moderate": 0.125,
+          "csi_moderate": 0.636
+        },
+        "skill_weighted": {
+          "mae": 0.037,
+          "bias": 0.0024,
+          "pod_trace": 0.857,
+          "far_trace": 0.143,
+          "csi_trace": 0.75,
+          "pod_moderate": 0.7,
+          "far_moderate": 0.125,
+          "csi_moderate": 0.636
+        }
+      }
+    },
+    "IND": {
+      "n_eval": 54,
+      "n_train_start": 20,
+      "variants": {
+        "hrrr_raw": {
+          "mae": 0.0542,
+          "bias": 0.0133,
+          "pod_trace": 0.833,
+          "far_trace": 0.286,
+          "csi_trace": 0.625,
+          "pod_moderate": 0.75,
+          "far_moderate": 0.143,
+          "csi_moderate": 0.667
+        },
+        "gfs_raw": {
+          "mae": 0.0221,
+          "bias": -0.0047,
+          "pod_trace": 0.917,
+          "far_trace": 0.214,
+          "csi_trace": 0.733,
+          "pod_moderate": 0.875,
+          "far_moderate": 0.222,
+          "csi_moderate": 0.7
+        },
+        "equal_blend": {
+          "mae": 0.0366,
+          "bias": 0.0044,
+          "pod_trace": 0.917,
+          "far_trace": 0.154,
+          "csi_trace": 0.786,
+          "pod_moderate": 0.875,
+          "far_moderate": 0.222,
+          "csi_moderate": 0.7
+        },
+        "bias_corrected": {
+          "mae": 0.0382,
+          "bias": 0.0047,
+          "pod_trace": 0.833,
+          "far_trace": 0.231,
+          "csi_trace": 0.667,
+          "pod_moderate": 0.75,
+          "far_moderate": 0.25,
+          "csi_moderate": 0.6
+        },
+        "skill_weighted": {
+          "mae": 0.0356,
+          "bias": 0.0041,
+          "pod_trace": 0.917,
+          "far_trace": 0.214,
+          "csi_trace": 0.733,
+          "pod_moderate": 0.875,
+          "far_moderate": 0.222,
+          "csi_moderate": 0.7
+        }
+      }
+    },
+    "SPI": {
+      "n_eval": 54,
+      "n_train_start": 20,
+      "variants": {
+        "hrrr_raw": {
+          "mae": 0.0392,
+          "bias": -0.0048,
+          "pod_trace": 0.917,
+          "far_trace": 0.214,
+          "csi_trace": 0.733,
+          "pod_moderate": 0.6,
+          "far_moderate": 0.0,
+          "csi_moderate": 0.6
+        },
+        "gfs_raw": {
+          "mae": 0.0491,
+          "bias": 0.0104,
+          "pod_trace": 0.917,
+          "far_trace": 0.267,
+          "csi_trace": 0.688,
+          "pod_moderate": 0.7,
+          "far_moderate": 0.0,
+          "csi_moderate": 0.7
+        },
+        "equal_blend": {
+          "mae": 0.0396,
+          "bias": 0.0028,
+          "pod_trace": 0.917,
+          "far_trace": 0.267,
+          "csi_trace": 0.688,
+          "pod_moderate": 0.7,
+          "far_moderate": 0.0,
+          "csi_moderate": 0.7
+        },
+        "bias_corrected": {
+          "mae": 0.0503,
+          "bias": 0.0162,
+          "pod_trace": 1.0,
+          "far_trace": 0.739,
+          "csi_trace": 0.261,
+          "pod_moderate": 0.8,
+          "far_moderate": 0.0,
+          "csi_moderate": 0.8
+        },
+        "skill_weighted": {
+          "mae": 0.0398,
+          "bias": 0.0026,
+          "pod_trace": 0.917,
+          "far_trace": 0.267,
+          "csi_trace": 0.688,
+          "pod_moderate": 0.7,
+          "far_moderate": 0.0,
+          "csi_moderate": 0.7
+        }
+      }
+    }
+  }
+}
