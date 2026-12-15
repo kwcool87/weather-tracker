@@ -44,6 +44,7 @@ OBS_DIR = ROOT / "backtest" / "data" / "observations"
 
 IEM_DAILY_URL = "https://mesonet.agron.iastate.edu/api/1/daily.json"
 IEM_MRMS_URL  = "https://mesonet.agron.iastate.edu/iemre/daily"
+IEM_HOURLY_URL = "https://mesonet.agron.iastate.edu/iemre/hourly"
 
 # Plausibility — same spirit as the forecast datastore's range checks.
 # Values outside these bounds flag a probable sensor glitch and are
@@ -223,18 +224,115 @@ def acquire(start: str, end: str, stations: list[dict] | None = None,
     }
 
 
+def fetch_hourly_mrms(station: dict, iso_date: str, timeout: int = 30) -> list[dict] | None:
+    """
+    Fetch 24 hourly MRMS QPE increments for a station on a given UTC date.
+    Returns a list of {hour_utc, precip_in} or None on failure.
+
+    IEM's /iemre/hourly endpoint serves one UTC day at a time at the
+    nearest MRMS grid point to the requested lat/lon.
+    """
+    lat = station.get("lat")
+    lon = station.get("lon")
+    if lat is None or lon is None:
+        return None
+    try:
+        r = requests.get(f"{IEM_HOURLY_URL}/{iso_date}/{lat}/{lon}/json",
+                          timeout=timeout)
+        r.raise_for_status()
+    except Exception:
+        return None
+    data = r.json().get("data") or []
+    out = []
+    for i, row in enumerate(data):
+        v = row.get("mrms_precip_in") if "mrms_precip_in" in row else row.get("precip_in")
+        if v is None:
+            continue
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            continue
+        if not (0.0 <= f <= 10.0):   # per-hour plausibility
+            continue
+        out.append({"hour_utc": i, "precip_in": round(f, 4)})
+    return out or None
+
+
+def _hourly_path(station_id: str) -> Path:
+    p = OBS_DIR / "hourly"
+    p.mkdir(parents=True, exist_ok=True)
+    return p / f"{station_id}.jsonl"
+
+
+def acquire_hourly(start: str, end: str, stations: list[dict] | None = None,
+                    sleep_between: float = 0.1) -> dict:
+    """Pull hourly MRMS for every station over [start, end]."""
+    stations = stations or [s for s in backtest_stations() if s.get("lat") is not None]
+    counts, missing = {}, []
+    import time
+    t0 = time.time()
+    for s in stations:
+        p = _hourly_path(s["id"])
+        # Resumability: dates already in the hourly file are skipped
+        existing_days = set()
+        if p.exists():
+            for line in p.read_text().splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    r = json.loads(line)
+                    if "date" in r:
+                        existing_days.add(r["date"])
+                except json.JSONDecodeError:
+                    continue
+        d = date.fromisoformat(start)
+        end_d = date.fromisoformat(end)
+        new_records = []
+        while d <= end_d:
+            iso = d.isoformat()
+            if iso not in existing_days:
+                hourly = fetch_hourly_mrms(s, iso)
+                if hourly is None:
+                    missing.append(f"{s['id']}:{iso}")
+                else:
+                    new_records.append({
+                        "station_id": s["id"], "date": iso,
+                        "hourly": hourly,
+                        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+                    })
+                time.sleep(sleep_between)
+            d += timedelta(days=1)
+        if new_records:
+            with open(p, "a") as fp:
+                for r in new_records:
+                    fp.write(json.dumps(r) + "\n")
+        counts[s["id"]] = len(new_records)
+    elapsed = time.time() - t0
+    print(f"[hourly] DONE in {elapsed:.1f}s. Wrote per-station: {counts}. "
+          f"Failures: {len(missing)}")
+    return {"elapsed": round(elapsed, 1),
+            "counts": counts, "missing": missing[:20],
+            "missing_total": len(missing)}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--start", default="2026-12-05")
     ap.add_argument("--end",   default="2026-12-13")
     ap.add_argument("--stations", nargs="+",
                     help="station IDs (default: all backtest_stations with a network)")
+    ap.add_argument("--hourly", action="store_true",
+                    help="pull hourly MRMS QPE instead of daily summaries")
     args = ap.parse_args()
     stations = None
     if args.stations:
         by_id = {s["id"]: s for s in STATIONS}
         stations = [by_id[sid] for sid in args.stations if sid in by_id]
-    acquire(args.start, args.end, stations=stations)
+    if args.hourly:
+        acquire_hourly(args.start, args.end, stations=stations)
+    else:
+        acquire(args.start, args.end, stations=stations)
 
 
 if __name__ == "__main__":
