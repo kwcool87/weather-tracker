@@ -149,8 +149,9 @@ def run(threshold: float = 0.01, max_offset_hours: int = 6):
         return
     print(f"{'Station':<6} {'Matched':>7} {'Missed':>7} {'FA':>5} "
           f"{'POD':>6} {'FAR':>6} {'CSI':>6} "
-          f"{'|Onset|':>8} {'OnsetBias':>10} {'|Dur|':>7} {'|Total|':>8}")
-    print("-" * 90)
+          f"{'|Onset|':>8} {'OnsetBias':>10} {'|Dur|':>7} {'|Total|':>8} "
+          f"{'|PeakHr|':>9} {'PeakHrBias':>11} {'|PeakInt|':>10}")
+    print("-" * 130)
     def _f(x, fmt): return (fmt % x) if x is not None else "    —   "
     for station, s in sorted(summary.items()):
         print(f"{station:<6} {s['n_matched']:>7} {s['n_missed']:>7} {s['n_false_alarms']:>5} "
@@ -159,7 +160,10 @@ def run(threshold: float = 0.01, max_offset_hours: int = 6):
               f"{_f(s['mean_abs_onset_err_hr'],'%8.2f'):>8} "
               f"{_f(s['mean_signed_onset_err_hr'],'%+10.2f'):>10} "
               f"{_f(s['mean_abs_duration_err_hr'],'%7.2f'):>7} "
-              f"{_f(s['mean_abs_total_err_in'],'%8.3f'):>8}")
+              f"{_f(s['mean_abs_total_err_in'],'%8.3f'):>8} "
+              f"{_f(s.get('mean_abs_peak_hour_err_hr'),'%9.2f'):>9} "
+              f"{_f(s.get('mean_signed_peak_hour_err_hr'),'%+11.2f'):>11} "
+              f"{_f(s.get('mean_abs_peak_err_in_per_hr'),'%10.3f'):>10}")
 
 
 if __name__ == "__main__":
