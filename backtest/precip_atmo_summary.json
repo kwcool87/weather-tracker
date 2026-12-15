@@ -1,0 +1,190 @@
+{
+  "stations": [
+    "CMH",
+    "DAY",
+    "IND",
+    "SPI"
+  ],
+  "per_station": {
+    "IND": {
+      "n": 74,
+      "mean_abs_error": 0.048,
+      "ridge_intercept": 0.048,
+      "ridge_coefs_std": {
+        "cape_max": 0.0307,
+        "pwat_mean": 0.0076,
+        "wind_mean": 0.0342,
+        "dpt_mean": 0.0064
+      },
+      "pearson_abs_error": {
+        "cape_max": 0.404,
+        "pwat_mean": 0.351,
+        "wind_mean": 0.39,
+        "dpt_mean": 0.284
+      },
+      "feature_means": {
+        "cape_max": 60.81,
+        "pwat_mean": 16.24,
+        "wind_mean": 3.16,
+        "dpt_mean": 41.99
+      },
+      "feature_stds": {
+        "cape_max": 186.28,
+        "pwat_mean": 9.17,
+        "wind_mean": 1.21,
+        "dpt_mean": 9.59
+      }
+    },
+    "DAY": {
+      "n": 74,
+      "mean_abs_error": 0.0389,
+      "ridge_intercept": 0.0389,
+      "ridge_coefs_std": {
+        "cape_max": 0.0441,
+        "pwat_mean": 0.0606,
+        "wind_mean": -0.0062,
+        "dpt_mean": -0.0347
+      },
+      "pearson_abs_error": {
+        "cape_max": 0.607,
+        "pwat_mean": 0.538,
+        "wind_mean": 0.198,
+        "dpt_mean": 0.405
+      },
+      "feature_means": {
+        "cape_max": 37.97,
+        "pwat_mean": 15.6,
+        "wind_mean": 3.38,
+        "dpt_mean": 41.63
+      },
+      "feature_stds": {
+        "cape_max": 114.74,
+        "pwat_mean": 9.2,
+        "wind_mean": 1.25,
+        "dpt_mean": 9.37
+      }
+    },
+    "CMH": {
+      "n": 74,
+      "mean_abs_error": 0.0395,
+      "ridge_intercept": 0.0395,
+      "ridge_coefs_std": {
+        "cape_max": 0.0478,
+        "pwat_mean": 0.0225,
+        "wind_mean": 0.0363,
+        "dpt_mean": 0.0065
+      },
+      "pearson_abs_error": {
+        "cape_max": 0.631,
+        "pwat_mean": 0.56,
+        "wind_mean": 0.501,
+        "dpt_mean": 0.452
+      },
+      "feature_means": {
+        "cape_max": 37.97,
+        "pwat_mean": 15.85,
+        "wind_mean": 2.67,
+        "dpt_mean": 42.31
+      },
+      "feature_stds": {
+        "cape_max": 153.22,
+        "pwat_mean": 9.41,
+        "wind_mean": 1.04,
+        "dpt_mean": 9.18
+      }
+    },
+    "SPI": {
+      "n": 74,
+      "mean_abs_error": 0.0386,
+      "ridge_intercept": 0.0386,
+      "ridge_coefs_std": {
+        "cape_max": -0.0117,
+        "pwat_mean": 0.1067,
+        "wind_mean": 0.0189,
+        "dpt_mean": -0.0694
+      },
+      "pearson_abs_error": {
+        "cape_max": 0.207,
+        "pwat_mean": 0.393,
+        "wind_mean": 0.29,
+        "dpt_mean": 0.246
+      },
+      "feature_means": {
+        "cape_max": 57.57,
+        "pwat_mean": 16.99,
+        "wind_mean": 3.42,
+        "dpt_mean": 41.46
+      },
+      "feature_stds": {
+        "cape_max": 185.78,
+        "pwat_mean": 9.74,
+        "wind_mean": 1.41,
+        "dpt_mean": 10.21
+      }
+    }
+  },
+  "pooled": {
+    "n": 296,
+    "mean_abs_error": 0.0412,
+    "ridge_intercept": 0.0412,
+    "ridge_coefs_std": {
+      "cape_max": 0.026,
+      "pwat_mean": 0.0489,
+      "wind_mean": 0.0177,
+      "dpt_mean": -0.0219
+    },
+    "pearson_abs_error": {
+      "cape_max": 0.429,
+      "pwat_mean": 0.45,
+      "wind_mean": 0.327,
+      "dpt_mean": 0.337
+    }
+  },
+  "wet_only_conditional": {
+    "IND": {
+      "n_wet": 16,
+      "pearson_wet_only": {
+        "cape_max": 0.181,
+        "pwat_mean": 0.195,
+        "wind_mean": 0.192,
+        "dpt_mean": 0.28
+      }
+    },
+    "DAY": {
+      "n_wet": 19,
+      "pearson_wet_only": {
+        "cape_max": 0.497,
+        "pwat_mean": 0.381,
+        "wind_mean": -0.256,
+        "dpt_mean": 0.401
+      }
+    },
+    "CMH": {
+      "n_wet": 19,
+      "pearson_wet_only": {
+        "cape_max": 0.6,
+        "pwat_mean": 0.575,
+        "wind_mean": 0.353,
+        "dpt_mean": 0.586
+      }
+    },
+    "SPI": {
+      "n_wet": 15,
+      "pearson_wet_only": {
+        "cape_max": 0.072,
+        "pwat_mean": 0.389,
+        "wind_mean": -0.3,
+        "dpt_mean": 0.201
+      }
+    },
+    "POOLED": {
+      "n_wet": 69,
+      "pearson_wet_only": {
+        "cape_max": 0.332,
+        "pwat_mean": 0.375,
+        "wind_mean": 0.004,
+        "dpt_mean": 0.354
+      }
+    }
+  }
+}
