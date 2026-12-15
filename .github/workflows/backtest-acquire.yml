@@ -24,7 +24,7 @@ on:
         required: true
         default: 'both'
         type: choice
-        options: [forecasts, observations, both]
+        options: [forecasts, observations, both, hourly_observations]
       models:
         description: 'space-separated model list (forecasts only)'
         required: false
@@ -89,6 +89,14 @@ jobs:
           python -m backtest.observations \
             --start ${{ inputs.start }} \
             --end   ${{ inputs.end }}
+
+      - name: Run hourly observation acquisition
+        if: inputs.what == 'hourly_observations'
+        run: |
+          python -m backtest.observations \
+            --start ${{ inputs.start }} \
+            --end   ${{ inputs.end }} \
+            --hourly
 
       - name: Commit and push acquired data
         run: |
