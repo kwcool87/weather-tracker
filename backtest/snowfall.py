@@ -1,0 +1,151 @@
+"""
+snowfall.py — independent snowfall forecasting from HRRR deterministic
+precipitation + 2m temperature profile.
+
+NOTE on scope: ideal snowfall forecasting uses 850-500 hPa thickness,
+critical thickness methods (Cobb/Cantin-Bachand), or a snow-to-liquid
+ratio (SLR) model driven by the entire temperature profile. We don't
+yet have upper-air archive data in this project. The 2m-only approach
+here is a baseline that we'll beat later with upper-air inputs.
+
+Precip-type classification (per hour):
+  - if 2m T > 36°F → RAIN
+  - if 2m T < 32°F AND dewpoint depression < 2°F → SNOW
+  - if 2m T < 32°F AND dewpoint depression ≥ 2°F → MIXED (depends on
+    aloft; conservative — call it mixed)
+  - otherwise → MIXED
+
+Snow-to-liquid ratio (SLR): temperature-dependent, from Kuchera &
+Steinhoff 2017 simplification:
+  SLR(2m T °F) = 12 + max(0, (32 - T) / 3)   [°F]
+
+That's the Alta curve approximation — ~12:1 at 32°F, ~22:1 at 2°F,
+and we clip to a sensible range [5, 30].
+
+Daily snowfall = sum over hours classified SNOW or MIXED (with half-
+weight for MIXED) of hourly liquid × SLR(T_hour).
+
+This is deliberately simple. Evaluate against daily snowfall observations
+when available; for the Oct-Dec 2026 window we focus on getting the
+infrastructure, methodology and tests right.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from backtest.precip_metrics import diff_cumulative
+
+ET = ZoneInfo("America/Indiana/Indianapolis")
+MM_TO_IN = 0.0393700787
+KELVIN_TO_F = lambda k: (k - 273.15) * 9 / 5 + 32  # noqa
+
+# Precip-type thresholds (Fahrenheit)
+RAIN_T_MIN   = 36.0
+SNOW_T_MAX   = 32.0
+DEWPOINT_DEPRESSION_SNOW = 2.0
+
+# SLR clipping
+SLR_MIN = 5.0
+SLR_MAX = 30.0
+
+
+def snow_to_liquid_ratio(temp_f: float) -> float:
+    """Kuchera-style SLR curve, 2m-temperature-based. Returns a ratio
+    where SLR*liquid_inches = snow_inches."""
+    if temp_f >= 32.0:
+        return SLR_MIN  # effectively no snow, but return min for safety
+    slr = 12.0 + (32.0 - temp_f) / 3.0
+    return max(SLR_MIN, min(SLR_MAX, slr))
+
+
+def classify_precip_type(temp_f: float, dpt_f: float | None) -> str:
+    """Return 'RAIN', 'SNOW', 'MIXED' based on 2m temp and dew-point depression."""
+    if temp_f >= RAIN_T_MIN:
+        return "RAIN"
+    if temp_f < SNOW_T_MAX:
+        if dpt_f is not None and (temp_f - dpt_f) < DEWPOINT_DEPRESSION_SNOW:
+            return "SNOW"
+        return "MIXED"
+    return "MIXED"
+
+
+def _hourly_liquid_apcp_in(fxx_vals: dict[int, float]) -> dict[int, float]:
+    """HRRR cumulative-since-init APCP → per-hour liquid-equivalent inches."""
+    diffs = diff_cumulative(fxx_vals)
+    return {h: max(0.0, v or 0.0) * MM_TO_IN for h, v in diffs.items()}
+
+
+def daily_snowfall_in(records: list[dict]) -> dict[tuple, dict[str, dict]]:
+    """
+    records: HRRR archive rows at a station+init across variables
+      APCP_srf (cumulative mm), TMP_2m (K), DPT_2m (K).
+
+    Returns {(station, init_iso): {local_day: {
+        snow_in, liquid_in, rain_fraction, mixed_fraction, snow_fraction,
+        n_hours
+    }}}
+    """
+    # Group hourly series by (station, init)
+    apcp = defaultdict(dict)   # [(station, init)][fxx] = mm cumulative
+    temp = defaultdict(dict)   # [(station, init)][fxx] = K
+    dpt  = defaultdict(dict)
+    for r in records:
+        key = (r["station_id"], r["init_datetime"])
+        v   = r.get("variable")
+        if v == "APCP_srf":
+            apcp[key][r["fxx"]] = r["value"]
+        elif v == "TMP_2m":
+            temp[key][r["fxx"]] = r["value"]
+        elif v == "DPT_2m":
+            dpt[key][r["fxx"]] = r["value"]
+
+    out: dict[tuple, dict[str, dict]] = defaultdict(
+        lambda: defaultdict(lambda: {
+            "snow_in": 0.0, "liquid_in": 0.0,
+            "snow_fraction": 0.0, "rain_fraction": 0.0, "mixed_fraction": 0.0,
+            "n_hours": 0,
+        }))
+
+    for key in apcp.keys():
+        hourly_liq_in = _hourly_liquid_apcp_in(apcp[key])
+        station, init_iso = key
+        init_dt = datetime.fromisoformat(init_iso)
+        daily_type_counts = defaultdict(lambda: defaultdict(int))
+        for fxx, liq in hourly_liq_in.items():
+            if liq is None or liq < 0:
+                continue
+            temp_k = temp[key].get(fxx)
+            dpt_k  = dpt[key].get(fxx)
+            if temp_k is None:
+                continue
+            t_f = KELVIN_TO_F(temp_k)
+            d_f = KELVIN_TO_F(dpt_k) if dpt_k is not None else None
+            valid_utc = init_dt + timedelta(hours=fxx)
+            local_day = valid_utc.astimezone(ET).strftime("%Y-%m-%d")
+            ptype = classify_precip_type(t_f, d_f)
+            slr   = snow_to_liquid_ratio(t_f)
+
+            bucket = out[key][local_day]
+            bucket["liquid_in"] += liq
+            bucket["n_hours"]   += 1
+            daily_type_counts[local_day][ptype] += 1
+
+            if ptype == "SNOW":
+                bucket["snow_in"] += liq * slr
+            elif ptype == "MIXED":
+                bucket["snow_in"] += liq * slr * 0.5  # half-weight for mixed
+
+        # Compute type-fractions by day
+        for day, counts in daily_type_counts.items():
+            total = sum(counts.values())
+            if total > 0:
+                b = out[key][day]
+                b["rain_fraction"]  = round(counts.get("RAIN", 0)  / total, 3)
+                b["snow_fraction"]  = round(counts.get("SNOW", 0)  / total, 3)
+                b["mixed_fraction"] = round(counts.get("MIXED", 0) / total, 3)
+                b["snow_in"]   = round(b["snow_in"], 3)
+                b["liquid_in"] = round(b["liquid_in"], 3)
+    return out
