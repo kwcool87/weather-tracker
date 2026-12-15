@@ -65,6 +65,45 @@ def _nbm_hourly(fxx_values: dict[int, float]) -> dict[int, float | None]:
     return {fxx: max(0.0, v) for fxx, v in fxx_values.items()}
 
 
+def _gefs_mean_hourly(fxx_values: dict[int, float]) -> dict[int, float | None]:
+    """
+    GEFS mean APCP accumulation structure (from inspection of
+    `0-3 hour acc fcst` / `0-6 hour acc fcst` / `6-9 hour acc fcst`
+    labels in the idx):
+
+    - fxx 3  → window [0, 3]
+    - fxx 6  → window [0, 6]   (cumulative over first 6h window)
+    - fxx 9  → window [6, 9]
+    - fxx 12 → window [6, 12]  (cumulative over second 6h window)
+    - fxx 15 → window [12, 15]
+    - fxx 18 → window [12, 18] ...
+
+    Pattern: for fxx % 6 == 0 the value is a 6-hour window total;
+    for fxx % 6 == 3 the value is a 3-hour sub-window that overlaps
+    with the next 6-hour total — so the 6-hour totals are already
+    sufficient to sum the full day.
+
+    Simplest correct decode: take only fxx values at multiples of 6.
+    Each represents a 6-hour accumulation window END. The hours
+    covered by the fxx-6 value are (fxx-6, fxx]. Attribute all the
+    accumulation to the midpoint fxx-3 (or equivalently distribute
+    equally across the 6 hours). We keep it simple here and attribute
+    1/6 of the window total to EACH hour (fxx-5, fxx-4, ..., fxx).
+    """
+    if not fxx_values:
+        return {}
+    hourly: dict[int, float | None] = {}
+    for fxx, v in fxx_values.items():
+        if fxx % 6 != 0:
+            continue  # Skip 3-hour sub-windows
+        if v is None:
+            continue
+        per_hour = max(0.0, v) / 6.0
+        for h in range(fxx - 5, fxx + 1):
+            hourly[h] = per_hour
+    return hourly
+
+
 def _gfs_hourly(fxx_values: dict[int, float]) -> dict[int, float | None]:
     """
     GFS: windowed 6-hour cumulative. Values cumulate WITHIN (6k .. 6(k+1)).
@@ -105,7 +144,12 @@ def daily_apcp_in_per_model(
 
     Returns {(station, init_iso): {local_date_iso: {accum_in, n_hours}}}.
     """
-    semantics = {"hrrr": _hrrr_hourly, "nbm": _nbm_hourly, "gfs": _gfs_hourly}
+    semantics = {
+        "hrrr": _hrrr_hourly,
+        "nbm":  _nbm_hourly,
+        "gfs":  _gfs_hourly,
+        "gefs_mean": _gefs_mean_hourly,
+    }
     if model not in semantics:
         raise ValueError(f"unknown model: {model!r}")
 
