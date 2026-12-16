@@ -92,6 +92,11 @@ jobs:
           pip install cfgrib xarray boto3
           python fetch_experimental_precip.py
 
+      - name: Score experimental forecasts against observations
+        if: steps.check.outputs.already_ran != 'true'
+        continue-on-error: true
+        run: python experimental_accuracy.py
+
       - name: Commit and push updated data
         if: steps.check.outputs.already_ran != 'true'
         run: |
