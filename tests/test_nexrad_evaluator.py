@@ -147,3 +147,48 @@ def test_hrrr_only_summary_computes_mae_bias():
     assert abs(r["mae_in"] - 0.25) < 1e-6
     # bias: (0.2 + 0.3) / 2 = 0.25
     assert abs(r["bias_in"] - 0.25) < 1e-6
+
+
+# --- onset-scoring (directive #4 timing) ---
+
+
+def test_onset_bucket_detects_60min():
+    """Accum crosses threshold within first 60 min → bucket '0-60'."""
+    from backtest.nexrad_evaluator import _onset_bucket
+    assert _onset_bucket({60: 0.05, 120: 0.1, 180: 0.1}, threshold_in=0.01) == "0-60"
+
+
+def test_onset_bucket_detects_60_to_120():
+    from backtest.nexrad_evaluator import _onset_bucket
+    assert _onset_bucket({60: 0.0, 120: 0.05, 180: 0.1}, threshold_in=0.01) == "60-120"
+
+
+def test_onset_bucket_no_onset():
+    """Never crosses threshold."""
+    from backtest.nexrad_evaluator import _onset_bucket
+    assert _onset_bucket({60: 0.0, 120: 0.0, 180: 0.001},
+                           threshold_in=0.01) == "no_onset"
+
+
+def test_onset_bucket_empty_input():
+    from backtest.nexrad_evaluator import _onset_bucket
+    assert _onset_bucket({}) is None
+
+
+def test_observed_onset_bucket_detects_first_wet_hour():
+    from backtest.nexrad_evaluator import _observed_onset_bucket
+    base = datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)
+    obs = {
+        base + timedelta(hours=1): 0.0,
+        base + timedelta(hours=2): 0.05,
+        base + timedelta(hours=3): 0.0,
+    }
+    # Crosses 0.01 at +2h → bucket "60-120"
+    assert _observed_onset_bucket(obs, base) == "60-120"
+
+
+def test_observed_onset_returns_none_when_hour_missing():
+    from backtest.nexrad_evaluator import _observed_onset_bucket
+    base = datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)
+    obs = {base + timedelta(hours=1): 0.0}   # +2h, +3h missing
+    assert _observed_onset_bucket(obs, base) is None
