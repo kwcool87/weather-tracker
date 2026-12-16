@@ -64,10 +64,13 @@ jobs:
         run: |
           git config --local user.email "weather-bot@users.noreply.github.com"
           git config --local user.name "Weather Bot"
-          git add data/experimental_precip_archive.jsonl \
+          git add data/prospective_forecasts.jsonl \
+                  data/experimental_precip_archive.jsonl \
                   data/experimental_runs.jsonl \
                   data/experimental_accuracy.json \
                   data/experimental_accuracy_rows.jsonl \
+                  data/experimental_archive_audit.jsonl \
+                  data/experimental_archive_audit_summary.json \
                   backtest/data/ || true
           if git diff --staged --quiet; then
             echo "No new experimental data to commit."
