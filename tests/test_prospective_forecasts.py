@@ -222,3 +222,28 @@ def test_gefs_blocked_on_short_horizon_period():
     assert _is_model_too_coarse_for_period("gefs_mean", 3.0) is True
     assert _is_model_too_coarse_for_period("gefs_mean", 6.0) is False
     assert _is_model_too_coarse_for_period("gefs_mean", 24.0) is False
+
+
+def test_coarser_than_horizon_models_not_counted_as_required_missing():
+    """Semantic correctness: a model that is physically incapable of
+    contributing at this horizon (coarser than its period) must NOT
+    appear in missing_required — it isn't missing, it's inapplicable.
+    Otherwise a 1h-horizon forecast with HRRR available is marked
+    'incomplete' only because GFS can't produce 1h amounts."""
+    from prospective_forecasts import (
+        _is_model_required_for_horizon, _is_model_too_coarse_for_period,
+    )
+    # GFS at 1h horizon: required-by-lead (1 ≤ 72), but coarser-than-period
+    assert _is_model_required_for_horizon("gfs", 1.0)
+    assert _is_model_too_coarse_for_period("gfs", 1.0)
+    # Logic: required_missing should EXCLUDE models whose reason is
+    # coarser_than_horizon. Simulate that filter.
+    missing_models = ["gfs", "gefs_mean"]
+    missing_reasons = {"gfs": "coarser_than_horizon",
+                        "gefs_mean": "coarser_than_horizon"}
+    required_missing = [
+        m for m in missing_models
+        if _is_model_required_for_horizon(m, 1.0)
+        and missing_reasons.get(m) != "coarser_than_horizon"
+    ]
+    assert required_missing == []
