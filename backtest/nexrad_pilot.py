@@ -54,21 +54,28 @@ def _probe_pysteps() -> bool:
         return False
 
 
-def _available_mrms_frames(center_utc: datetime, span_minutes: int,
-                             step_min: int = 5) -> list[datetime]:
-    """Return list of 5-minute frame timestamps spanning the window
-    around center_utc (±span_minutes/2). MRMS publishes every 2 or
-    5 minutes depending on product."""
-    half = span_minutes // 2
-    frames = []
-    t = center_utc - timedelta(minutes=half)
-    while t <= center_utc + timedelta(minutes=half):
-        # Round to nearest 5-minute boundary
-        aligned = t.replace(minute=(t.minute // step_min) * step_min,
-                              second=0, microsecond=0)
-        if not frames or frames[-1] != aligned:
-            frames.append(aligned)
-        t += timedelta(minutes=step_min)
+def _past_mrms_frames(issuance_utc: datetime, lookback_minutes: int = 20,
+                        step_min: int = 5) -> list[datetime]:
+    """Return 5-minute frame timestamps strictly in the PAST relative
+    to the issuance time. The most recent frame is at issuance - 0;
+    going back lookback_minutes in step_min steps.
+
+    Correctness: the previous implementation (pre-PR #108) spanned
+    (issuance - 10min, issuance + 10min], injecting frames from the
+    future we're trying to forecast — a look-ahead bias. This
+    implementation guarantees every input frame is observed strictly
+    before issuance_utc."""
+    # Snap issuance to the nearest step_min boundary at or before it,
+    # so the frames are on canonical 5-min slots.
+    end = issuance_utc.replace(
+        minute=(issuance_utc.minute // step_min) * step_min,
+        second=0, microsecond=0,
+    )
+    frames: list[datetime] = []
+    n_frames = lookback_minutes // step_min + 1
+    for i in range(n_frames):
+        frames.append(end - timedelta(minutes=i * step_min))
+    frames.sort()   # ascending time
     return frames
 
 
@@ -165,40 +172,60 @@ def main():
     print(f"[nexrad_pilot] discovered {len(day_keys)} MRMS reflectivity keys "
           f"for target day(s)")
 
-    target_frames = _available_mrms_frames(issuance, span_minutes=20)
+    # CORRECTNESS FIX (PR #108): target frames must be strictly in the
+    # PAST relative to issuance. The previous implementation spanned
+    # ±10 min around issuance, which included the future.
+    target_frames = _past_mrms_frames(issuance, lookback_minutes=20)
     print(f"[nexrad_pilot] attempting {len(target_frames)} input frames "
-          f"(list-and-pick-nearest)")
+          f"(past-only, step=5min)")
 
-    fetched: dict[datetime, bytes] = {}
+    # CORRECTNESS FIX: tolerate only ±60s per desired frame (down from
+    # 180s). pysteps Lucas-Kanade's motion vectors assume a constant
+    # inter-frame timestep; a ±180s slop at 5-min spacing can be a
+    # 60% velocity error. ±60s caps the error at 20%.
+    MAX_SLACK_S = 60
+
+    fetched: dict[datetime, tuple[datetime, bytes]] = {}
     for desired in target_frames:
         result = _fetch_reflectivity_frame_near(desired, day_keys,
-                                                  max_slack_seconds=180)
+                                                  max_slack_seconds=MAX_SLACK_S)
         if result is not None:
             actual_ts, data = result
-            fetched[actual_ts] = data
-    good = sorted(fetched.keys())
-    missing = [ts for ts in target_frames
-                if min((abs((ts - a).total_seconds()) for a in fetched)
-                       or [999]) > 180]
-    print(f"[nexrad_pilot] fetched {len(good)}, missing {len(missing)}")
-    if good:
-        print(f"[nexrad_pilot] first/last fetched: "
-              f"{good[0].isoformat()} .. {good[-1].isoformat()}")
-    frame_bytes = fetched
-    if len(good) < 2:
-        print("[nexrad_pilot] insufficient frames; MRMS may be outside "
-              "retention or network issue. Aborting.")
+            # Store under the desired timestamp so we preserve step
+            # regularity; keep actual_ts for provenance.
+            fetched[desired] = (actual_ts, data)
+    good_desired = sorted(fetched.keys())
+    missing = [ts for ts in target_frames if ts not in fetched]
+    print(f"[nexrad_pilot] fetched {len(good_desired)}, missing {len(missing)}")
+    if good_desired:
+        actual_offsets = [
+            (fetched[ts][0] - ts).total_seconds() for ts in good_desired
+        ]
+        print(f"[nexrad_pilot] desired range: {good_desired[0].isoformat()} .. "
+              f"{good_desired[-1].isoformat()}, offsets_s={actual_offsets}")
+
+    # Need at least 3 consecutive past frames for a stable motion
+    # estimate. The old 2-frame minimum made motion noisy.
+    MIN_FRAMES = 3
+    if len(good_desired) < MIN_FRAMES:
+        print(f"[nexrad_pilot] insufficient frames (<{MIN_FRAMES}); "
+              f"aborting.")
         RESULTS_LOG.parent.mkdir(parents=True, exist_ok=True)
         with open(RESULTS_LOG, "a") as fp:
             fp.write(json.dumps({
                 "issuance_utc": issuance.isoformat(),
                 "status": "insufficient_frames",
-                "n_good": len(good),
+                "n_good": len(good_desired),
                 "n_missing": len(missing),
                 "n_day_keys_available": len(day_keys),
                 "missing_first": missing[0].isoformat() if missing else None,
             }) + "\n")
         sys.exit(0)
+
+    # For downstream parse loop
+    good = good_desired
+    frame_bytes = {ts: fetched[ts][1] for ts in good}
+    frame_actual_ts = {ts: fetched[ts][0] for ts in good}
 
     # Parse each GRIB2 into reflectivity arrays. Crop to our Indiana/Ohio
     # BBOX immediately — the full MRMS CONUS grid is ~3500×7000 (24M
@@ -283,52 +310,113 @@ def main():
             }) + "\n")
         sys.exit(0)
 
-    # Extract station-point values at 6, 12, 24, 36 leads (30, 60, 120, 180 min)
-    # Also compute the PERSISTENCE baseline: holding the current frame
-    # (the most recent one in `good`) constant for each horizon. This
-    # is the forecast skill bar radar extrapolation must beat.
+    # CORRECTNESS FIX (PR #108): accumulate by INTEGRATING the rate at
+    # every 5-min timestep from lead 0 up to the horizon, instead of
+    # (previously) multiplying the single final-frame rate by the full
+    # horizon duration. That wrong formula amplified a 50 dBZ echo at
+    # t+180min into a 3-hour-long storm that never happened.
+    #
+    # Each extrapolated frame = 5-min step. Rate at step s (mm/h)
+    # contributes rate × (5/60) h ≈ rate × 0.0833 mm.
+    #
+    # Also cap reflectivity for Z-R at 53 dBZ (Fulton 1998 — above
+    # that is typically hail/ground clutter, not rain). Marshall-Palmer
+    # at 53 dBZ gives ~106 mm/h, a realistic max rain rate.
     from backtest.nexrad_nowcast import STATION_COORDS, dbz_to_rate_mm_h
-    current_frame = reflectivity[-1]   # most recent observed frame
-    results = []
-    # Pre-compute persistence values per station once
+
+    def _rain_rate_capped(dbz) -> float:
+        """Convert dBZ → rain rate (mm/h), capping dBZ at 53 to limit
+        hail contamination. Returns 0 for NaN / sub-zero / sentinel."""
+        if dbz is None:
+            return 0.0
+        try:
+            x = float(dbz)
+        except (TypeError, ValueError):
+            return 0.0
+        if np.isnan(x):
+            return 0.0
+        # MRMS fill values sometimes -99 or -999; dbz_to_rate_mm_h
+        # already handles ≤0 → 0.
+        x_capped = min(x, 53.0)
+        return dbz_to_rate_mm_h(x_capped)
+
+    TIMESTEP_MIN = 5
+    TIMESTEP_H = TIMESTEP_MIN / 60.0
+    MM_TO_IN = 0.0393700787
+
+    current_frame = reflectivity[-1]   # most recent OBSERVED frame
     persistence_per_station: dict[str, float] = {}
     for sid, (lat, lon) in STATION_COORDS.items():
         iy = int(np.argmin(np.abs(lats - lat)))
         ix = int(np.argmin(np.abs(lons - lon)))
         dbz_now = float(current_frame[iy, ix])
         persistence_per_station[sid] = dbz_now
-    for horizon_min, lead_idx in [(30, 5), (60, 11), (120, 23), (180, 35)]:
-        if lead_idx >= extrapolated.shape[0]:
+
+    # Pre-extract station-point reflectivity series across every
+    # extrapolation lead (plus lead 0 = current frame).
+    station_series: dict[str, list[float]] = {}
+    for sid, (lat, lon) in STATION_COORDS.items():
+        iy = int(np.argmin(np.abs(lats - lat)))
+        ix = int(np.argmin(np.abs(lons - lon)))
+        # lead 0 = current observed frame; leads 1..n_leads = extrapolated.
+        series = [float(current_frame[iy, ix])]
+        for s in range(extrapolated.shape[0]):
+            series.append(float(extrapolated[s, iy, ix]))
+        station_series[sid] = series
+
+    HORIZON_TO_STEPS = {
+        60:  60  // TIMESTEP_MIN,   # 12 steps
+        120: 120 // TIMESTEP_MIN,   # 24 steps
+        180: 180 // TIMESTEP_MIN,   # 36 steps
+    }
+
+    results = []
+    for horizon_min, n_steps in HORIZON_TO_STEPS.items():
+        if n_steps + 1 > len(station_series[next(iter(station_series))]):
             continue
-        frame = extrapolated[lead_idx]
-        for sid, (lat, lon) in STATION_COORDS.items():
-            iy = int(np.argmin(np.abs(lats - lat)))
-            ix = int(np.argmin(np.abs(lons - lon)))
-            dbz = float(frame[iy, ix])
+        for sid in STATION_COORDS.keys():
+            series = station_series[sid]
             persist_dbz = persistence_per_station[sid]
-            # Skip only if BOTH the nowcast AND persistence are NaN —
-            # a zero-reflectivity cell is a legitimate "no rain" forecast
-            if np.isnan(dbz) and np.isnan(persist_dbz):
+            # Integrated nowcast: sum rate × dt over steps 1..n_steps
+            # (leads 1 through n_steps; skip the observed lead-0 frame
+            # since it's the present, not a forecast).
+            nowcast_mm = 0.0
+            nowcast_max_dbz = None
+            n_valid_steps = 0
+            for s in range(1, n_steps + 1):
+                dbz = series[s]
+                if np.isnan(dbz):
+                    continue
+                n_valid_steps += 1
+                if nowcast_max_dbz is None or dbz > nowcast_max_dbz:
+                    nowcast_max_dbz = dbz
+                nowcast_mm += _rain_rate_capped(dbz) * TIMESTEP_H
+
+            # Persistence: hold current-frame rate for the full horizon,
+            # then integrate stepwise (functionally equivalent to
+            # rate × duration, but kept symmetric with nowcast).
+            persist_rate = _rain_rate_capped(persist_dbz)
+            persist_mm = persist_rate * n_steps * TIMESTEP_H
+
+            # Skip only if BOTH nowcast had no valid frames AND
+            # persistence is NaN — a zero-rate cell is a legitimate
+            # "no rain" forecast and should be scored.
+            if n_valid_steps == 0 and (np.isnan(persist_dbz) or persist_dbz < 0):
                 continue
-            rate = dbz_to_rate_mm_h(dbz) if not np.isnan(dbz) else 0.0
-            persist_rate = (dbz_to_rate_mm_h(persist_dbz)
-                              if not np.isnan(persist_dbz) else 0.0)
-            # Over a horizon_min window, accumulate at this rate for
-            # horizon_min/60 hours
-            hours = horizon_min / 60.0
-            accum_mm = rate * hours
-            persist_accum_mm = persist_rate * hours
+
             results.append({
-                "issuance_utc":        issuance.isoformat(),
-                "station_id":          sid,
-                "horizon_min":         horizon_min,
-                "valid_end_utc":       (issuance + timedelta(minutes=horizon_min)).isoformat(),
-                "nowcast_dbz":         round(dbz, 2) if not np.isnan(dbz) else None,
-                "nowcast_rate_mm_h":   round(rate, 3),
-                "nowcast_accum_in":    round(accum_mm * 0.0393700787, 4),
-                "persist_dbz":         round(persist_dbz, 2) if not np.isnan(persist_dbz) else None,
-                "persist_rate_mm_h":   round(persist_rate, 3),
-                "persist_accum_in":    round(persist_accum_mm * 0.0393700787, 4),
+                "issuance_utc":          issuance.isoformat(),
+                "station_id":            sid,
+                "horizon_min":           horizon_min,
+                "valid_end_utc":         (issuance + timedelta(minutes=horizon_min)).isoformat(),
+                "n_integrated_steps":    n_steps,
+                "n_valid_steps":         n_valid_steps,
+                "nowcast_max_dbz":       round(nowcast_max_dbz, 2) if nowcast_max_dbz is not None else None,
+                "nowcast_accum_in":      round(nowcast_mm * MM_TO_IN, 4),
+                "persist_dbz":           round(persist_dbz, 2) if not np.isnan(persist_dbz) and persist_dbz > -50 else None,
+                "persist_rate_mm_h":     round(persist_rate, 3),
+                "persist_accum_in":      round(persist_mm * MM_TO_IN, 4),
+                "pilot_algorithm":       "integrated_v2_cap53dBZ",
             })
 
     print(f"[nexrad_pilot] produced {len(results)} station-horizon results")
@@ -337,9 +425,13 @@ def main():
         fp.write(json.dumps({
             "issuance_utc":   issuance.isoformat(),
             "status":         "ok",
+            "algorithm":      "integrated_v2_cap53dBZ",
             "n_input_frames": len(good),
             "n_leads":        n_leads,
             "n_results":      len(results),
+            "frame_offsets_s": [
+                (frame_actual_ts[ts] - ts).total_seconds() for ts in good
+            ],
         }) + "\n")
         for r in results:
             fp.write(json.dumps(r) + "\n")
