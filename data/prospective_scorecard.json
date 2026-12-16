@@ -1,0 +1,3037 @@
+{
+  "generated_at": "2026-12-16T19:15:23.669531+00:00",
+  "scope": "prospective_only",
+  "separation_from_backtest": "This scorecard reads only data/prospective_forecasts.jsonl, which contains forecasts whose valid_start_utc > issuance_utc. It never pulls backtest/data/*/*.jsonl. For historical backtests see backtest/precip_scorecard.py.",
+  "prospective_archive_audit": {
+    "total": 280,
+    "complete": 180,
+    "incomplete": 100,
+    "by_complete_variant": {
+      "prospective_equal_blend": 60,
+      "prospective_gefs_mean": 60,
+      "prospective_ensemble_range": 60
+    }
+  },
+  "independent_variants": {
+    "variants": {},
+    "sample_sizes": {}
+  },
+  "external_benchmarks": {
+    "om_gfs": {
+      "lead_0": {
+        "n": 208,
+        "mae_in": 0.2,
+        "rmse_in": 0.589,
+        "bias_in": 0.008,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 55,
+            "fp": 7,
+            "fn": 21,
+            "tn": 125,
+            "n_events": 76,
+            "n_predicted": 62,
+            "pod": 0.724,
+            "far": 0.113,
+            "csi": 0.663
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 37,
+            "fp": 10,
+            "fn": 16,
+            "tn": 145,
+            "n_events": 53,
+            "n_predicted": 47,
+            "pod": 0.698,
+            "far": 0.213,
+            "csi": 0.587
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 24,
+            "fp": 9,
+            "fn": 17,
+            "tn": 158,
+            "n_events": 41,
+            "n_predicted": 33,
+            "pod": 0.585,
+            "far": 0.273,
+            "csi": 0.48
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 14,
+            "fp": 10,
+            "fn": 14,
+            "tn": 170,
+            "n_events": 28,
+            "n_predicted": 24,
+            "pod": 0.5,
+            "far": 0.417,
+            "csi": 0.368
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 4,
+            "fp": 6,
+            "fn": 9,
+            "tn": 189,
+            "n_events": 13,
+            "n_predicted": 10,
+            "pod": 0.308,
+            "far": 0.6,
+            "csi": 0.211
+          }
+        ]
+      },
+      "lead_1": {
+        "n": 207,
+        "mae_in": 0.19,
+        "rmse_in": 0.551,
+        "bias_in": -0.064,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 51,
+            "fp": 14,
+            "fn": 25,
+            "tn": 117,
+            "n_events": 76,
+            "n_predicted": 65,
+            "pod": 0.671,
+            "far": 0.215,
+            "csi": 0.567
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 32,
+            "fp": 8,
+            "fn": 20,
+            "tn": 147,
+            "n_events": 52,
+            "n_predicted": 40,
+            "pod": 0.615,
+            "far": 0.2,
+            "csi": 0.533
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 21,
+            "fp": 10,
+            "fn": 19,
+            "tn": 157,
+            "n_events": 40,
+            "n_predicted": 31,
+            "pod": 0.525,
+            "far": 0.323,
+            "csi": 0.42
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 12,
+            "fp": 9,
+            "fn": 15,
+            "tn": 171,
+            "n_events": 27,
+            "n_predicted": 21,
+            "pod": 0.444,
+            "far": 0.429,
+            "csi": 0.333
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 4,
+            "fp": 5,
+            "fn": 9,
+            "tn": 189,
+            "n_events": 13,
+            "n_predicted": 9,
+            "pod": 0.308,
+            "far": 0.556,
+            "csi": 0.222
+          }
+        ]
+      },
+      "lead_2": {
+        "n": 206,
+        "mae_in": 0.178,
+        "rmse_in": 0.485,
+        "bias_in": -0.054,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 67,
+            "fp": 29,
+            "fn": 8,
+            "tn": 102,
+            "n_events": 75,
+            "n_predicted": 96,
+            "pod": 0.893,
+            "far": 0.302,
+            "csi": 0.644
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 36,
+            "fp": 19,
+            "fn": 15,
+            "tn": 136,
+            "n_events": 51,
+            "n_predicted": 55,
+            "pod": 0.706,
+            "far": 0.345,
+            "csi": 0.514
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 19,
+            "fp": 17,
+            "fn": 20,
+            "tn": 150,
+            "n_events": 39,
+            "n_predicted": 36,
+            "pod": 0.487,
+            "far": 0.472,
+            "csi": 0.339
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 11,
+            "fp": 8,
+            "fn": 16,
+            "tn": 171,
+            "n_events": 27,
+            "n_predicted": 19,
+            "pod": 0.407,
+            "far": 0.421,
+            "csi": 0.314
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 3,
+            "fp": 5,
+            "fn": 9,
+            "tn": 189,
+            "n_events": 12,
+            "n_predicted": 8,
+            "pod": 0.25,
+            "far": 0.625,
+            "csi": 0.176
+          }
+        ]
+      },
+      "lead_3": {
+        "n": 205,
+        "mae_in": 0.187,
+        "rmse_in": 0.587,
+        "bias_in": -0.086,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 61,
+            "fp": 29,
+            "fn": 11,
+            "tn": 104,
+            "n_events": 72,
+            "n_predicted": 90,
+            "pod": 0.847,
+            "far": 0.322,
+            "csi": 0.604
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 35,
+            "fp": 19,
+            "fn": 15,
+            "tn": 136,
+            "n_events": 50,
+            "n_predicted": 54,
+            "pod": 0.7,
+            "far": 0.352,
+            "csi": 0.507
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 18,
+            "fp": 13,
+            "fn": 20,
+            "tn": 154,
+            "n_events": 38,
+            "n_predicted": 31,
+            "pod": 0.474,
+            "far": 0.419,
+            "csi": 0.353
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 7,
+            "fp": 7,
+            "fn": 18,
+            "tn": 173,
+            "n_events": 25,
+            "n_predicted": 14,
+            "pod": 0.28,
+            "far": 0.5,
+            "csi": 0.219
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 1,
+            "fp": 3,
+            "fn": 11,
+            "tn": 190,
+            "n_events": 12,
+            "n_predicted": 4,
+            "pod": 0.083,
+            "far": 0.75,
+            "csi": 0.067
+          }
+        ]
+      },
+      "lead_4": {
+        "n": 204,
+        "mae_in": 0.204,
+        "rmse_in": 0.606,
+        "bias_in": -0.065,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 58,
+            "fp": 33,
+            "fn": 15,
+            "tn": 98,
+            "n_events": 73,
+            "n_predicted": 91,
+            "pod": 0.795,
+            "far": 0.363,
+            "csi": 0.547
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 30,
+            "fp": 23,
+            "fn": 20,
+            "tn": 131,
+            "n_events": 50,
+            "n_predicted": 53,
+            "pod": 0.6,
+            "far": 0.434,
+            "csi": 0.411
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 17,
+            "fp": 11,
+            "fn": 21,
+            "tn": 155,
+            "n_events": 38,
+            "n_predicted": 28,
+            "pod": 0.447,
+            "far": 0.393,
+            "csi": 0.347
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 9,
+            "fp": 10,
+            "fn": 16,
+            "tn": 169,
+            "n_events": 25,
+            "n_predicted": 19,
+            "pod": 0.36,
+            "far": 0.526,
+            "csi": 0.257
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 1,
+            "fp": 6,
+            "fn": 11,
+            "tn": 186,
+            "n_events": 12,
+            "n_predicted": 7,
+            "pod": 0.083,
+            "far": 0.857,
+            "csi": 0.056
+          }
+        ]
+      },
+      "lead_5": {
+        "n": 203,
+        "mae_in": 0.193,
+        "rmse_in": 0.593,
+        "bias_in": -0.085,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 53,
+            "fp": 32,
+            "fn": 19,
+            "tn": 99,
+            "n_events": 72,
+            "n_predicted": 85,
+            "pod": 0.736,
+            "far": 0.376,
+            "csi": 0.51
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 27,
+            "fp": 14,
+            "fn": 23,
+            "tn": 139,
+            "n_events": 50,
+            "n_predicted": 41,
+            "pod": 0.54,
+            "far": 0.341,
+            "csi": 0.422
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 19,
+            "fp": 9,
+            "fn": 18,
+            "tn": 157,
+            "n_events": 37,
+            "n_predicted": 28,
+            "pod": 0.514,
+            "far": 0.321,
+            "csi": 0.413
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 6,
+            "fp": 6,
+            "fn": 19,
+            "tn": 172,
+            "n_events": 25,
+            "n_predicted": 12,
+            "pod": 0.24,
+            "far": 0.5,
+            "csi": 0.194
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 1,
+            "fp": 3,
+            "fn": 11,
+            "tn": 188,
+            "n_events": 12,
+            "n_predicted": 4,
+            "pod": 0.083,
+            "far": 0.75,
+            "csi": 0.067
+          }
+        ]
+      },
+      "lead_6": {
+        "n": 202,
+        "mae_in": 0.207,
+        "rmse_in": 0.584,
+        "bias_in": -0.111,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 43,
+            "fp": 40,
+            "fn": 28,
+            "tn": 91,
+            "n_events": 71,
+            "n_predicted": 83,
+            "pod": 0.606,
+            "far": 0.482,
+            "csi": 0.387
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 17,
+            "fp": 18,
+            "fn": 32,
+            "tn": 135,
+            "n_events": 49,
+            "n_predicted": 35,
+            "pod": 0.347,
+            "far": 0.514,
+            "csi": 0.254
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 9,
+            "fp": 11,
+            "fn": 28,
+            "tn": 154,
+            "n_events": 37,
+            "n_predicted": 20,
+            "pod": 0.243,
+            "far": 0.55,
+            "csi": 0.188
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 4,
+            "fp": 7,
+            "fn": 21,
+            "tn": 170,
+            "n_events": 25,
+            "n_predicted": 11,
+            "pod": 0.16,
+            "far": 0.636,
+            "csi": 0.125
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 1,
+            "fp": 1,
+            "fn": 11,
+            "tn": 189,
+            "n_events": 12,
+            "n_predicted": 2,
+            "pod": 0.083,
+            "far": 0.5,
+            "csi": 0.077
+          }
+        ]
+      },
+      "lead_7": {
+        "n": 201,
+        "mae_in": 0.245,
+        "rmse_in": 0.643,
+        "bias_in": -0.1,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 47,
+            "fp": 55,
+            "fn": 23,
+            "tn": 76,
+            "n_events": 70,
+            "n_predicted": 102,
+            "pod": 0.671,
+            "far": 0.539,
+            "csi": 0.376
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 18,
+            "fp": 25,
+            "fn": 31,
+            "tn": 127,
+            "n_events": 49,
+            "n_predicted": 43,
+            "pod": 0.367,
+            "far": 0.581,
+            "csi": 0.243
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 9,
+            "fp": 20,
+            "fn": 28,
+            "tn": 144,
+            "n_events": 37,
+            "n_predicted": 29,
+            "pod": 0.243,
+            "far": 0.69,
+            "csi": 0.158
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 2,
+            "fp": 9,
+            "fn": 24,
+            "tn": 166,
+            "n_events": 26,
+            "n_predicted": 11,
+            "pod": 0.077,
+            "far": 0.818,
+            "csi": 0.057
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 4,
+            "fn": 13,
+            "tn": 184,
+            "n_events": 13,
+            "n_predicted": 4,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_8": {
+        "n": 200,
+        "mae_in": 0.235,
+        "rmse_in": 0.613,
+        "bias_in": -0.115,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 37,
+            "fp": 53,
+            "fn": 33,
+            "tn": 77,
+            "n_events": 70,
+            "n_predicted": 90,
+            "pod": 0.529,
+            "far": 0.589,
+            "csi": 0.301
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 14,
+            "fp": 27,
+            "fn": 35,
+            "tn": 124,
+            "n_events": 49,
+            "n_predicted": 41,
+            "pod": 0.286,
+            "far": 0.659,
+            "csi": 0.184
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 7,
+            "fp": 12,
+            "fn": 31,
+            "tn": 150,
+            "n_events": 38,
+            "n_predicted": 19,
+            "pod": 0.184,
+            "far": 0.632,
+            "csi": 0.14
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 4,
+            "fp": 5,
+            "fn": 22,
+            "tn": 169,
+            "n_events": 26,
+            "n_predicted": 9,
+            "pod": 0.154,
+            "far": 0.556,
+            "csi": 0.129
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 2,
+            "fn": 12,
+            "tn": 186,
+            "n_events": 12,
+            "n_predicted": 2,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_9": {
+        "n": 199,
+        "mae_in": 0.225,
+        "rmse_in": 0.591,
+        "bias_in": -0.114,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 38,
+            "fp": 52,
+            "fn": 31,
+            "tn": 78,
+            "n_events": 69,
+            "n_predicted": 90,
+            "pod": 0.551,
+            "far": 0.578,
+            "csi": 0.314
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 12,
+            "fp": 28,
+            "fn": 37,
+            "tn": 122,
+            "n_events": 49,
+            "n_predicted": 40,
+            "pod": 0.245,
+            "far": 0.7,
+            "csi": 0.156
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 8,
+            "fp": 12,
+            "fn": 29,
+            "tn": 150,
+            "n_events": 37,
+            "n_predicted": 20,
+            "pod": 0.216,
+            "far": 0.6,
+            "csi": 0.163
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 5,
+            "fp": 7,
+            "fn": 20,
+            "tn": 167,
+            "n_events": 25,
+            "n_predicted": 12,
+            "pod": 0.2,
+            "far": 0.583,
+            "csi": 0.156
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 2,
+            "fn": 11,
+            "tn": 186,
+            "n_events": 11,
+            "n_predicted": 2,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          }
+        ]
+      }
+    },
+    "om_ecmwf": {
+      "lead_0": {
+        "n": 208,
+        "mae_in": 0.177,
+        "rmse_in": 0.579,
+        "bias_in": -0.068,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 67,
+            "fp": 40,
+            "fn": 9,
+            "tn": 92,
+            "n_events": 76,
+            "n_predicted": 107,
+            "pod": 0.882,
+            "far": 0.374,
+            "csi": 0.578
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 44,
+            "fp": 18,
+            "fn": 9,
+            "tn": 137,
+            "n_events": 53,
+            "n_predicted": 62,
+            "pod": 0.83,
+            "far": 0.29,
+            "csi": 0.62
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 30,
+            "fp": 14,
+            "fn": 11,
+            "tn": 153,
+            "n_events": 41,
+            "n_predicted": 44,
+            "pod": 0.732,
+            "far": 0.318,
+            "csi": 0.545
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 12,
+            "fp": 8,
+            "fn": 16,
+            "tn": 172,
+            "n_events": 28,
+            "n_predicted": 20,
+            "pod": 0.429,
+            "far": 0.4,
+            "csi": 0.333
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 4,
+            "fn": 13,
+            "tn": 191,
+            "n_events": 13,
+            "n_predicted": 4,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_1": {
+        "n": 207,
+        "mae_in": 0.194,
+        "rmse_in": 0.563,
+        "bias_in": -0.059,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 70,
+            "fp": 30,
+            "fn": 6,
+            "tn": 101,
+            "n_events": 76,
+            "n_predicted": 100,
+            "pod": 0.921,
+            "far": 0.3,
+            "csi": 0.66
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 38,
+            "fp": 19,
+            "fn": 15,
+            "tn": 135,
+            "n_events": 53,
+            "n_predicted": 57,
+            "pod": 0.717,
+            "far": 0.333,
+            "csi": 0.528
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 23,
+            "fp": 16,
+            "fn": 18,
+            "tn": 150,
+            "n_events": 41,
+            "n_predicted": 39,
+            "pod": 0.561,
+            "far": 0.41,
+            "csi": 0.404
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 11,
+            "fp": 11,
+            "fn": 17,
+            "tn": 168,
+            "n_events": 28,
+            "n_predicted": 22,
+            "pod": 0.393,
+            "far": 0.5,
+            "csi": 0.282
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 4,
+            "fp": 5,
+            "fn": 9,
+            "tn": 189,
+            "n_events": 13,
+            "n_predicted": 9,
+            "pod": 0.308,
+            "far": 0.556,
+            "csi": 0.222
+          }
+        ]
+      },
+      "lead_2": {
+        "n": 206,
+        "mae_in": 0.173,
+        "rmse_in": 0.554,
+        "bias_in": -0.071,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 64,
+            "fp": 30,
+            "fn": 10,
+            "tn": 102,
+            "n_events": 74,
+            "n_predicted": 94,
+            "pod": 0.865,
+            "far": 0.319,
+            "csi": 0.615
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 41,
+            "fp": 18,
+            "fn": 10,
+            "tn": 137,
+            "n_events": 51,
+            "n_predicted": 59,
+            "pod": 0.804,
+            "far": 0.305,
+            "csi": 0.594
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 21,
+            "fp": 14,
+            "fn": 18,
+            "tn": 153,
+            "n_events": 39,
+            "n_predicted": 35,
+            "pod": 0.538,
+            "far": 0.4,
+            "csi": 0.396
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 12,
+            "fp": 9,
+            "fn": 15,
+            "tn": 170,
+            "n_events": 27,
+            "n_predicted": 21,
+            "pod": 0.444,
+            "far": 0.429,
+            "csi": 0.333
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 2,
+            "fp": 3,
+            "fn": 10,
+            "tn": 191,
+            "n_events": 12,
+            "n_predicted": 5,
+            "pod": 0.167,
+            "far": 0.6,
+            "csi": 0.133
+          }
+        ]
+      },
+      "lead_3": {
+        "n": 205,
+        "mae_in": 0.171,
+        "rmse_in": 0.529,
+        "bias_in": -0.067,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 64,
+            "fp": 38,
+            "fn": 9,
+            "tn": 94,
+            "n_events": 73,
+            "n_predicted": 102,
+            "pod": 0.877,
+            "far": 0.373,
+            "csi": 0.577
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 39,
+            "fp": 21,
+            "fn": 12,
+            "tn": 133,
+            "n_events": 51,
+            "n_predicted": 60,
+            "pod": 0.765,
+            "far": 0.35,
+            "csi": 0.542
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 24,
+            "fp": 15,
+            "fn": 15,
+            "tn": 151,
+            "n_events": 39,
+            "n_predicted": 39,
+            "pod": 0.615,
+            "far": 0.385,
+            "csi": 0.444
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 9,
+            "fp": 6,
+            "fn": 17,
+            "tn": 173,
+            "n_events": 26,
+            "n_predicted": 15,
+            "pod": 0.346,
+            "far": 0.4,
+            "csi": 0.281
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 2,
+            "fp": 1,
+            "fn": 10,
+            "tn": 192,
+            "n_events": 12,
+            "n_predicted": 3,
+            "pod": 0.167,
+            "far": 0.333,
+            "csi": 0.154
+          }
+        ]
+      },
+      "lead_4": {
+        "n": 204,
+        "mae_in": 0.178,
+        "rmse_in": 0.543,
+        "bias_in": -0.078,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 60,
+            "fp": 33,
+            "fn": 12,
+            "tn": 99,
+            "n_events": 72,
+            "n_predicted": 93,
+            "pod": 0.833,
+            "far": 0.355,
+            "csi": 0.571
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 35,
+            "fp": 21,
+            "fn": 15,
+            "tn": 133,
+            "n_events": 50,
+            "n_predicted": 56,
+            "pod": 0.7,
+            "far": 0.375,
+            "csi": 0.493
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 17,
+            "fp": 14,
+            "fn": 21,
+            "tn": 152,
+            "n_events": 38,
+            "n_predicted": 31,
+            "pod": 0.447,
+            "far": 0.452,
+            "csi": 0.327
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 9,
+            "fp": 7,
+            "fn": 16,
+            "tn": 172,
+            "n_events": 25,
+            "n_predicted": 16,
+            "pod": 0.36,
+            "far": 0.438,
+            "csi": 0.281
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 2,
+            "fp": 2,
+            "fn": 10,
+            "tn": 190,
+            "n_events": 12,
+            "n_predicted": 4,
+            "pod": 0.167,
+            "far": 0.5,
+            "csi": 0.143
+          }
+        ]
+      },
+      "lead_5": {
+        "n": 203,
+        "mae_in": 0.224,
+        "rmse_in": 0.585,
+        "bias_in": -0.087,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 53,
+            "fp": 38,
+            "fn": 18,
+            "tn": 94,
+            "n_events": 71,
+            "n_predicted": 91,
+            "pod": 0.746,
+            "far": 0.418,
+            "csi": 0.486
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 24,
+            "fp": 28,
+            "fn": 25,
+            "tn": 126,
+            "n_events": 49,
+            "n_predicted": 52,
+            "pod": 0.49,
+            "far": 0.538,
+            "csi": 0.312
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 10,
+            "fp": 23,
+            "fn": 27,
+            "tn": 143,
+            "n_events": 37,
+            "n_predicted": 33,
+            "pod": 0.27,
+            "far": 0.697,
+            "csi": 0.167
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 4,
+            "fp": 12,
+            "fn": 21,
+            "tn": 166,
+            "n_events": 25,
+            "n_predicted": 16,
+            "pod": 0.16,
+            "far": 0.75,
+            "csi": 0.108
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 2,
+            "fn": 12,
+            "tn": 189,
+            "n_events": 12,
+            "n_predicted": 2,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_6": {
+        "n": 202,
+        "mae_in": 0.227,
+        "rmse_in": 0.585,
+        "bias_in": -0.07,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 53,
+            "fp": 56,
+            "fn": 18,
+            "tn": 75,
+            "n_events": 71,
+            "n_predicted": 109,
+            "pod": 0.746,
+            "far": 0.514,
+            "csi": 0.417
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 22,
+            "fp": 28,
+            "fn": 27,
+            "tn": 125,
+            "n_events": 49,
+            "n_predicted": 50,
+            "pod": 0.449,
+            "far": 0.56,
+            "csi": 0.286
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 12,
+            "fp": 19,
+            "fn": 25,
+            "tn": 146,
+            "n_events": 37,
+            "n_predicted": 31,
+            "pod": 0.324,
+            "far": 0.613,
+            "csi": 0.214
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 8,
+            "fp": 10,
+            "fn": 17,
+            "tn": 167,
+            "n_events": 25,
+            "n_predicted": 18,
+            "pod": 0.32,
+            "far": 0.556,
+            "csi": 0.229
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 1,
+            "fp": 3,
+            "fn": 11,
+            "tn": 187,
+            "n_events": 12,
+            "n_predicted": 4,
+            "pod": 0.083,
+            "far": 0.75,
+            "csi": 0.067
+          }
+        ]
+      },
+      "lead_7": {
+        "n": 201,
+        "mae_in": 0.259,
+        "rmse_in": 0.639,
+        "bias_in": -0.053,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 45,
+            "fp": 63,
+            "fn": 24,
+            "tn": 69,
+            "n_events": 69,
+            "n_predicted": 108,
+            "pod": 0.652,
+            "far": 0.583,
+            "csi": 0.341
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 25,
+            "fp": 35,
+            "fn": 23,
+            "tn": 118,
+            "n_events": 48,
+            "n_predicted": 60,
+            "pod": 0.521,
+            "far": 0.583,
+            "csi": 0.301
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 12,
+            "fp": 28,
+            "fn": 24,
+            "tn": 137,
+            "n_events": 36,
+            "n_predicted": 40,
+            "pod": 0.333,
+            "far": 0.7,
+            "csi": 0.188
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 3,
+            "fp": 19,
+            "fn": 22,
+            "tn": 157,
+            "n_events": 25,
+            "n_predicted": 22,
+            "pod": 0.12,
+            "far": 0.864,
+            "csi": 0.068
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 5,
+            "fn": 12,
+            "tn": 184,
+            "n_events": 12,
+            "n_predicted": 5,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_8": {
+        "n": 200,
+        "mae_in": 0.255,
+        "rmse_in": 0.676,
+        "bias_in": -0.073,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 45,
+            "fp": 65,
+            "fn": 24,
+            "tn": 66,
+            "n_events": 69,
+            "n_predicted": 110,
+            "pod": 0.652,
+            "far": 0.591,
+            "csi": 0.336
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 18,
+            "fp": 23,
+            "fn": 30,
+            "tn": 129,
+            "n_events": 48,
+            "n_predicted": 41,
+            "pod": 0.375,
+            "far": 0.561,
+            "csi": 0.254
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 10,
+            "fp": 14,
+            "fn": 27,
+            "tn": 149,
+            "n_events": 37,
+            "n_predicted": 24,
+            "pod": 0.27,
+            "far": 0.583,
+            "csi": 0.196
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 4,
+            "fp": 10,
+            "fn": 21,
+            "tn": 165,
+            "n_events": 25,
+            "n_predicted": 14,
+            "pod": 0.16,
+            "far": 0.714,
+            "csi": 0.114
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 5,
+            "fn": 12,
+            "tn": 183,
+            "n_events": 12,
+            "n_predicted": 5,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_9": {
+        "n": 199,
+        "mae_in": 0.246,
+        "rmse_in": 0.661,
+        "bias_in": -0.104,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 37,
+            "fp": 65,
+            "fn": 32,
+            "tn": 65,
+            "n_events": 69,
+            "n_predicted": 102,
+            "pod": 0.536,
+            "far": 0.637,
+            "csi": 0.276
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 14,
+            "fp": 25,
+            "fn": 34,
+            "tn": 126,
+            "n_events": 48,
+            "n_predicted": 39,
+            "pod": 0.292,
+            "far": 0.641,
+            "csi": 0.192
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 5,
+            "fp": 15,
+            "fn": 31,
+            "tn": 148,
+            "n_events": 36,
+            "n_predicted": 20,
+            "pod": 0.139,
+            "far": 0.75,
+            "csi": 0.098
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 0,
+            "fp": 7,
+            "fn": 24,
+            "tn": 168,
+            "n_events": 24,
+            "n_predicted": 7,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 4,
+            "fn": 11,
+            "tn": 184,
+            "n_events": 11,
+            "n_predicted": 4,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          }
+        ]
+      }
+    },
+    "om_icon": {
+      "lead_0": {
+        "n": 207,
+        "mae_in": 0.17,
+        "rmse_in": 0.563,
+        "bias_in": -0.053,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 66,
+            "fp": 18,
+            "fn": 9,
+            "tn": 114,
+            "n_events": 75,
+            "n_predicted": 84,
+            "pod": 0.88,
+            "far": 0.214,
+            "csi": 0.71
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 48,
+            "fp": 13,
+            "fn": 4,
+            "tn": 142,
+            "n_events": 52,
+            "n_predicted": 61,
+            "pod": 0.923,
+            "far": 0.213,
+            "csi": 0.738
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 26,
+            "fp": 10,
+            "fn": 15,
+            "tn": 156,
+            "n_events": 41,
+            "n_predicted": 36,
+            "pod": 0.634,
+            "far": 0.278,
+            "csi": 0.51
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 15,
+            "fp": 10,
+            "fn": 13,
+            "tn": 169,
+            "n_events": 28,
+            "n_predicted": 25,
+            "pod": 0.536,
+            "far": 0.4,
+            "csi": 0.395
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 4,
+            "fp": 5,
+            "fn": 9,
+            "tn": 189,
+            "n_events": 13,
+            "n_predicted": 9,
+            "pod": 0.308,
+            "far": 0.556,
+            "csi": 0.222
+          }
+        ]
+      },
+      "lead_1": {
+        "n": 206,
+        "mae_in": 0.191,
+        "rmse_in": 0.575,
+        "bias_in": -0.059,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 65,
+            "fp": 19,
+            "fn": 11,
+            "tn": 111,
+            "n_events": 76,
+            "n_predicted": 84,
+            "pod": 0.855,
+            "far": 0.226,
+            "csi": 0.684
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 44,
+            "fp": 19,
+            "fn": 9,
+            "tn": 134,
+            "n_events": 53,
+            "n_predicted": 63,
+            "pod": 0.83,
+            "far": 0.302,
+            "csi": 0.611
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 27,
+            "fp": 19,
+            "fn": 14,
+            "tn": 146,
+            "n_events": 41,
+            "n_predicted": 46,
+            "pod": 0.659,
+            "far": 0.413,
+            "csi": 0.45
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 12,
+            "fp": 14,
+            "fn": 16,
+            "tn": 164,
+            "n_events": 28,
+            "n_predicted": 26,
+            "pod": 0.429,
+            "far": 0.538,
+            "csi": 0.286
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 1,
+            "fp": 4,
+            "fn": 12,
+            "tn": 189,
+            "n_events": 13,
+            "n_predicted": 5,
+            "pod": 0.077,
+            "far": 0.8,
+            "csi": 0.059
+          }
+        ]
+      },
+      "lead_2": {
+        "n": 205,
+        "mae_in": 0.184,
+        "rmse_in": 0.588,
+        "bias_in": -0.071,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 63,
+            "fp": 16,
+            "fn": 10,
+            "tn": 116,
+            "n_events": 73,
+            "n_predicted": 79,
+            "pod": 0.863,
+            "far": 0.203,
+            "csi": 0.708
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 39,
+            "fp": 14,
+            "fn": 11,
+            "tn": 141,
+            "n_events": 50,
+            "n_predicted": 53,
+            "pod": 0.78,
+            "far": 0.264,
+            "csi": 0.609
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 20,
+            "fp": 16,
+            "fn": 18,
+            "tn": 151,
+            "n_events": 38,
+            "n_predicted": 36,
+            "pod": 0.526,
+            "far": 0.444,
+            "csi": 0.37
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 9,
+            "fp": 11,
+            "fn": 17,
+            "tn": 168,
+            "n_events": 26,
+            "n_predicted": 20,
+            "pod": 0.346,
+            "far": 0.55,
+            "csi": 0.243
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 1,
+            "fn": 12,
+            "tn": 192,
+            "n_events": 12,
+            "n_predicted": 1,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_3": {
+        "n": 204,
+        "mae_in": 0.193,
+        "rmse_in": 0.587,
+        "bias_in": -0.069,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 55,
+            "fp": 20,
+            "fn": 18,
+            "tn": 111,
+            "n_events": 73,
+            "n_predicted": 75,
+            "pod": 0.753,
+            "far": 0.267,
+            "csi": 0.591
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 30,
+            "fp": 15,
+            "fn": 21,
+            "tn": 138,
+            "n_events": 51,
+            "n_predicted": 45,
+            "pod": 0.588,
+            "far": 0.333,
+            "csi": 0.455
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 22,
+            "fp": 10,
+            "fn": 17,
+            "tn": 155,
+            "n_events": 39,
+            "n_predicted": 32,
+            "pod": 0.564,
+            "far": 0.312,
+            "csi": 0.449
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 8,
+            "fp": 8,
+            "fn": 18,
+            "tn": 170,
+            "n_events": 26,
+            "n_predicted": 16,
+            "pod": 0.308,
+            "far": 0.5,
+            "csi": 0.235
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 1,
+            "fp": 5,
+            "fn": 11,
+            "tn": 187,
+            "n_events": 12,
+            "n_predicted": 6,
+            "pod": 0.083,
+            "far": 0.833,
+            "csi": 0.059
+          }
+        ]
+      },
+      "lead_4": {
+        "n": 203,
+        "mae_in": 0.196,
+        "rmse_in": 0.616,
+        "bias_in": -0.09,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 49,
+            "fp": 19,
+            "fn": 23,
+            "tn": 112,
+            "n_events": 72,
+            "n_predicted": 68,
+            "pod": 0.681,
+            "far": 0.279,
+            "csi": 0.538
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 27,
+            "fp": 14,
+            "fn": 23,
+            "tn": 139,
+            "n_events": 50,
+            "n_predicted": 41,
+            "pod": 0.54,
+            "far": 0.341,
+            "csi": 0.422
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 16,
+            "fp": 13,
+            "fn": 22,
+            "tn": 152,
+            "n_events": 38,
+            "n_predicted": 29,
+            "pod": 0.421,
+            "far": 0.448,
+            "csi": 0.314
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 9,
+            "fp": 7,
+            "fn": 16,
+            "tn": 171,
+            "n_events": 25,
+            "n_predicted": 16,
+            "pod": 0.36,
+            "far": 0.438,
+            "csi": 0.281
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 3,
+            "fn": 12,
+            "tn": 188,
+            "n_events": 12,
+            "n_predicted": 3,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_5": {
+        "n": 202,
+        "mae_in": 0.196,
+        "rmse_in": 0.557,
+        "bias_in": -0.083,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 48,
+            "fp": 27,
+            "fn": 22,
+            "tn": 105,
+            "n_events": 70,
+            "n_predicted": 75,
+            "pod": 0.686,
+            "far": 0.36,
+            "csi": 0.495
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 24,
+            "fp": 16,
+            "fn": 24,
+            "tn": 138,
+            "n_events": 48,
+            "n_predicted": 40,
+            "pod": 0.5,
+            "far": 0.4,
+            "csi": 0.375
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 12,
+            "fp": 16,
+            "fn": 24,
+            "tn": 150,
+            "n_events": 36,
+            "n_predicted": 28,
+            "pod": 0.333,
+            "far": 0.571,
+            "csi": 0.231
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 5,
+            "fp": 7,
+            "fn": 19,
+            "tn": 171,
+            "n_events": 24,
+            "n_predicted": 12,
+            "pod": 0.208,
+            "far": 0.583,
+            "csi": 0.161
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 2,
+            "fp": 4,
+            "fn": 9,
+            "tn": 187,
+            "n_events": 11,
+            "n_predicted": 6,
+            "pod": 0.182,
+            "far": 0.667,
+            "csi": 0.133
+          }
+        ]
+      },
+      "lead_6": {
+        "n": 196,
+        "mae_in": 0.209,
+        "rmse_in": 0.637,
+        "bias_in": -0.101,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 43,
+            "fp": 26,
+            "fn": 26,
+            "tn": 101,
+            "n_events": 69,
+            "n_predicted": 69,
+            "pod": 0.623,
+            "far": 0.377,
+            "csi": 0.453
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 21,
+            "fp": 17,
+            "fn": 26,
+            "tn": 132,
+            "n_events": 47,
+            "n_predicted": 38,
+            "pod": 0.447,
+            "far": 0.447,
+            "csi": 0.328
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 11,
+            "fp": 11,
+            "fn": 25,
+            "tn": 149,
+            "n_events": 36,
+            "n_predicted": 22,
+            "pod": 0.306,
+            "far": 0.5,
+            "csi": 0.234
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 5,
+            "fp": 6,
+            "fn": 19,
+            "tn": 166,
+            "n_events": 24,
+            "n_predicted": 11,
+            "pod": 0.208,
+            "far": 0.545,
+            "csi": 0.167
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 1,
+            "fp": 1,
+            "fn": 10,
+            "tn": 184,
+            "n_events": 11,
+            "n_predicted": 2,
+            "pod": 0.091,
+            "far": 0.5,
+            "csi": 0.083
+          }
+        ]
+      },
+      "lead_7": {
+        "n": 2,
+        "mae_in": 0.06,
+        "rmse_in": 0.085,
+        "bias_in": -0.06,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "n_events": 1,
+            "n_predicted": 1,
+            "pod": 1.0,
+            "far": 0.0,
+            "csi": 1.0
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 1,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "n_events": 1,
+            "n_predicted": 1,
+            "pod": 1.0,
+            "far": 0.0,
+            "csi": 1.0
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 2,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 2,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 2,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          }
+        ]
+      },
+      "lead_8": {
+        "n": 2,
+        "mae_in": 0.0,
+        "rmse_in": 0.0,
+        "bias_in": 0.0,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 2,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 2,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 2,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 2,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 2,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          }
+        ]
+      },
+      "lead_9": {
+        "n": 1,
+        "mae_in": 0.0,
+        "rmse_in": 0.0,
+        "bias_in": 0.0,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 1,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          }
+        ]
+      }
+    },
+    "hrrr": {
+      "lead_0": {
+        "n": 209,
+        "mae_in": 0.16,
+        "rmse_in": 0.505,
+        "bias_in": -0.086,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 57,
+            "fp": 14,
+            "fn": 19,
+            "tn": 119,
+            "n_events": 76,
+            "n_predicted": 71,
+            "pod": 0.75,
+            "far": 0.197,
+            "csi": 0.633
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 33,
+            "fp": 7,
+            "fn": 20,
+            "tn": 149,
+            "n_events": 53,
+            "n_predicted": 40,
+            "pod": 0.623,
+            "far": 0.175,
+            "csi": 0.55
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 26,
+            "fp": 7,
+            "fn": 15,
+            "tn": 161,
+            "n_events": 41,
+            "n_predicted": 33,
+            "pod": 0.634,
+            "far": 0.212,
+            "csi": 0.542
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 14,
+            "fp": 9,
+            "fn": 14,
+            "tn": 172,
+            "n_events": 28,
+            "n_predicted": 23,
+            "pod": 0.5,
+            "far": 0.391,
+            "csi": 0.378
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 4,
+            "fp": 3,
+            "fn": 9,
+            "tn": 193,
+            "n_events": 13,
+            "n_predicted": 7,
+            "pod": 0.308,
+            "far": 0.429,
+            "csi": 0.25
+          }
+        ]
+      },
+      "lead_1": {
+        "n": 208,
+        "mae_in": 0.317,
+        "rmse_in": 1.858,
+        "bias_in": 0.117,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 59,
+            "fp": 26,
+            "fn": 16,
+            "tn": 107,
+            "n_events": 75,
+            "n_predicted": 85,
+            "pod": 0.787,
+            "far": 0.306,
+            "csi": 0.584
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 42,
+            "fp": 16,
+            "fn": 11,
+            "tn": 139,
+            "n_events": 53,
+            "n_predicted": 58,
+            "pod": 0.792,
+            "far": 0.276,
+            "csi": 0.609
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 28,
+            "fp": 19,
+            "fn": 13,
+            "tn": 148,
+            "n_events": 41,
+            "n_predicted": 47,
+            "pod": 0.683,
+            "far": 0.404,
+            "csi": 0.467
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 15,
+            "fp": 15,
+            "fn": 13,
+            "tn": 165,
+            "n_events": 28,
+            "n_predicted": 30,
+            "pod": 0.536,
+            "far": 0.5,
+            "csi": 0.349
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 4,
+            "fp": 10,
+            "fn": 9,
+            "tn": 185,
+            "n_events": 13,
+            "n_predicted": 14,
+            "pod": 0.308,
+            "far": 0.714,
+            "csi": 0.174
+          }
+        ]
+      },
+      "lead_2": {
+        "n": 205,
+        "mae_in": 0.242,
+        "rmse_in": 0.789,
+        "bias_in": -0.113,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 28,
+            "fp": 12,
+            "fn": 45,
+            "tn": 120,
+            "n_events": 73,
+            "n_predicted": 40,
+            "pod": 0.384,
+            "far": 0.3,
+            "csi": 0.329
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 14,
+            "fp": 5,
+            "fn": 37,
+            "tn": 149,
+            "n_events": 51,
+            "n_predicted": 19,
+            "pod": 0.275,
+            "far": 0.263,
+            "csi": 0.25
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 6,
+            "fp": 5,
+            "fn": 33,
+            "tn": 161,
+            "n_events": 39,
+            "n_predicted": 11,
+            "pod": 0.154,
+            "far": 0.455,
+            "csi": 0.136
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 2,
+            "fp": 3,
+            "fn": 24,
+            "tn": 176,
+            "n_events": 26,
+            "n_predicted": 5,
+            "pod": 0.077,
+            "far": 0.6,
+            "csi": 0.069
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 4,
+            "fn": 12,
+            "tn": 189,
+            "n_events": 12,
+            "n_predicted": 4,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          }
+        ]
+      }
+    },
+    "bam": {
+      "lead_1": {
+        "n": 73,
+        "mae_in": 0.059,
+        "rmse_in": 0.132,
+        "bias_in": 0.021,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 16,
+            "fp": 12,
+            "fn": 2,
+            "tn": 43,
+            "n_events": 18,
+            "n_predicted": 28,
+            "pod": 0.889,
+            "far": 0.429,
+            "csi": 0.533
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 12,
+            "fp": 9,
+            "fn": 1,
+            "tn": 51,
+            "n_events": 13,
+            "n_predicted": 21,
+            "pod": 0.923,
+            "far": 0.429,
+            "csi": 0.545
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 9,
+            "fp": 5,
+            "fn": 0,
+            "tn": 59,
+            "n_events": 9,
+            "n_predicted": 14,
+            "pod": 1.0,
+            "far": 0.357,
+            "csi": 0.643
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 5,
+            "fp": 1,
+            "fn": 3,
+            "tn": 64,
+            "n_events": 8,
+            "n_predicted": 6,
+            "pod": 0.625,
+            "far": 0.167,
+            "csi": 0.556
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 1,
+            "fp": 1,
+            "fn": 1,
+            "tn": 70,
+            "n_events": 2,
+            "n_predicted": 2,
+            "pod": 0.5,
+            "far": 0.5,
+            "csi": 0.333
+          }
+        ]
+      },
+      "lead_2": {
+        "n": 72,
+        "mae_in": 0.044,
+        "rmse_in": 0.114,
+        "bias_in": -0.002,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 15,
+            "fp": 10,
+            "fn": 3,
+            "tn": 44,
+            "n_events": 18,
+            "n_predicted": 25,
+            "pod": 0.833,
+            "far": 0.4,
+            "csi": 0.536
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 12,
+            "fp": 4,
+            "fn": 1,
+            "tn": 55,
+            "n_events": 13,
+            "n_predicted": 16,
+            "pod": 0.923,
+            "far": 0.25,
+            "csi": 0.706
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 8,
+            "fp": 1,
+            "fn": 1,
+            "tn": 62,
+            "n_events": 9,
+            "n_predicted": 9,
+            "pod": 0.889,
+            "far": 0.111,
+            "csi": 0.8
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 6,
+            "fp": 1,
+            "fn": 2,
+            "tn": 63,
+            "n_events": 8,
+            "n_predicted": 7,
+            "pod": 0.75,
+            "far": 0.143,
+            "csi": 0.667
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 1,
+            "fp": 0,
+            "fn": 1,
+            "tn": 70,
+            "n_events": 2,
+            "n_predicted": 1,
+            "pod": 0.5,
+            "far": 0.0,
+            "csi": 0.5
+          }
+        ]
+      },
+      "lead_3": {
+        "n": 71,
+        "mae_in": 0.048,
+        "rmse_in": 0.146,
+        "bias_in": -0.009,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 15,
+            "fp": 9,
+            "fn": 3,
+            "tn": 44,
+            "n_events": 18,
+            "n_predicted": 24,
+            "pod": 0.833,
+            "far": 0.375,
+            "csi": 0.556
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 12,
+            "fp": 4,
+            "fn": 1,
+            "tn": 54,
+            "n_events": 13,
+            "n_predicted": 16,
+            "pod": 0.923,
+            "far": 0.25,
+            "csi": 0.706
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 8,
+            "fp": 2,
+            "fn": 1,
+            "tn": 60,
+            "n_events": 9,
+            "n_predicted": 10,
+            "pod": 0.889,
+            "far": 0.2,
+            "csi": 0.727
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 5,
+            "fp": 1,
+            "fn": 3,
+            "tn": 62,
+            "n_events": 8,
+            "n_predicted": 6,
+            "pod": 0.625,
+            "far": 0.167,
+            "csi": 0.556
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 1,
+            "fp": 0,
+            "fn": 1,
+            "tn": 69,
+            "n_events": 2,
+            "n_predicted": 1,
+            "pod": 0.5,
+            "far": 0.0,
+            "csi": 0.5
+          }
+        ]
+      },
+      "lead_4": {
+        "n": 70,
+        "mae_in": 0.087,
+        "rmse_in": 0.228,
+        "bias_in": -0.016,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 13,
+            "fp": 13,
+            "fn": 3,
+            "tn": 41,
+            "n_events": 16,
+            "n_predicted": 26,
+            "pod": 0.812,
+            "far": 0.5,
+            "csi": 0.448
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 8,
+            "fp": 7,
+            "fn": 3,
+            "tn": 52,
+            "n_events": 11,
+            "n_predicted": 15,
+            "pod": 0.727,
+            "far": 0.467,
+            "csi": 0.444
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 4,
+            "fp": 3,
+            "fn": 4,
+            "tn": 59,
+            "n_events": 8,
+            "n_predicted": 7,
+            "pod": 0.5,
+            "far": 0.429,
+            "csi": 0.364
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 3,
+            "fp": 1,
+            "fn": 4,
+            "tn": 62,
+            "n_events": 7,
+            "n_predicted": 4,
+            "pod": 0.429,
+            "far": 0.25,
+            "csi": 0.375
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "tn": 68,
+            "n_events": 2,
+            "n_predicted": 0,
+            "pod": 0.0,
+            "far": null,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_5": {
+        "n": 69,
+        "mae_in": 0.087,
+        "rmse_in": 0.233,
+        "bias_in": -0.041,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 10,
+            "fp": 12,
+            "fn": 6,
+            "tn": 41,
+            "n_events": 16,
+            "n_predicted": 22,
+            "pod": 0.625,
+            "far": 0.545,
+            "csi": 0.357
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 5,
+            "fp": 6,
+            "fn": 5,
+            "tn": 53,
+            "n_events": 10,
+            "n_predicted": 11,
+            "pod": 0.5,
+            "far": 0.545,
+            "csi": 0.312
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 3,
+            "fp": 2,
+            "fn": 5,
+            "tn": 59,
+            "n_events": 8,
+            "n_predicted": 5,
+            "pod": 0.375,
+            "far": 0.4,
+            "csi": 0.3
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 1,
+            "fp": 1,
+            "fn": 6,
+            "tn": 61,
+            "n_events": 7,
+            "n_predicted": 2,
+            "pod": 0.143,
+            "far": 0.5,
+            "csi": 0.125
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "tn": 67,
+            "n_events": 2,
+            "n_predicted": 0,
+            "pod": 0.0,
+            "far": null,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_6": {
+        "n": 68,
+        "mae_in": 0.088,
+        "rmse_in": 0.249,
+        "bias_in": -0.058,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 10,
+            "fp": 12,
+            "fn": 6,
+            "tn": 40,
+            "n_events": 16,
+            "n_predicted": 22,
+            "pod": 0.625,
+            "far": 0.545,
+            "csi": 0.357
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 4,
+            "fp": 5,
+            "fn": 6,
+            "tn": 53,
+            "n_events": 10,
+            "n_predicted": 9,
+            "pod": 0.4,
+            "far": 0.556,
+            "csi": 0.267
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 2,
+            "fp": 1,
+            "fn": 6,
+            "tn": 59,
+            "n_events": 8,
+            "n_predicted": 3,
+            "pod": 0.25,
+            "far": 0.333,
+            "csi": 0.222
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 1,
+            "fp": 0,
+            "fn": 6,
+            "tn": 61,
+            "n_events": 7,
+            "n_predicted": 1,
+            "pod": 0.143,
+            "far": 0.0,
+            "csi": 0.143
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "tn": 66,
+            "n_events": 2,
+            "n_predicted": 0,
+            "pod": 0.0,
+            "far": null,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_7": {
+        "n": 67,
+        "mae_in": 0.112,
+        "rmse_in": 0.284,
+        "bias_in": -0.05,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 9,
+            "fp": 6,
+            "fn": 8,
+            "tn": 44,
+            "n_events": 17,
+            "n_predicted": 15,
+            "pod": 0.529,
+            "far": 0.4,
+            "csi": 0.391
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 3,
+            "fp": 7,
+            "fn": 8,
+            "tn": 49,
+            "n_events": 11,
+            "n_predicted": 10,
+            "pod": 0.273,
+            "far": 0.7,
+            "csi": 0.167
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 2,
+            "fp": 3,
+            "fn": 6,
+            "tn": 56,
+            "n_events": 8,
+            "n_predicted": 5,
+            "pod": 0.25,
+            "far": 0.6,
+            "csi": 0.182
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 1,
+            "fp": 1,
+            "fn": 6,
+            "tn": 59,
+            "n_events": 7,
+            "n_predicted": 2,
+            "pod": 0.143,
+            "far": 0.5,
+            "csi": 0.125
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "tn": 65,
+            "n_events": 2,
+            "n_predicted": 0,
+            "pod": 0.0,
+            "far": null,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_8": {
+        "n": 66,
+        "mae_in": 0.113,
+        "rmse_in": 0.284,
+        "bias_in": -0.085,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 3,
+            "fp": 3,
+            "fn": 15,
+            "tn": 45,
+            "n_events": 18,
+            "n_predicted": 6,
+            "pod": 0.167,
+            "far": 0.5,
+            "csi": 0.143
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 1,
+            "fp": 3,
+            "fn": 11,
+            "tn": 51,
+            "n_events": 12,
+            "n_predicted": 4,
+            "pod": 0.083,
+            "far": 0.75,
+            "csi": 0.067
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 0,
+            "fp": 3,
+            "fn": 8,
+            "tn": 55,
+            "n_events": 8,
+            "n_predicted": 3,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 7,
+            "tn": 59,
+            "n_events": 7,
+            "n_predicted": 0,
+            "pod": 0.0,
+            "far": null,
+            "csi": 0.0
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "tn": 64,
+            "n_events": 2,
+            "n_predicted": 0,
+            "pod": 0.0,
+            "far": null,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_9": {
+        "n": 65,
+        "mae_in": 0.126,
+        "rmse_in": 0.314,
+        "bias_in": -0.083,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 1,
+            "fp": 2,
+            "fn": 17,
+            "tn": 45,
+            "n_events": 18,
+            "n_predicted": 3,
+            "pod": 0.056,
+            "far": 0.667,
+            "csi": 0.05
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 0,
+            "fp": 2,
+            "fn": 12,
+            "tn": 51,
+            "n_events": 12,
+            "n_predicted": 2,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 0,
+            "fp": 2,
+            "fn": 8,
+            "tn": 55,
+            "n_events": 8,
+            "n_predicted": 2,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 0,
+            "fp": 1,
+            "fn": 7,
+            "tn": 57,
+            "n_events": 7,
+            "n_predicted": 1,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "tn": 63,
+            "n_events": 2,
+            "n_predicted": 0,
+            "pod": 0.0,
+            "far": null,
+            "csi": 0.0
+          }
+        ]
+      },
+      "lead_10": {
+        "n": 21,
+        "mae_in": 0.114,
+        "rmse_in": 0.259,
+        "bias_in": -0.079,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 1,
+            "fp": 1,
+            "fn": 7,
+            "tn": 12,
+            "n_events": 8,
+            "n_predicted": 2,
+            "pod": 0.125,
+            "far": 0.5,
+            "csi": 0.111
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 1,
+            "fp": 1,
+            "fn": 5,
+            "tn": 14,
+            "n_events": 6,
+            "n_predicted": 2,
+            "pod": 0.167,
+            "far": 0.5,
+            "csi": 0.143
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 0,
+            "fp": 1,
+            "fn": 2,
+            "tn": 18,
+            "n_events": 2,
+            "n_predicted": 1,
+            "pod": 0.0,
+            "far": 1.0,
+            "csi": 0.0
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 0,
+            "fp": 0,
+            "fn": 2,
+            "tn": 19,
+            "n_events": 2,
+            "n_predicted": 0,
+            "pod": 0.0,
+            "far": null,
+            "csi": 0.0
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 0,
+            "fp": 0,
+            "fn": 0,
+            "tn": 21,
+            "n_events": 0,
+            "n_predicted": 0,
+            "pod": null,
+            "far": null,
+            "csi": null
+          }
+        ]
+      },
+      "lead_0": {
+        "n": 56,
+        "mae_in": 0.037,
+        "rmse_in": 0.084,
+        "bias_in": 0.01,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 13,
+            "fp": 4,
+            "fn": 2,
+            "tn": 37,
+            "n_events": 15,
+            "n_predicted": 17,
+            "pod": 0.867,
+            "far": 0.235,
+            "csi": 0.684
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 9,
+            "fp": 3,
+            "fn": 2,
+            "tn": 42,
+            "n_events": 11,
+            "n_predicted": 12,
+            "pod": 0.818,
+            "far": 0.25,
+            "csi": 0.643
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 7,
+            "fp": 1,
+            "fn": 0,
+            "tn": 48,
+            "n_events": 7,
+            "n_predicted": 8,
+            "pod": 1.0,
+            "far": 0.125,
+            "csi": 0.875
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 5,
+            "fp": 0,
+            "fn": 1,
+            "tn": 50,
+            "n_events": 6,
+            "n_predicted": 5,
+            "pod": 0.833,
+            "far": 0.0,
+            "csi": 0.833
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 2,
+            "fp": 0,
+            "fn": 0,
+            "tn": 54,
+            "n_events": 2,
+            "n_predicted": 2,
+            "pod": 1.0,
+            "far": 0.0,
+            "csi": 1.0
+          }
+        ]
+      }
+    }
+  },
+  "benchmark_family_tags": {
+    "bam": "external_commercial",
+    "nws": "external_authoritative",
+    "om_gfs": "wrapped_numerical",
+    "om_ecmwf": "wrapped_numerical",
+    "om_icon": "wrapped_numerical",
+    "hrrr": "numerical_direct"
+  },
+  "notes": [
+    "Only FTCY has live daily actuals cross-referenced here.",
+    "Independent variants include ONLY hrrr/gfs/gefs_mean blends. BAM is strictly external and never an input.",
+    "Sample sizes are small until more prospective days accumulate.",
+    "Sub-daily horizons are not scored here (no hourly actuals in data/actuals.json). See hourly_daily_consistency.py for sub-daily verification against IEM."
+  ]
+}

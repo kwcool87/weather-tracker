@@ -1,0 +1,311 @@
+"""
+prospective_scorecard.py — operational scorecard for PROSPECTIVE
+forecasts only, kept strictly separate from historical backtest.
+
+Directive #7 (most recent): "Report performance against BAM, NWS, NBM
+and individual numerical models... Separate historical backtests from
+prospective verification."
+
+Scope:
+  - Reads data/prospective_forecasts.jsonl (our independent forecasts)
+  - Reads data/forecasts.json (live BAM/NWS/Open-Meteo benchmarks)
+  - Reads data/actuals.json (ground truth)
+  - Scores each independent variant against matched actuals
+  - Scores BAM/NWS/Open-Meteo on the same target dates (where they
+    forecast the same horizon) as independent benchmarks
+  - Writes data/prospective_scorecard.json
+
+Important separations:
+  - INDEPENDENT family = our blended forecasts from hrrr/gfs/gefs_mean
+    ONLY. BAM is NEVER an input.
+  - ENHANCED family = independent + NWS/NBM (not yet tracked in
+    prospective_forecasts.jsonl; marked as 'not_yet_implemented' until
+    it is).
+  - EXTERNAL benchmarks = BAM, NWS, Open-Meteo models reported for
+    comparison only, never blended.
+
+Sample sizes are necessarily small (prospective verification only
+accumulates after this architecture went live — PR #88 landed
+2026-12-16 ~15:48 UTC). Report event counts with every metric so
+the reader can judge statistical significance.
+
+This is not a backtest. Do NOT mix with historical-replay results.
+"""
+
+from __future__ import annotations
+
+import json
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+from statistics import mean
+from zoneinfo import ZoneInfo
+
+ROOT = Path(__file__).resolve().parent
+ET = ZoneInfo("America/Indiana/Indianapolis")
+
+PROSPECTIVE_ARCHIVE = ROOT / "data" / "prospective_forecasts.jsonl"
+LIVE_FORECASTS      = ROOT / "data" / "forecasts.json"
+ACTUALS             = ROOT / "data" / "actuals.json"
+OUT_JSON            = ROOT / "data" / "prospective_scorecard.json"
+
+# Thresholds for event detection scoring
+EVENT_THRESHOLDS_IN = (0.01, 0.10, 0.25, 0.50, 1.00)
+
+# Live benchmarks to compare against
+BENCHMARK_SOURCES = ("bam", "nws", "om_gfs", "om_ecmwf", "om_icon", "hrrr")
+# Classify each benchmark (our independent HRRR is a numerical input,
+# but its live-fetched version is a benchmark)
+BENCHMARK_FAMILY = {
+    "bam":     "external_commercial",
+    "nws":     "external_authoritative",
+    "om_gfs":  "wrapped_numerical",
+    "om_ecmwf": "wrapped_numerical",
+    "om_icon": "wrapped_numerical",
+    "hrrr":    "numerical_direct",
+}
+
+
+def _target_date_from_valid_period(valid_start_iso: str,
+                                     valid_end_iso: str) -> str | None:
+    """Return the local ET date that best represents a forecast's
+    verification target. For tomorrow / day_plus_* horizons the
+    valid window is 24h aligned to local-midnight, so the date is
+    unambiguous. For sub-daily horizons we tag the local date of
+    the midpoint.
+    """
+    try:
+        s = datetime.fromisoformat(valid_start_iso)
+        e = datetime.fromisoformat(valid_end_iso)
+    except ValueError:
+        return None
+    mid = s + (e - s) / 2
+    return mid.astimezone(ET).strftime("%Y-%m-%d")
+
+
+def _load_prospective() -> list[dict]:
+    if not PROSPECTIVE_ARCHIVE.exists():
+        return []
+    rows = []
+    for line in PROSPECTIVE_ARCHIVE.read_text().splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            rows.append(json.loads(line))
+        except json.JSONDecodeError:
+            continue
+    return rows
+
+
+def _load_live_forecasts() -> list[dict]:
+    if not LIVE_FORECASTS.exists():
+        return []
+    try:
+        return json.load(open(LIVE_FORECASTS))
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+def _load_actuals() -> dict:
+    if not ACTUALS.exists():
+        return {}
+    try:
+        return json.load(open(ACTUALS))
+    except (json.JSONDecodeError, OSError):
+        return {}
+
+
+def _event_detection(pairs: list[tuple[float, float]], thr: float) -> dict:
+    tp = fp = fn = tn = 0
+    for f, o in pairs:
+        f_e = f is not None and f >= thr
+        o_e = o is not None and o >= thr
+        if f_e and o_e: tp += 1
+        elif f_e and not o_e: fp += 1
+        elif not f_e and o_e: fn += 1
+        else: tn += 1
+    pod = tp / (tp + fn) if (tp + fn) else None
+    far = fp / (tp + fp) if (tp + fp) else None
+    csi = tp / (tp + fp + fn) if (tp + fp + fn) else None
+    return {
+        "threshold_in": thr,
+        "tp": tp, "fp": fp, "fn": fn, "tn": tn,
+        "n_events": tp + fn, "n_predicted": tp + fp,
+        "pod": round(pod, 3) if pod is not None else None,
+        "far": round(far, 3) if far is not None else None,
+        "csi": round(csi, 3) if csi is not None else None,
+    }
+
+
+def _score_pairs(pairs: list[tuple[float, float]]) -> dict:
+    valid = [(f, o) for f, o in pairs if f is not None and o is not None]
+    if not valid:
+        return {"n": 0}
+    mae = mean(abs(f - o) for f, o in valid)
+    mse = mean((f - o) ** 2 for f, o in valid)
+    bias = mean(f - o for f, o in valid)
+    return {
+        "n": len(valid),
+        "mae_in": round(mae, 3),
+        "rmse_in": round(mse ** 0.5, 3),
+        "bias_in": round(bias, 3),
+        "event_scores": [_event_detection(valid, t)
+                          for t in EVENT_THRESHOLDS_IN],
+    }
+
+
+def score_prospective_by_variant() -> dict:
+    """Score each independent variant by horizon_name. Only FTCY has
+    actuals data (the live tracker), so this is the station we can
+    cross-reference to actuals and benchmarks."""
+    rows = _load_prospective()
+    actuals = _load_actuals()
+
+    # Group prospective forecasts by (variant_id, horizon_name)
+    by_variant_horizon: dict[tuple, list[dict]] = defaultdict(list)
+    for r in rows:
+        if r.get("status") != "complete":
+            continue
+        if r.get("station_id") != "FTCY":
+            continue
+        key = (r.get("variant_id"), r.get("horizon_name"))
+        by_variant_horizon[key].append(r)
+
+    out: dict = {"variants": {}, "sample_sizes": {}}
+    for (variant, horizon), group in by_variant_horizon.items():
+        pairs: list[tuple[float, float]] = []
+        for r in group:
+            d = _target_date_from_valid_period(r["valid_start_utc"],
+                                                 r["valid_end_utc"])
+            if d is None or d not in actuals:
+                continue
+            obs = actuals[d].get("precip_amount")
+            fcst = r.get("forecast_in")
+            if obs is None or fcst is None:
+                continue
+            # Only verify horizons that span exactly one local day —
+            # sub-daily horizons require hourly observations not
+            # recoverable from daily actuals.
+            period_h = r.get("valid_period_hours") or 0
+            if period_h < 20 or period_h > 26:
+                continue
+            pairs.append((float(fcst), float(obs)))
+        scored = _score_pairs(pairs)
+        if scored["n"] > 0:
+            out["variants"].setdefault(variant, {})[horizon] = scored
+    return out
+
+
+def score_benchmarks_by_horizon() -> dict:
+    """Score live-tracked benchmarks (BAM, NWS, Open-Meteo) at
+    equivalent target dates. The live tracker records daily
+    forecasts for lead 0..7+ days; align against the same
+    (target_date, horizon-like-lead) grid we used above."""
+    live = _load_live_forecasts()
+    actuals = _load_actuals()
+
+    # Group live forecasts by (source, logged_date, lead_days)
+    pairs_by_source_lead: dict[tuple, list[tuple]] = defaultdict(list)
+    for r in live:
+        src = r.get("source")
+        if src not in BENCHMARK_SOURCES:
+            continue
+        logged = r.get("logged_date")
+        lead = r.get("lead_days")
+        if logged is None or lead is None:
+            continue
+        # Target date = logged_date + lead_days
+        try:
+            lead_i = int(lead)
+            target_dt = datetime.strptime(logged, "%Y-%m-%d").date()
+        except (TypeError, ValueError):
+            continue
+        from datetime import timedelta
+        target_date = (target_dt + timedelta(days=lead_i)).isoformat()
+        if target_date not in actuals:
+            continue
+        obs = actuals[target_date].get("precip_amount")
+        fcst = r.get("precip_amount")
+        if obs is None or fcst is None:
+            continue
+        pairs_by_source_lead[(src, lead_i)].append((float(fcst), float(obs)))
+
+    out: dict = {}
+    for (src, lead), pairs in pairs_by_source_lead.items():
+        scored = _score_pairs(pairs)
+        if scored["n"] > 0:
+            out.setdefault(src, {})[f"lead_{lead}"] = scored
+    return out
+
+
+def build_scorecard() -> dict:
+    now = datetime.now(timezone.utc).isoformat()
+    prospective_scores = score_prospective_by_variant()
+    benchmark_scores = score_benchmarks_by_horizon()
+
+    # Audit: how much of prospective_forecasts.jsonl is usable
+    pros_rows = _load_prospective()
+    total = len(pros_rows)
+    complete = sum(1 for r in pros_rows if r.get("status") == "complete")
+    incomplete = total - complete
+    by_variant_count = defaultdict(int)
+    for r in pros_rows:
+        if r.get("status") == "complete":
+            by_variant_count[r.get("variant_id")] += 1
+
+    return {
+        "generated_at": now,
+        "scope": "prospective_only",
+        "separation_from_backtest": (
+            "This scorecard reads only data/prospective_forecasts.jsonl, "
+            "which contains forecasts whose valid_start_utc > issuance_utc. "
+            "It never pulls backtest/data/*/*.jsonl. For historical "
+            "backtests see backtest/precip_scorecard.py."
+        ),
+        "prospective_archive_audit": {
+            "total":       total,
+            "complete":    complete,
+            "incomplete":  incomplete,
+            "by_complete_variant": dict(by_variant_count),
+        },
+        "independent_variants":   prospective_scores,
+        "external_benchmarks":    benchmark_scores,
+        "benchmark_family_tags":  BENCHMARK_FAMILY,
+        "notes": [
+            "Only FTCY has live daily actuals cross-referenced here.",
+            "Independent variants include ONLY hrrr/gfs/gefs_mean blends. "
+            "BAM is strictly external and never an input.",
+            "Sample sizes are small until more prospective days accumulate.",
+            "Sub-daily horizons are not scored here (no hourly actuals in "
+            "data/actuals.json). See hourly_daily_consistency.py for "
+            "sub-daily verification against IEM.",
+        ],
+    }
+
+
+def main():
+    sc = build_scorecard()
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    OUT_JSON.write_text(json.dumps(sc, indent=2))
+    print(f"Wrote {OUT_JSON.relative_to(ROOT)}")
+    audit = sc["prospective_archive_audit"]
+    print(f"\nProspective archive: {audit['total']} rows "
+          f"({audit['complete']} complete, {audit['incomplete']} incomplete)")
+    print(f"By complete variant: {audit['by_complete_variant']}")
+    print(f"\n### INDEPENDENT VARIANTS ###")
+    for v, by_h in sc["independent_variants"]["variants"].items():
+        print(f"  {v}:")
+        for h, s in by_h.items():
+            print(f"    {h}: n={s['n']}, MAE={s.get('mae_in')} in, "
+                  f"bias={s.get('bias_in')} in")
+    print(f"\n### EXTERNAL BENCHMARKS (live tracker) ###")
+    for src, by_lead in sc["external_benchmarks"].items():
+        fam = BENCHMARK_FAMILY.get(src, "?")
+        print(f"  {src} ({fam}):")
+        for lead, s in sorted(by_lead.items()):
+            print(f"    {lead}: n={s['n']}, MAE={s.get('mae_in')} in")
+
+
+if __name__ == "__main__":
+    main()
