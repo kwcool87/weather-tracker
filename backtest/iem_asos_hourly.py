@@ -27,6 +27,8 @@ from __future__ import annotations
 import csv
 import io
 import json
+import time
+from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -51,13 +53,44 @@ STATION_TO_ICAO = {
 }
 
 
+def _dedupe_to_hourly(raw: list[dict]) -> list[dict]:
+    """
+    ASOS publishes multiple METARs per hour (routine :54-:55 plus SPECIs
+    at 5-minute slots). All reports within one UTC hour share the same
+    p01i (cumulative hour-ending precipitation). Dedupe to one record
+    per hour, keyed by (year, month, day, hour). Keep the MAX non-null
+    precip_in observed in that hour (ASOS can occasionally refine).
+    """
+    by_hour: dict[tuple, dict] = {}
+    for row in raw:
+        dt = datetime.fromisoformat(row["valid_utc"])
+        hour_key = (dt.year, dt.month, dt.day, dt.hour)
+        if hour_key not in by_hour:
+            by_hour[hour_key] = {
+                "valid_utc": dt.replace(minute=0, second=0, microsecond=0).isoformat(),
+                "precip_in": row["precip_in"],
+            }
+        else:
+            cur = by_hour[hour_key]
+            # Keep non-null over null; otherwise the max
+            a, b = cur["precip_in"], row["precip_in"]
+            if a is None:
+                cur["precip_in"] = b
+            elif b is not None and b > a:
+                cur["precip_in"] = b
+    return [by_hour[k] for k in sorted(by_hour.keys())]
+
+
 def fetch_asos_hourly(station_icao: str, start_date: str, end_date: str,
-                       timeout: int = 60) -> list[dict]:
+                       timeout: int = 60, retry_429: int = 4) -> list[dict]:
     """
     Fetch hourly p01i (1-hour precipitation inches) for one ASOS
     station and date range (inclusive, YYYY-MM-DD).
 
-    Returns [{"valid_utc": iso, "precip_in": float or None}, ...].
+    Returns [{"valid_utc": iso (top-of-hour), "precip_in": float or None}, ...]
+    deduplicated to one record per UTC hour.
+
+    Retries 429 Too Many Requests with exponential backoff.
     """
     start_dt = datetime.strptime(start_date, "%Y-%m-%d")
     end_dt   = datetime.strptime(end_date,   "%Y-%m-%d")
@@ -72,34 +105,47 @@ def fetch_asos_hourly(station_icao: str, start_date: str, end_date: str,
         "missing": "M",
         "trace":   "T",
     }
-    r = requests.get(IEM_URL, params=params, timeout=timeout)
-    r.raise_for_status()
+
+    last_err = None
+    for attempt in range(retry_429):
+        try:
+            r = requests.get(IEM_URL, params=params, timeout=timeout)
+            if r.status_code == 429:
+                wait = 2 ** (attempt + 1)
+                time.sleep(wait)
+                continue
+            r.raise_for_status()
+            break
+        except Exception as e:
+            last_err = e
+            wait = 2 ** (attempt + 1)
+            time.sleep(wait)
+    else:
+        raise last_err if last_err else RuntimeError("fetch failed after retries")
 
     rows = list(csv.DictReader(io.StringIO(r.text)))
-    out = []
+    raw = []
     for row in rows:
         valid = row.get("valid")
         p_raw = row.get("p01i")
         if not valid:
             continue
-        # p01i format: "0.00", "M" (missing), "T" (trace), or empty
         if p_raw in (None, "", "M"):
             precip_in = None
         elif p_raw == "T":
-            precip_in = 0.005  # convention: trace = 0.005"
+            precip_in = 0.005
         else:
             try:
                 precip_in = float(p_raw)
             except ValueError:
                 precip_in = None
-        # Parse valid timestamp (IEM reports local-naive UTC)
         try:
             dt = datetime.strptime(valid, "%Y-%m-%d %H:%M").replace(
                 tzinfo=timezone.utc)
         except ValueError:
             continue
-        out.append({"valid_utc": dt.isoformat(), "precip_in": precip_in})
-    return out
+        raw.append({"valid_utc": dt.isoformat(), "precip_in": precip_in})
+    return _dedupe_to_hourly(raw)
 
 
 def acquire_iem_hourly(start: str, end: str,
@@ -113,6 +159,7 @@ def acquire_iem_hourly(start: str, end: str,
 
     counts = {}
     errors = []
+    first = True
     for s in stations:
         sid = s["id"]
         icao = STATION_TO_ICAO.get(sid)
@@ -120,6 +167,10 @@ def acquire_iem_hourly(start: str, end: str,
             errors.append({"station": sid, "error": "no ASOS mapping"})
             counts[sid] = 0
             continue
+        # IEM aggressively rate-limits — sleep between station requests
+        if not first:
+            time.sleep(5.0)
+        first = False
         path = IEM_DIR / f"{sid}.jsonl"
 
         # Dedup set of existing timestamps
