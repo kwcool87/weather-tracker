@@ -72,17 +72,47 @@ def _available_mrms_frames(center_utc: datetime, span_minutes: int,
     return frames
 
 
-def _fetch_reflectivity_frame(ts: datetime) -> bytes | None:
-    """Fetch and gunzip one MRMS reflectivity composite GRIB2.
-    Returns raw GRIB2 bytes or None if missing."""
+def _list_day_keys(day: datetime) -> list[tuple[str, datetime]]:
+    """List every MRMS reflectivity key for a given UTC day with its
+    parsed timestamp. Returns (key, ts) pairs sorted by time."""
+    import boto3
+    from botocore import UNSIGNED
+    from botocore.config import Config
+    from backtest.nexrad_nowcast import (
+        REFLECTIVITY_PRODUCT, mrms_reflectivity_prefix, parse_mrms_key_timestamp,
+    )
+
+    s3 = boto3.client("s3", config=Config(signature_version=UNSIGNED))
+    prefix = mrms_reflectivity_prefix(day)
+    paginator = s3.get_paginator("list_objects_v2")
+    out: list[tuple[str, datetime]] = []
+    for page in paginator.paginate(Bucket="noaa-mrms-pds", Prefix=prefix):
+        for obj in page.get("Contents", []):
+            key = obj["Key"]
+            ts = parse_mrms_key_timestamp(key)
+            if ts is not None:
+                out.append((key, ts))
+    out.sort(key=lambda kv: kv[1])
+    return out
+
+
+def _fetch_reflectivity_frame_near(ts: datetime,
+                                     day_keys: list[tuple[str, datetime]],
+                                     max_slack_seconds: int = 300
+                                     ) -> tuple[datetime, bytes] | None:
+    """Fetch and gunzip one MRMS reflectivity composite GRIB2 whose
+    timestamp is closest to ts within ±max_slack_seconds. Returns
+    (actual_ts, raw_grib_bytes) or None if nothing matches."""
     import boto3
     import gzip, io
     from botocore import UNSIGNED
     from botocore.config import Config
-    from backtest.nexrad_nowcast import mrms_reflectivity_key
+    from backtest.nexrad_nowcast import pick_nearest_key, parse_mrms_key_timestamp
 
+    key = pick_nearest_key(day_keys, ts, max_slack_seconds=max_slack_seconds)
+    if key is None:
+        return None
     s3 = boto3.client("s3", config=Config(signature_version=UNSIGNED))
-    key = mrms_reflectivity_key(ts)
     try:
         r = s3.get_object(Bucket="noaa-mrms-pds", Key=key)
         gz_bytes = r["Body"].read()
@@ -90,9 +120,13 @@ def _fetch_reflectivity_frame(ts: datetime) -> bytes | None:
         return None
     try:
         with gzip.GzipFile(fileobj=io.BytesIO(gz_bytes)) as f:
-            return f.read()
+            data = f.read()
     except Exception:
         return None
+    actual = parse_mrms_key_timestamp(key)
+    if actual is None:
+        actual = ts
+    return actual, data
 
 
 def main():
@@ -108,12 +142,37 @@ def main():
     issuance -= timedelta(minutes=30)
     print(f"[nexrad_pilot] issuance UTC: {issuance.isoformat()}")
 
-    frames = _available_mrms_frames(issuance, span_minutes=20)
-    print(f"[nexrad_pilot] attempting {len(frames)} input frames")
-    frame_bytes = {ts: _fetch_reflectivity_frame(ts) for ts in frames}
-    good = [ts for ts, b in frame_bytes.items() if b is not None]
-    missing = [ts for ts, b in frame_bytes.items() if b is None]
+    # List every MRMS reflectivity key for the target UTC day(s) once,
+    # then pick the ones closest to each desired 5-minute boundary.
+    # MRMS files land at irregular ~2-min cadence.
+    day_keys = _list_day_keys(issuance)
+    # Cover the case where the input window crosses midnight UTC
+    prev_day = issuance - timedelta(hours=12)
+    if prev_day.date() != issuance.date():
+        day_keys = _list_day_keys(prev_day) + day_keys
+    print(f"[nexrad_pilot] discovered {len(day_keys)} MRMS reflectivity keys "
+          f"for target day(s)")
+
+    target_frames = _available_mrms_frames(issuance, span_minutes=20)
+    print(f"[nexrad_pilot] attempting {len(target_frames)} input frames "
+          f"(list-and-pick-nearest)")
+
+    fetched: dict[datetime, bytes] = {}
+    for desired in target_frames:
+        result = _fetch_reflectivity_frame_near(desired, day_keys,
+                                                  max_slack_seconds=180)
+        if result is not None:
+            actual_ts, data = result
+            fetched[actual_ts] = data
+    good = sorted(fetched.keys())
+    missing = [ts for ts in target_frames
+                if min((abs((ts - a).total_seconds()) for a in fetched)
+                       or [999]) > 180]
     print(f"[nexrad_pilot] fetched {len(good)}, missing {len(missing)}")
+    if good:
+        print(f"[nexrad_pilot] first/last fetched: "
+              f"{good[0].isoformat()} .. {good[-1].isoformat()}")
+    frame_bytes = fetched
     if len(good) < 2:
         print("[nexrad_pilot] insufficient frames; MRMS may be outside "
               "retention or network issue. Aborting.")
@@ -124,6 +183,7 @@ def main():
                 "status": "insufficient_frames",
                 "n_good": len(good),
                 "n_missing": len(missing),
+                "n_day_keys_available": len(day_keys),
                 "missing_first": missing[0].isoformat() if missing else None,
             }) + "\n")
         sys.exit(0)
