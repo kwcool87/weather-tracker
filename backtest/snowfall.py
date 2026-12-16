@@ -102,6 +102,58 @@ def classify_precip_type_wetbulb(temp_f: float, dpt_f: float | None) -> str:
     return "MIXED"
 
 
+# V3 upper-air classifier (directive #9). Uses 850-mb temperature and
+# 1000-500 mb thickness, following the Bourgouin 1992 / Cantin-Bachand
+# 1993 approach.
+T850_SNOW_K = 270.15    # -3°C — classic snow threshold
+T850_RAIN_K = 275.15    # +2°C — rain threshold
+THICKNESS_SNOW_M = 5400 # 1000-500 mb thickness < 5400 m → snow probable
+
+
+def classify_precip_type_upperair(temp_2m_f: float, dpt_2m_f: float | None,
+                                     tmp_850mb_k: float | None,
+                                     hgt_500mb_m: float | None,
+                                     hgt_1000mb_m: float | None) -> str:
+    """V3: Upper-air-informed precip type classifier.
+
+    Priority order:
+      1. If 850mb temp available, use that as primary discriminator.
+         Augment with 1000-500mb thickness when present.
+      2. Otherwise fall back to wet-bulb (V2).
+      3. Otherwise fall back to dry-bulb (V1).
+
+    This is Bourgouin-style simplified — a true implementation also
+    examines 925-mb warm nose and sub-freezing-layer depth for
+    freezing-rain / sleet discrimination, but we don't carry those
+    levels in the archive yet."""
+    if tmp_850mb_k is None:
+        return classify_precip_type_wetbulb(temp_2m_f, dpt_2m_f)
+    # Primary: 850-mb temp
+    if tmp_850mb_k >= T850_RAIN_K and temp_2m_f >= 36.0:
+        return "RAIN"
+    if tmp_850mb_k <= T850_SNOW_K:
+        # Cold aloft; now check 2m — too warm at surface can still
+        # melt falling snow in the near-surface layer.
+        if temp_2m_f > 40.0:
+            return "MIXED"   # warm near-surface melts snow
+        return "SNOW"
+    # Marginal 850 temp (T850_SNOW_K < T850 < T850_RAIN_K)
+    # Use thickness as a tiebreaker when available
+    if hgt_500mb_m is not None and hgt_1000mb_m is not None:
+        thickness = hgt_500mb_m - hgt_1000mb_m
+        if thickness < THICKNESS_SNOW_M:
+            # Thickness supports snow; if 2m isn't too warm, call snow.
+            if temp_2m_f < 36.0:
+                return "SNOW"
+            return "MIXED"
+        # Thick atmosphere; rain more likely.
+        if temp_2m_f > 40.0:
+            return "RAIN"
+        return "MIXED"
+    # No thickness — default to V2 wet-bulb
+    return classify_precip_type_wetbulb(temp_2m_f, dpt_2m_f)
+
+
 def _hourly_liquid_apcp_in(fxx_vals: dict[int, float]) -> dict[int, float]:
     """HRRR cumulative-since-init APCP → per-hour liquid-equivalent inches."""
     diffs = diff_cumulative(fxx_vals)

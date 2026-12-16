@@ -89,6 +89,30 @@ STANDARD_VARIABLES = {
         "units": "%", "description": "total cloud cover",
         "plausible_range": (0.0, 100.0),
     },
+    # Upper-air temperatures for directive #9 snowfall research.
+    # 850 mb is the classic "snow-level" discriminator (Baldwin &
+    # Contorno 1993). 1000-500 mb thickness < 5400 m is the
+    # Cantin-Bachand snow threshold.
+    "TMP_850mb": {
+        "idx_var": "TMP", "idx_level": "850 mb",
+        "units": "K", "description": "850-mb air temperature",
+        "plausible_range": (200.0, 320.0),
+    },
+    "TMP_700mb": {
+        "idx_var": "TMP", "idx_level": "700 mb",
+        "units": "K", "description": "700-mb air temperature",
+        "plausible_range": (200.0, 310.0),
+    },
+    "HGT_1000mb": {
+        "idx_var": "HGT", "idx_level": "1000 mb",
+        "units": "gpm", "description": "1000-mb geopotential height",
+        "plausible_range": (-500.0, 500.0),
+    },
+    "HGT_500mb": {
+        "idx_var": "HGT", "idx_level": "500 mb",
+        "units": "gpm", "description": "500-mb geopotential height",
+        "plausible_range": (4500.0, 6500.0),
+    },
     # Precipitation accumulation is handled specially: HRRR stores a
     # cumulative APCP since model init; GFS stores step-range values.
     # Store the raw value as-fetched; aggregation is a downstream step.
