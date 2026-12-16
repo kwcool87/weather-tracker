@@ -7,6 +7,11 @@ name: NEXRAD Radar Nowcasting Pilot
 
 on:
   workflow_dispatch:
+    inputs:
+      issuance_utc:
+        description: 'issuance UTC, e.g. 2025-12-14T02:00 (optional)'
+        required: false
+        default: ''
 
 jobs:
   pilot:
@@ -43,7 +48,12 @@ jobs:
 
       - name: Run NEXRAD pilot
         continue-on-error: true
-        run: python -m backtest.nexrad_pilot
+        run: |
+          if [ -n "${{ inputs.issuance_utc }}" ]; then
+            python -m backtest.nexrad_pilot --issuance "${{ inputs.issuance_utc }}"
+          else
+            python -m backtest.nexrad_pilot
+          fi
 
       - name: Commit pilot results
         run: |
