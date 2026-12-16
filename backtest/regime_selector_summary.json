@@ -1,0 +1,77 @@
+{
+  "features": [
+    "cape_max",
+    "pwat_max_mm",
+    "wind_max",
+    "temp_mean_f"
+  ],
+  "min_train_n": 25,
+  "stations": [
+    "CMH",
+    "DAY",
+    "IND",
+    "SPI"
+  ],
+  "per_station": {
+    "CMH": {
+      "n_eval": 49,
+      "selector_mae": 0.0339,
+      "gefs_mae": 0.0325,
+      "hrrr_mae": 0.0369,
+      "equal_blend_mae": 0.0305,
+      "selector_hit_rate": 0.082,
+      "random_hit_rate": 0.333,
+      "always_gefs_hit_rate": 0.102,
+      "selector_chose": {
+        "hrrr": 2,
+        "gfs": 2,
+        "gefs_mean": 45
+      }
+    },
+    "DAY": {
+      "n_eval": 49,
+      "selector_mae": 0.0303,
+      "gefs_mae": 0.0304,
+      "hrrr_mae": 0.0355,
+      "equal_blend_mae": 0.035,
+      "selector_hit_rate": 0.204,
+      "random_hit_rate": 0.333,
+      "always_gefs_hit_rate": 0.163,
+      "selector_chose": {
+        "hrrr": 0,
+        "gfs": 8,
+        "gefs_mean": 41
+      }
+    },
+    "IND": {
+      "n_eval": 49,
+      "selector_mae": 0.034,
+      "gefs_mae": 0.0218,
+      "hrrr_mae": 0.0598,
+      "equal_blend_mae": 0.0332,
+      "selector_hit_rate": 0.184,
+      "random_hit_rate": 0.333,
+      "always_gefs_hit_rate": 0.143,
+      "selector_chose": {
+        "hrrr": 5,
+        "gfs": 0,
+        "gefs_mean": 44
+      }
+    },
+    "SPI": {
+      "n_eval": 49,
+      "selector_mae": 0.0505,
+      "gefs_mae": 0.0446,
+      "hrrr_mae": 0.0432,
+      "equal_blend_mae": 0.0438,
+      "selector_hit_rate": 0.122,
+      "random_hit_rate": 0.333,
+      "always_gefs_hit_rate": 0.143,
+      "selector_chose": {
+        "hrrr": 2,
+        "gfs": 8,
+        "gefs_mean": 39
+      }
+    }
+  }
+}
