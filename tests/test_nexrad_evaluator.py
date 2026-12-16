@@ -132,3 +132,18 @@ def test_algorithm_none_loads_everything(tmp_path, monkeypatch):
     )
     monkeypatch.setattr(E, "RESULTS_LOG", p)
     assert len(E._load_pilot_results(algorithm=None)) == 2
+
+
+def test_hrrr_only_summary_empty():
+    from backtest.nexrad_evaluator import _hrrr_only_summary
+    assert _hrrr_only_summary([]) == {"n": 0}
+
+
+def test_hrrr_only_summary_computes_mae_bias():
+    from backtest.nexrad_evaluator import _hrrr_only_summary
+    r = _hrrr_only_summary([(0.3, 0.1), (0.5, 0.2)])
+    assert r["n"] == 2
+    # MAE: (0.2 + 0.3) / 2 = 0.25
+    assert abs(r["mae_in"] - 0.25) < 1e-6
+    # bias: (0.2 + 0.3) / 2 = 0.25
+    assert abs(r["bias_in"] - 0.25) < 1e-6

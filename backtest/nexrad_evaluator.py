@@ -67,6 +67,101 @@ def _load_iem_hourly(station_id: str) -> dict[datetime, float]:
     return out
 
 
+# ───── HRRR contender ──────────────────────────────────────────────────
+
+HRRR_DIR_ARCHIVE = ROOT / "backtest" / "data" / "hrrr"
+MM_TO_IN = 0.0393700787
+
+
+def _load_hrrr_apcp_cumulative(station_id: str, year_month: str
+                                 ) -> dict[tuple[str, int], float]:
+    """{(init_iso, fxx): cumulative_mm_since_init} for HRRR APCP_srf
+    at the given station over the given year_month."""
+    p = HRRR_DIR_ARCHIVE / f"{year_month}.jsonl"
+    if not p.exists():
+        return {}
+    out: dict[tuple[str, int], float] = {}
+    for line in p.read_text().splitlines():
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if r.get("station_id") != station_id:
+            continue
+        if r.get("variable") != "APCP_srf":
+            continue
+        init = r.get("init_datetime")
+        fxx = r.get("fxx")
+        v = r.get("value")
+        if init is None or fxx is None or v is None:
+            continue
+        out[(init, int(fxx))] = float(v)
+    return out
+
+
+def _hrrr_integrated_accum_in(station_id: str, start: datetime,
+                                end: datetime) -> float | None:
+    """Return the HRRR per-hour precipitation accumulation summed over
+    (start, end] using the latest cycle whose init ≤ start whose
+    forecast reach covers `end`. Returns None if no suitable cycle is
+    in the archive.
+
+    The archive only carries the 06Z cycle for each day in the winter
+    2025-26 batch (and other cycles for Oct-Dec 2026), so this looks
+    up the init at start.date() at 06Z first, then falls back to the
+    prior day's 06Z if needed."""
+    year_month = start.strftime("%Y-%m")
+    cum = _load_hrrr_apcp_cumulative(station_id, year_month)
+    if not cum:
+        return None
+    # Also pull prior month in case we need to span months
+    prev_month = (start.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    cum_prev = _load_hrrr_apcp_cumulative(station_id, prev_month)
+    cum.update(cum_prev)
+
+    # Candidate inits: same day 06Z, then preceding days 06Z going back
+    candidate_inits = []
+    for days_back in range(0, 3):
+        d = start - timedelta(days=days_back)
+        iso = d.replace(hour=6, minute=0, second=0, microsecond=0).isoformat()
+        candidate_inits.append(iso)
+
+    best_init = None
+    best_fxx_cover = None
+    for init_iso in candidate_inits:
+        init_dt = datetime.fromisoformat(init_iso)
+        if init_dt > start:
+            continue
+        # Check whether fxx values covering (start, end] exist
+        required_fxx = []
+        t = start.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        while t <= end:
+            fxx = int((t - init_dt).total_seconds() / 3600)
+            required_fxx.append(fxx)
+            t += timedelta(hours=1)
+        if all((init_iso, fx) in cum for fx in required_fxx):
+            best_init = init_iso
+            best_fxx_cover = required_fxx
+            break   # latest init that works, since list is most-recent-first
+
+    if best_init is None:
+        return None
+
+    init_dt = datetime.fromisoformat(best_init)
+    # We need the per-hour increment for each required fxx:
+    #   per_hour(fxx) = cum[fxx] - cum[fxx - 1]  if fxx > 0
+    # cum[0] by convention is 0 at init time.
+    accum_mm = 0.0
+    for fx in best_fxx_cover:
+        this_c = cum[(best_init, fx)]
+        prev_c = cum.get((best_init, fx - 1), 0.0) if fx > 1 else 0.0
+        delta = this_c - prev_c
+        if delta < 0:   # rollover / bad decode — skip
+            delta = 0.0
+        accum_mm += delta
+    return round(accum_mm * MM_TO_IN, 4)
+
+
 def _gauge_accum_in_window(obs_by_hour: dict[datetime, float],
                              start: datetime, end: datetime) -> float | None:
     """Sum hourly ASOS p01i whose hour-end falls in (start, end].
@@ -166,13 +261,23 @@ def evaluate(algorithm: str | None = ALGORITHM_CURRENT) -> dict:
                     "re-generate under integrated_v2_cap53dBZ.",
         }
 
+    # Pre-cache HRRR per (station, year_month) — read once, reuse across
+    # all evaluations.
+    hrrr_cache: dict[tuple[str, str], dict] = {}
+    def _hrrr_cached(sid: str, start: datetime, end: datetime):
+        return _hrrr_integrated_accum_in(sid, start, end)
+
     # Cache IEM obs per station
     obs_cache: dict[str, dict] = {}
 
-    # Group pairs by (station_id, horizon_min)
+    # Group pairs by (station_id, horizon_min). We now carry three
+    # forecasters: nowcast, persistence, HRRR. HRRR pairs are only
+    # populated where the archive covers the (issuance, horizon).
     groups_nc: dict[tuple, list] = defaultdict(list)
     groups_ps: dict[tuple, list] = defaultdict(list)
+    groups_hr: dict[tuple, list] = defaultdict(list)
     n_dropped = 0
+    n_hrrr_missing = 0
     for r in rows:
         sid = r.get("station_id")
         h = r.get("horizon_min")
@@ -197,38 +302,75 @@ def evaluate(algorithm: str | None = ALGORITHM_CURRENT) -> dict:
         ps_in = r.get("persist_accum_in", 0.0) or 0.0
         groups_nc[(sid, int(h))].append((float(nc_in), float(obs)))
         groups_ps[(sid, int(h))].append((float(ps_in), float(obs)))
+        hr_in = _hrrr_cached(sid, start, end)
+        if hr_in is not None:
+            groups_hr[(sid, int(h))].append((float(hr_in), float(obs)))
+        else:
+            n_hrrr_missing += 1
 
-    # Summarise per (station, horizon) and pooled
+    # Summarise per (station, horizon) — now three-way (nowcast,
+    # persistence, HRRR). HRRR_summary may be None when no archive
+    # coverage exists at that (sid, horizon).
     per_cell: dict[str, dict] = {}
     for key in sorted(groups_nc.keys()):
         sid, h = key
         label = f"{sid}_{h}min"
-        per_cell[label] = _summarise(groups_nc[key], groups_ps[key])
+        cell = _summarise(groups_nc[key], groups_ps[key])
+        hr_pairs = groups_hr.get(key, [])
+        if hr_pairs:
+            cell["hrrr"] = _hrrr_only_summary(hr_pairs)
+        per_cell[label] = cell
 
-    # Pooled across stations per horizon
+    # Pooled per horizon
     per_horizon: dict[int, dict] = {}
     for h in HORIZON_MINUTES:
-        nc_pool, ps_pool = [], []
+        nc_pool, ps_pool, hr_pool = [], [], []
         for (sid, hh), pairs in groups_nc.items():
             if hh == h:
                 nc_pool.extend(pairs)
                 ps_pool.extend(groups_ps[(sid, hh)])
-        per_horizon[h] = _summarise(nc_pool, ps_pool)
+                hr_pool.extend(groups_hr.get((sid, hh), []))
+        cell = _summarise(nc_pool, ps_pool)
+        if hr_pool:
+            cell["hrrr"] = _hrrr_only_summary(hr_pool)
+        per_horizon[h] = cell
 
     # Pooled across everything
-    nc_all, ps_all = [], []
+    nc_all, ps_all, hr_all = [], [], []
     for k, pairs in groups_nc.items():
         nc_all.extend(pairs)
         ps_all.extend(groups_ps[k])
+        hr_all.extend(groups_hr.get(k, []))
     pooled_all = _summarise(nc_all, ps_all)
+    if hr_all:
+        pooled_all["hrrr"] = _hrrr_only_summary(hr_all)
 
     return {
+        "algorithm":           algorithm,
         "n_pilot_rows_in_log": len(rows),
         "n_pairs_scored":      sum(len(v) for v in groups_nc.values()),
+        "n_hrrr_pairs":        sum(len(v) for v in groups_hr.values()),
+        "n_hrrr_missing":      n_hrrr_missing,
         "n_dropped_rows":      n_dropped,
         "per_station_horizon": per_cell,
         "per_horizon":         per_horizon,
         "pooled":              pooled_all,
+    }
+
+
+def _hrrr_only_summary(pairs: list[tuple[float, float]]) -> dict:
+    """Score HRRR separately — not a 'beats' flag since it's measured
+    on a potentially smaller sample than nowcast/persistence."""
+    if not pairs:
+        return {"n": 0}
+    n = len(pairs)
+    mae = sum(abs(f - o) for f, o in pairs) / n
+    bias = sum(f - o for f, o in pairs) / n
+    return {
+        "n": n,
+        "mae_in":    round(mae, 4),
+        "bias_in":   round(bias, 4),
+        "event_csi": _event_scores(pairs, EVENT_THRESHOLD_IN),
     }
 
 
@@ -246,24 +388,34 @@ def main():
           f"pairs scored: {report['n_pairs_scored']}, "
           f"dropped: {report['n_dropped_rows']}")
     print(f"{'='*70}\n")
-    print(f"{'horizon':<10} {'N':>4} {'MAE_nc':>9} {'MAE_ps':>9} "
-          f"{'Δ':>8} {'beats?':>8}")
-    print("-" * 56)
+    print(f"{'horizon':<10} {'N':>4} {'MAE_nc':>8} {'MAE_ps':>8} "
+          f"{'MAE_hr':>8} {'N_hr':>5} {'winner':>12}")
+    print("-" * 62)
     for h in HORIZON_MINUTES:
         s = report["per_horizon"][h]
         if s.get("n", 0) == 0:
             continue
+        hr = s.get("hrrr", {})
+        hr_mae = hr.get("mae_in")
+        candidates = {"nowcast": s["mae_nowcast_in"],
+                       "persist": s["mae_persistence_in"]}
+        if hr_mae is not None:
+            candidates["hrrr"] = hr_mae
+        winner = min(candidates.items(), key=lambda x: x[1])[0]
         print(f"{h:>5}min    {s['n']:>4} "
-              f"{s['mae_nowcast_in']:>9.4f} {s['mae_persistence_in']:>9.4f} "
-              f"{s['mae_delta_in']:>+8.4f} "
-              f"{'YES' if s['nowcast_beats_persist'] else 'no':>8}")
+              f"{s['mae_nowcast_in']:>8.4f} {s['mae_persistence_in']:>8.4f} "
+              f"{(f'{hr_mae:.4f}' if hr_mae is not None else 'n/a'):>8} "
+              f"{(hr.get('n', 0)):>5} {winner:>12}")
     print()
     p = report["pooled"]
     if p.get("n", 0):
-        print(f"POOLED: n={p['n']}, "
-              f"MAE_nc={p['mae_nowcast_in']}, MAE_ps={p['mae_persistence_in']}")
+        print(f"POOLED: n={p['n']}  "
+              f"MAE_nc={p['mae_nowcast_in']}  MAE_ps={p['mae_persistence_in']}"
+              + (f"  MAE_hr={p['hrrr']['mae_in']} (n_hr={p['hrrr']['n']})"
+                  if 'hrrr' in p else ""))
         print(f"CSI@0.01in: nowcast {p['event_csi_nowcast']['csi']}, "
-              f"persistence {p['event_csi_persistence']['csi']}")
+              f"persistence {p['event_csi_persistence']['csi']}"
+              + (f", hrrr {p['hrrr']['event_csi']['csi']}" if 'hrrr' in p else ""))
 
 
 if __name__ == "__main__":
