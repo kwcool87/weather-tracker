@@ -38,22 +38,48 @@ def test_parse_valid_csv_rows():
     with patch("backtest.iem_asos_hourly.requests.get",
                 return_value=_mock_response(csv_text)):
         out = fetch_asos_hourly("KIND", "2026-11-01", "2026-11-01")
+    # 5 distinct hours → 5 deduplicated records
     assert len(out) == 5
     assert out[0]["precip_in"] == 0.00
     assert out[1]["precip_in"] == 0.03
     assert out[2]["precip_in"] is None  # M (missing)
     assert out[3]["precip_in"] == 0.005  # T (trace)
     assert out[4]["precip_in"] is None  # empty
+    # Timestamps must be dedupe-aligned to top-of-hour
+    for r in out:
+        assert r["valid_utc"].endswith(":00:00+00:00")
 
 
-def test_valid_timestamps_are_iso_utc():
+def test_dedup_multiple_metars_per_hour():
+    """ASOS routinely issues multiple METARs per hour. Dedupe keeps one
+    record per UTC hour, preserving the max-p01i observed."""
+    csv_text = (
+        "station,valid,p01i\n"
+        "KIND,2026-11-01 00:05,0.00\n"
+        "KIND,2026-11-01 00:20,0.00\n"
+        "KIND,2026-11-01 00:54,0.03\n"  # routine METAR, hour-ending
+        "KIND,2026-11-01 01:00,0.03\n"  # next hour
+    )
+    with patch("backtest.iem_asos_hourly.requests.get",
+                return_value=_mock_response(csv_text)):
+        out = fetch_asos_hourly("KIND", "2026-11-01", "2026-11-01")
+    assert len(out) == 2
+    # Hour 00: max p01i observed was 0.03
+    assert out[0]["valid_utc"] == "2026-11-01T00:00:00+00:00"
+    assert out[0]["precip_in"] == 0.03
+    assert out[1]["valid_utc"] == "2026-11-01T01:00:00+00:00"
+    assert out[1]["precip_in"] == 0.03
+
+
+def test_valid_timestamps_are_iso_utc_aligned_to_hour():
     csv_text = "station,valid,p01i\nKIND,2026-11-01 12:30,0.00\n"
     with patch("backtest.iem_asos_hourly.requests.get",
                 return_value=_mock_response(csv_text)):
         out = fetch_asos_hourly("KIND", "2026-11-01", "2026-11-01")
     assert len(out) == 1
     assert out[0]["valid_utc"].endswith("+00:00")
-    assert "2026-11-01T12:30" in out[0]["valid_utc"]
+    # Dedupe aligns to top-of-hour (not :30)
+    assert out[0]["valid_utc"] == "2026-11-01T12:00:00+00:00"
 
 
 def test_acquire_skips_station_without_icao(tmp_path):
@@ -65,7 +91,8 @@ def test_acquire_skips_station_without_icao(tmp_path):
         return _mock_response(csv_text)
 
     with patch("backtest.iem_asos_hourly.requests.get", side_effect=_side_effect), \
-         patch("backtest.iem_asos_hourly.IEM_DIR", tmp_path):
+         patch("backtest.iem_asos_hourly.IEM_DIR", tmp_path), \
+         patch("backtest.iem_asos_hourly.time.sleep"):
         result = acquire_iem_hourly("2026-11-01", "2026-11-01", stations=stations)
 
     assert result["counts"]["IND"] >= 1
@@ -84,7 +111,8 @@ def test_acquire_is_idempotent(tmp_path):
         return _mock_response(csv_text)
 
     with patch("backtest.iem_asos_hourly.requests.get", side_effect=_side_effect), \
-         patch("backtest.iem_asos_hourly.IEM_DIR", tmp_path):
+         patch("backtest.iem_asos_hourly.IEM_DIR", tmp_path), \
+         patch("backtest.iem_asos_hourly.time.sleep"):
         r1 = acquire_iem_hourly("2026-11-01", "2026-11-01", stations=stations)
         r2 = acquire_iem_hourly("2026-11-01", "2026-11-01", stations=stations)
     assert r1["counts"]["IND"] == 2
