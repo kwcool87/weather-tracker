@@ -177,7 +177,7 @@ def _gauge_accum_in_window(obs_by_hour: dict[datetime, float],
     return total
 
 
-ALGORITHM_CURRENT = "integrated_v3_completeness"
+ALGORITHM_CURRENT = "integrated_v4_obs_lag"
 # Algorithms we accept for scoring (most-recent first). Earlier
 # algorithms shipped correctness bugs now documented; they are kept in
 # the pilot log for audit but excluded from active evaluation.

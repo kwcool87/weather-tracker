@@ -169,6 +169,67 @@ def _fetch_reflectivity_frame_near(ts: datetime,
 # issuance strictly (no latency adjustment).
 MRMS_PUBLICATION_LATENCY_S = 90
 
+# Maximum observation-to-issuance lag we'll still try to nowcast
+# over. Beyond this the motion field is too stale to be useful.
+MAX_OBS_LAG_S = 15 * 60   # 15 minutes
+
+
+def _integrate_nowcast_accum_mm(
+    series: list[float],
+    obs_lag_s: float,
+    horizon_min: int,
+    timestep_min: int,
+    rate_fn,
+) -> tuple[float, int, int, float | None]:
+    """Integrate the extrapolated reflectivity series into
+    accumulated precipitation over a prospective forecast valid
+    period that starts at issuance and ends issuance + horizon_min.
+
+    `series` is the station-point reflectivity: series[0] is the
+    most recent observed frame (= frame at issuance - obs_lag_s);
+    series[k] for k >= 1 is the pysteps extrapolation at
+    (newest_observed + k * timestep_min).
+
+    Because of the observation-to-issuance gap (obs_lag_s), we must
+    SKIP the extrapolated leads that fall BEFORE issuance. The first
+    lead whose valid time is >= issuance is:
+        first_lead = ceil(obs_lag_s / (timestep_min * 60))
+    (with obs_lag_s=0 or the minimum 5-min lag that our back-off
+    produces, first_lead=1 exactly).
+
+    The forecast valid period is (issuance, issuance + horizon_min].
+    The LAST lead whose valid time is <= issuance + horizon_min is:
+        last_lead  = first_lead + (horizon_min // timestep_min) - 1
+
+    Each lead contributes rate × (timestep_min/60) h to accumulation.
+
+    Returns (accum_mm, n_integrated_steps, n_valid_steps, max_dbz).
+    """
+    import math
+    step_s = timestep_min * 60
+    first_lead = max(1, math.ceil(obs_lag_s / step_s))
+    n_steps = horizon_min // timestep_min
+    last_lead = first_lead + n_steps - 1
+
+    accum_mm = 0.0
+    max_dbz: float | None = None
+    n_valid = 0
+    step_h = timestep_min / 60.0
+    for s in range(first_lead, last_lead + 1):
+        if s >= len(series):
+            break
+        dbz = series[s]
+        if dbz is None:
+            continue
+        # NaN check without numpy: NaN != NaN
+        if dbz != dbz:
+            continue
+        n_valid += 1
+        if max_dbz is None or dbz > max_dbz:
+            max_dbz = dbz
+        accum_mm += rate_fn(dbz) * step_h
+    return accum_mm, n_steps, n_valid, max_dbz
+
 
 def main():
     if not _probe_pysteps():
@@ -393,7 +454,10 @@ def main():
         R[~np.isfinite(R)] = np.nan
         R[R < -50] = np.nan
         motion = dense_lucaskanade(R)
-        n_leads = 36  # 36 × 5 min = 180 min = 3 hours
+        # Enough extrapolated leads to cover a 180-min horizon starting
+        # at issuance, plus the worst-case observation-to-issuance lag.
+        # MAX_OBS_LAG_S = 900 s = 3 extra steps at 5-min cadence.
+        n_leads = 36 + 3   # 195 min total extrapolation
         extrapolated = forecast(R[-1], motion, n_leads)
         print(f"[nexrad_pilot] motion+extrapolation OK: "
               f"shape={extrapolated.shape}")
@@ -465,54 +529,56 @@ def main():
             series.append(float(extrapolated[s, iy, ix]))
         station_series[sid] = series
 
-    HORIZON_TO_STEPS = {
-        60:  60  // TIMESTEP_MIN,   # 12 steps
-        120: 120 // TIMESTEP_MIN,   # 24 steps
-        180: 180 // TIMESTEP_MIN,   # 36 steps
-    }
 
-    # Directive #3 correctness: a step is VALID iff its reflectivity is
-    # not NaN (i.e., inside the radar domain). A VALID step with
-    # dBZ < 0 is legitimate no-echo → rate 0. An INVALID step
-    # (NaN, outside domain or missing-coverage) is NOT the same as
-    # "no rain"; a forecast with too many invalid steps is INCOMPLETE
-    # and should not be compared directly to a full-coverage gauge.
-    COMPLETENESS_MIN_PCT = 80.0   # need ≥80% of steps valid
+    # Directive (correctness, latest turn): the latest OBSERVED frame
+    # precedes issuance by `obs_lag_s` seconds (= publication-latency
+    # back-off, typically 5 min). Extrapolated leads 1..k_offset fall
+    # BEFORE issuance and must be skipped; the forecast valid period
+    # is (issuance, issuance + horizon_min], NOT (newest_obs, ...].
+    # This is handled in _integrate_nowcast_accum_mm via obs_lag_s.
+    newest_fetched_desired = good_desired[-1]
+    newest_actual = frame_actual_ts[newest_fetched_desired]
+    obs_lag_s = (issuance - newest_actual).total_seconds()
+    print(f"[nexrad_pilot] newest observed at {newest_actual.isoformat()}, "
+          f"obs_lag={obs_lag_s:.0f}s before issuance")
+    if obs_lag_s > MAX_OBS_LAG_S:
+        print(f"[nexrad_pilot] obs_lag {obs_lag_s:.0f}s exceeds "
+              f"MAX_OBS_LAG_S={MAX_OBS_LAG_S}s; aborting.")
+        RESULTS_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(RESULTS_LOG, "a") as fp:
+            fp.write(json.dumps({
+                "issuance_utc": issuance.isoformat(),
+                "status": "obs_lag_exceeded",
+                "obs_lag_s": obs_lag_s,
+                "max_obs_lag_s": MAX_OBS_LAG_S,
+                "provenance": provenance,
+            }) + "\n")
+        sys.exit(0)
+
+    COMPLETENESS_MIN_PCT = 80.0
 
     results = []
-    for horizon_min, n_steps in HORIZON_TO_STEPS.items():
-        if n_steps + 1 > len(station_series[next(iter(station_series))]):
-            continue
+    for horizon_min in (60, 120, 180):
         for sid in STATION_COORDS.keys():
             series = station_series[sid]
             persist_dbz = persistence_per_station[sid]
-            # Integrated nowcast: sum rate × dt over steps 1..n_steps.
-            nowcast_mm = 0.0
-            nowcast_max_dbz = None
-            n_valid_steps = 0
-            for s in range(1, n_steps + 1):
-                dbz = series[s]
-                if np.isnan(dbz):
-                    continue
-                n_valid_steps += 1
-                if nowcast_max_dbz is None or dbz > nowcast_max_dbz:
-                    nowcast_max_dbz = dbz
-                # dBZ in [-50, 0) is legitimate no-echo → rate 0.
-                # dBZ ≥ 0 is Z-R converted and capped at 53.
-                nowcast_mm += _rain_rate_capped(dbz) * TIMESTEP_H
+            # Integrated nowcast with step offset for obs_lag
+            (nowcast_mm, n_steps, n_valid_steps, nowcast_max_dbz
+              ) = _integrate_nowcast_accum_mm(
+                series, obs_lag_s, horizon_min, TIMESTEP_MIN, _rain_rate_capped,
+            )
 
-            completeness_pct = round(100.0 * n_valid_steps / n_steps, 1)
+            completeness_pct = round(100.0 * n_valid_steps / n_steps, 1) \
+                if n_steps else 0.0
             forecast_complete = completeness_pct >= COMPLETENESS_MIN_PCT
 
-            # Persistence: use the current-frame reflectivity directly,
-            # tagged valid iff that pixel is inside the radar domain.
+            # Persistence: hold current-frame rate for horizon_min, no
+            # extrapolation — persistence baseline uses the OBSERVED
+            # rate at newest_obs and holds it unchanged.
             persist_valid = (not np.isnan(persist_dbz)) and persist_dbz > -50
             persist_rate = _rain_rate_capped(persist_dbz) if persist_valid else 0.0
             persist_mm = persist_rate * n_steps * TIMESTEP_H
 
-            # Drop only if BOTH nowcast had zero valid steps AND
-            # persistence is outside the radar domain — no data of
-            # any kind at this (station, horizon).
             if n_valid_steps == 0 and not persist_valid:
                 continue
 
@@ -520,7 +586,10 @@ def main():
                 "issuance_utc":          issuance.isoformat(),
                 "station_id":            sid,
                 "horizon_min":           horizon_min,
+                "valid_start_utc":       issuance.isoformat(),
                 "valid_end_utc":         (issuance + timedelta(minutes=horizon_min)).isoformat(),
+                "obs_lag_s":             round(obs_lag_s, 1),
+                "newest_observed_utc":   newest_actual.isoformat(),
                 "n_integrated_steps":    n_steps,
                 "n_valid_steps":         n_valid_steps,
                 "nowcast_completeness_pct": completeness_pct,
@@ -531,7 +600,7 @@ def main():
                 "persist_rate_mm_h":     round(persist_rate, 3),
                 "persist_accum_in":      round(persist_mm * MM_TO_IN, 4),
                 "persist_valid":         persist_valid,
-                "pilot_algorithm":       "integrated_v3_completeness",
+                "pilot_algorithm":       "integrated_v4_obs_lag",
             }
             results.append(row)
 
@@ -541,7 +610,7 @@ def main():
         fp.write(json.dumps({
             "issuance_utc":   issuance.isoformat(),
             "status":         "ok",
-            "algorithm":      "integrated_v3_completeness",
+            "algorithm":      "integrated_v4_obs_lag",
             "n_input_frames": len(good),
             "n_leads":        n_leads,
             "n_results":      len(results),
