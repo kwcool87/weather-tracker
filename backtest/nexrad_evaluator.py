@@ -250,6 +250,56 @@ def _summarise(pairs_nowcast: list[tuple[float, float]],
     }
 
 
+ONSET_THRESHOLD_IN = 0.01
+
+
+def _onset_bucket(forecast_by_horizon: dict[int, float],
+                    threshold_in: float = ONSET_THRESHOLD_IN) -> str | None:
+    """From {horizon_min: accum_in_up_to_horizon}, return the earliest
+    horizon bucket when the running accum crosses threshold.
+    Returns "0-60", "60-120", "120-180", or "beyond_180" / None."""
+    if not forecast_by_horizon:
+        return None
+    sorted_h = sorted(forecast_by_horizon.keys())
+    prev = 0.0
+    for h in sorted_h:
+        now = forecast_by_horizon[h]
+        if prev < threshold_in and now >= threshold_in:
+            bucket_start = sorted_h[sorted_h.index(h) - 1] if sorted_h.index(h) > 0 else 0
+            return f"{bucket_start}-{h}"
+        prev = now
+    # Never crossed threshold
+    if max(forecast_by_horizon.values()) < threshold_in:
+        return "no_onset"
+    return "beyond_last_horizon"
+
+
+def _observed_onset_bucket(obs_by_hour: dict[datetime, float],
+                             start: datetime,
+                             max_horizon_min: int = 180,
+                             threshold_in: float = ONSET_THRESHOLD_IN) -> str | None:
+    """Find which (0, 60], (60, 120], (120, 180] bucket the gauge first
+    exceeded threshold IN SUM up to that hour."""
+    cum = 0.0
+    prev_cum = 0.0
+    t = start.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    hour_idx = 0
+    while (t - start).total_seconds() / 60 <= max_horizon_min:
+        hour_idx += 1
+        if t not in obs_by_hour:
+            return None   # gauge data missing in window
+        cum += obs_by_hour[t]
+        if prev_cum < threshold_in and cum >= threshold_in:
+            end_min = int((t - start).total_seconds() / 60)
+            start_min = end_min - 60
+            return f"{start_min}-{end_min}"
+        prev_cum = cum
+        t += timedelta(hours=1)
+    if cum < threshold_in:
+        return "no_onset"
+    return "beyond_last_horizon"
+
+
 def evaluate(algorithm: str | None = ALGORITHM_CURRENT) -> dict:
     rows = _load_pilot_results(algorithm=algorithm)
     if not rows:
@@ -345,6 +395,60 @@ def evaluate(algorithm: str | None = ALGORITHM_CURRENT) -> dict:
     if hr_all:
         pooled_all["hrrr"] = _hrrr_only_summary(hr_all)
 
+    # ONSET SCORING (directive #4): group rows by (issuance, station),
+    # collect accums per horizon for nowcast/persist/hrrr, compute which
+    # time-bucket each contender predicted onset, compare to gauge.
+    by_event: dict[tuple[str, str], dict] = defaultdict(dict)
+    for r in rows:
+        key = (r["issuance_utc"], r["station_id"])
+        h = int(r["horizon_min"])
+        if h in (60, 120, 180):
+            by_event[key][h] = {
+                "nowcast_accum_in":  float(r.get("nowcast_accum_in") or 0.0),
+                "persist_accum_in":  float(r.get("persist_accum_in") or 0.0),
+            }
+
+    onset_counts: dict[str, dict[str, int]] = {
+        "nowcast": defaultdict(int),
+        "persist": defaultdict(int),
+        "hrrr":    defaultdict(int),
+        "observed": defaultdict(int),
+    }
+    onset_match_counts = {"nowcast": 0, "persist": 0, "hrrr": 0, "total": 0}
+    for (iss, sid), horizons in by_event.items():
+        if set(horizons.keys()) != {60, 120, 180}:
+            continue   # need full set
+        start = datetime.fromisoformat(iss)
+        if sid not in obs_cache:
+            obs_cache[sid] = _load_iem_hourly(sid)
+        obs_onset = _observed_onset_bucket(obs_cache[sid], start)
+        if obs_onset is None:
+            continue
+        nc_by_h = {h: horizons[h]["nowcast_accum_in"] for h in horizons}
+        ps_by_h = {h: horizons[h]["persist_accum_in"] for h in horizons}
+        hr_by_h = {}
+        for h in (60, 120, 180):
+            acc = _hrrr_cached(sid, start, start + timedelta(minutes=h))
+            if acc is not None:
+                hr_by_h[h] = acc
+        onset_counts["observed"][obs_onset] += 1
+        nc_onset = _onset_bucket(nc_by_h)
+        ps_onset = _onset_bucket(ps_by_h)
+        hr_onset = _onset_bucket(hr_by_h) if hr_by_h else None
+        if nc_onset is not None:
+            onset_counts["nowcast"][nc_onset] += 1
+            if nc_onset == obs_onset:
+                onset_match_counts["nowcast"] += 1
+        if ps_onset is not None:
+            onset_counts["persist"][ps_onset] += 1
+            if ps_onset == obs_onset:
+                onset_match_counts["persist"] += 1
+        if hr_onset is not None:
+            onset_counts["hrrr"][hr_onset] += 1
+            if hr_onset == obs_onset:
+                onset_match_counts["hrrr"] += 1
+        onset_match_counts["total"] += 1
+
     return {
         "algorithm":           algorithm,
         "n_pilot_rows_in_log": len(rows),
@@ -355,6 +459,20 @@ def evaluate(algorithm: str | None = ALGORITHM_CURRENT) -> dict:
         "per_station_horizon": per_cell,
         "per_horizon":         per_horizon,
         "pooled":              pooled_all,
+        "onset_scoring": {
+            "n_events_scored":   onset_match_counts["total"],
+            "exact_match_rate": {
+                "nowcast": (onset_match_counts["nowcast"] / onset_match_counts["total"]
+                             if onset_match_counts["total"] else None),
+                "persist": (onset_match_counts["persist"] / onset_match_counts["total"]
+                             if onset_match_counts["total"] else None),
+                "hrrr":    (onset_match_counts["hrrr"] / onset_match_counts["total"]
+                             if onset_match_counts["total"] else None),
+            },
+            "bucket_distribution": {
+                k: dict(v) for k, v in onset_counts.items()
+            },
+        },
     }
 
 
@@ -416,6 +534,18 @@ def main():
         print(f"CSI@0.01in: nowcast {p['event_csi_nowcast']['csi']}, "
               f"persistence {p['event_csi_persistence']['csi']}"
               + (f", hrrr {p['hrrr']['event_csi']['csi']}" if 'hrrr' in p else ""))
+
+    # ONSET SCORING
+    os = report.get("onset_scoring", {})
+    if os.get("n_events_scored", 0):
+        print(f"\nONSET SCORING: {os['n_events_scored']} events scored (3 full horizons + gauge)")
+        print(f"{'':10}{'Exact-bucket match rate':>30}")
+        em = os["exact_match_rate"]
+        for k in ("nowcast", "persist", "hrrr"):
+            val = em.get(k)
+            if val is None:
+                continue
+            print(f"  {k:<8}: {val:.3f}")
 
 
 if __name__ == "__main__":
