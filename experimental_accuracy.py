@@ -128,9 +128,28 @@ def run():
     records = _load_experimental()
     obs = _load_observations()
 
-    # Group: (station, target_date, variant_id) → most recent issuance
-    latest: dict[tuple, dict] = {}
+    # Filter out HISTORICAL_REPLAY records — only genuinely prospective
+    # issuances count toward operational accuracy (directive #2).
+    from audit_experimental_archive import classify
+    prospective_only = []
+    replay_count = 0
+    in_progress_count = 0
     for r in records:
+        cls = classify(r)["classification"]
+        if cls == "HISTORICAL_REPLAY":
+            replay_count += 1
+            continue
+        if cls == "MALFORMED":
+            continue
+        prospective_only.append(r)
+        if cls == "IN_PROGRESS":
+            in_progress_count += 1
+
+    # Group: (station, target_date, variant_id) → most recent issuance
+    # NOTE: "most recent" preserves the LATEST updated prospective
+    # forecast, which is what should be scored operationally.
+    latest: dict[tuple, dict] = {}
+    for r in prospective_only:
         key = (r["station_id"], r["target_date"], r["variant_id"])
         prev = latest.get(key)
         if prev is None or r["issuance_utc"] > prev["issuance_utc"]:
@@ -183,19 +202,25 @@ def run():
         for r in sorted(matched_rows, key=lambda r: (r["target_date"], r["station"], r["variant_id"])):
             fp.write(json.dumps(r) + "\n")
     SUMMARY_PATH.write_text(json.dumps({
-        "threshold_trace": THRESHOLD_TRACE,
-        "n_matched_rows":  len(matched_rows),
-        "n_latest_keys":   len(latest),
-        "per_station":     {k: dict(v) for k, v in per_station.items()},
+        "threshold_trace":     THRESHOLD_TRACE,
+        "n_archive_records":   len(records),
+        "n_historical_replay": replay_count,
+        "n_in_progress":       in_progress_count,
+        "n_matched_rows":      len(matched_rows),
+        "n_latest_keys":       len(latest),
+        "per_station":         {k: dict(v) for k, v in per_station.items()},
     }, indent=2))
 
-    print(f"\n=== Experimental precip accuracy ===\n")
-    print(f"Archive rows loaded: {len(records)}")
+    print(f"\n=== Experimental precip accuracy (PROSPECTIVE ONLY) ===\n")
+    print(f"Archive rows loaded:            {len(records)}")
+    print(f"  Historical replay (excluded): {replay_count}")
+    print(f"  In-progress (included):       {in_progress_count}")
+    print(f"  Prospective eligible:         {len(prospective_only)}")
     print(f"Unique (station, target, variant): {len(latest)}")
-    print(f"Matched to observations: {len(matched_rows)}")
+    print(f"Matched to observations:        {len(matched_rows)}")
     if not matched_rows:
-        print("\nNo matched rows — experimental archive hasn't aligned with "
-              "observations yet.")
+        print("\nNo matched prospective rows yet. Experimental archive "
+              "needs more days of prospective issuances before scoring.")
         return
 
     print(f"\n{'Station':<8} {'Variant':<28} {'N':>4} "
