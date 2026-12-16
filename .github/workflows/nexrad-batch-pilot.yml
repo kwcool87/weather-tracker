@@ -62,16 +62,55 @@ jobs:
         run: |
           git config --local user.email "weather-bot@users.noreply.github.com"
           git config --local user.name "Weather Bot"
-          git add backtest/nexrad_pilot_results.jsonl \
-                  backtest/nexrad_batch_pilot_runs.jsonl \
-                  backtest/nexrad_evaluation.json \
-                  backtest/mrms_s3_listing.jsonl || true
-          if git diff --staged --quiet; then
-            echo "No pilot results to commit."
-          else
-            git commit -m "🛰 NEXRAD batch pilot: $(date -u +%Y-%m-%dT%H:%MZ)"
-            for attempt in 1 2 3 4 5; do
-              git pull --rebase origin main && git push && break
-              sleep $((attempt * 5))
+          # Robust race-recovery: stage our additions to a side
+          # directory, reset to origin/main, re-apply, dedup, commit,
+          # push. JSONL files in backtest/ are append-only with
+          # dedup-on-read so union-merge is safe.
+          STAGE=/tmp/batch_pilot_stage
+          rm -rf "$STAGE"; mkdir -p "$STAGE/backtest"
+          for f in backtest/nexrad_pilot_results.jsonl \
+                   backtest/nexrad_batch_pilot_runs.jsonl \
+                   backtest/nexrad_evaluation.json \
+                   backtest/mrms_s3_listing.jsonl; do
+            [ -f "$f" ] && cp "$f" "$STAGE/$f"
+          done
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            for f in backtest/nexrad_pilot_results.jsonl \
+                     backtest/nexrad_batch_pilot_runs.jsonl \
+                     backtest/nexrad_evaluation.json \
+                     backtest/mrms_s3_listing.jsonl; do
+              if [ -f "$STAGE/$f" ]; then
+                if [ "$f" = "backtest/nexrad_evaluation.json" ]; then
+                  # evaluation.json is a snapshot — overwrite with ours
+                  cp "$STAGE/$f" "$f"
+                else
+                  # JSONL files: union-merge our staged file with
+                  # whatever landed on main, dedup lines.
+                  if [ -f "$f" ]; then
+                    cat "$f" "$STAGE/$f" | awk '!seen[$0]++' > "$f.merged"
+                    mv "$f.merged" "$f"
+                  else
+                    cp "$STAGE/$f" "$f"
+                  fi
+                fi
+              fi
             done
-          fi
+            git add backtest/nexrad_pilot_results.jsonl \
+                    backtest/nexrad_batch_pilot_runs.jsonl \
+                    backtest/nexrad_evaluation.json \
+                    backtest/mrms_s3_listing.jsonl || true
+            if git diff --staged --quiet; then
+              echo "No pilot results to commit (another workflow may have landed them)."
+              exit 0
+            fi
+            git commit -m "🛰 NEXRAD batch pilot: $(date -u +%Y-%m-%dT%H:%MZ)"
+            if git push; then
+              exit 0
+            fi
+            echo "push attempt $attempt lost race, retrying..."
+            sleep $((attempt * 5))
+          done
+          echo "FATAL: 5 push attempts lost; batch results not committed."
+          exit 1
