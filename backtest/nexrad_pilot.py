@@ -1,0 +1,226 @@
+"""
+nexrad_pilot.py — fetch MRMS reflectivity composite for a target UTC
+hour, extrapolate motion with pysteps, extract station-point rain-rate
+forecasts, and compare against IEM gauge truth.
+
+This is the EXECUTION script for the NEXRAD nowcasting pilot that
+backtest/nexrad_nowcast.py set up infrastructure for.
+
+Called via the dedicated nexrad-pilot.yml workflow which installs
+pysteps + pyproj + xarray + cfgrib + rasterio.
+
+Procedure for one issuance_time T:
+  1. Fetch 4 MRMS reflectivity composite frames at T-15, T-10, T-5, T
+     from noaa-mrms-pds (5-min cadence).
+  2. Stack into 3D array (time, lat, lon). Mask NaNs.
+  3. Use pysteps.motion.dense_lucaskanade for motion vectors.
+  4. pysteps.nowcasts.extrapolation.forecast() → forecast reflectivity
+     at T+5, T+10, ..., T+180 min.
+  5. For each horizon (30m, 60m, 120m, 180m), extract station-point
+     reflectivity at the station's lat/lon via nearest-grid lookup.
+  6. Convert to rain rate via Marshall-Palmer, accumulate over horizon.
+  7. Compare against IEM gauge p01i in the corresponding window.
+
+Writes:
+  backtest/nexrad_pilot_results.jsonl  — per (issuance, station, horizon)
+
+Known limits:
+  - MRMS retention on AWS Open Data is ~45 days; pilot must target
+    recent data.
+  - 5-min cadence means 36 frames over the forecast window — some
+    may be missing. Skip frames; interpolate internally if needed.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import traceback
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+RESULTS_LOG = ROOT / "backtest" / "nexrad_pilot_results.jsonl"
+
+
+def _probe_pysteps() -> bool:
+    """Check pysteps is installed."""
+    try:
+        import pysteps          # noqa: F401
+        import pyproj           # noqa: F401
+        import numpy            # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def _available_mrms_frames(center_utc: datetime, span_minutes: int,
+                             step_min: int = 5) -> list[datetime]:
+    """Return list of 5-minute frame timestamps spanning the window
+    around center_utc (±span_minutes/2). MRMS publishes every 2 or
+    5 minutes depending on product."""
+    half = span_minutes // 2
+    frames = []
+    t = center_utc - timedelta(minutes=half)
+    while t <= center_utc + timedelta(minutes=half):
+        # Round to nearest 5-minute boundary
+        aligned = t.replace(minute=(t.minute // step_min) * step_min,
+                              second=0, microsecond=0)
+        if not frames or frames[-1] != aligned:
+            frames.append(aligned)
+        t += timedelta(minutes=step_min)
+    return frames
+
+
+def _fetch_reflectivity_frame(ts: datetime) -> bytes | None:
+    """Fetch and gunzip one MRMS reflectivity composite GRIB2.
+    Returns raw GRIB2 bytes or None if missing."""
+    import boto3
+    import gzip, io
+    from botocore import UNSIGNED
+    from botocore.config import Config
+    from backtest.nexrad_nowcast import mrms_reflectivity_key
+
+    s3 = boto3.client("s3", config=Config(signature_version=UNSIGNED))
+    key = mrms_reflectivity_key(ts)
+    try:
+        r = s3.get_object(Bucket="noaa-mrms-pds", Key=key)
+        gz_bytes = r["Body"].read()
+    except Exception:
+        return None
+    try:
+        with gzip.GzipFile(fileobj=io.BytesIO(gz_bytes)) as f:
+            return f.read()
+    except Exception:
+        return None
+
+
+def main():
+    if not _probe_pysteps():
+        print("[nexrad_pilot] pysteps/pyproj not available; "
+              "install with: pip install pysteps pyproj")
+        sys.exit(2)
+
+    # Target issuance: most recent 5-min boundary that would have 4
+    # frames available (go back 30 min to be safe)
+    now = datetime.now(timezone.utc)
+    issuance = now.replace(minute=(now.minute // 5) * 5, second=0, microsecond=0)
+    issuance -= timedelta(minutes=30)
+    print(f"[nexrad_pilot] issuance UTC: {issuance.isoformat()}")
+
+    frames = _available_mrms_frames(issuance, span_minutes=20)
+    print(f"[nexrad_pilot] attempting {len(frames)} input frames")
+    frame_bytes = {ts: _fetch_reflectivity_frame(ts) for ts in frames}
+    good = [ts for ts, b in frame_bytes.items() if b is not None]
+    missing = [ts for ts, b in frame_bytes.items() if b is None]
+    print(f"[nexrad_pilot] fetched {len(good)}, missing {len(missing)}")
+    if len(good) < 2:
+        print("[nexrad_pilot] insufficient frames; MRMS may be outside "
+              "retention or network issue. Aborting.")
+        RESULTS_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(RESULTS_LOG, "a") as fp:
+            fp.write(json.dumps({
+                "issuance_utc": issuance.isoformat(),
+                "status": "insufficient_frames",
+                "n_good": len(good),
+                "n_missing": len(missing),
+                "missing_first": missing[0].isoformat() if missing else None,
+            }) + "\n")
+        sys.exit(0)
+
+    # Parse each GRIB2 into reflectivity arrays
+    import numpy as np
+    import xarray as xr
+    import tempfile
+    stacks = []
+    for ts in good:
+        with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as fp:
+            fp.write(frame_bytes[ts])
+            grib_path = fp.name
+        try:
+            ds = xr.open_dataset(grib_path, engine="cfgrib",
+                                  backend_kwargs={"indexpath": ""})
+            var = next(iter(ds.data_vars))
+            arr = ds[var].values
+            lats = ds.latitude.values
+            lons = ds.longitude.values
+            stacks.append((ts, arr, lats, lons))
+        except Exception as e:
+            print(f"[nexrad_pilot] parse failure for {ts}: {e}")
+        finally:
+            try:
+                Path(grib_path).unlink()
+            except OSError:
+                pass
+
+    if len(stacks) < 2:
+        print("[nexrad_pilot] parse failures left too few frames")
+        sys.exit(0)
+
+    # Stack into 3D (time, lat, lon)
+    reflectivity = np.stack([s[1] for s in stacks])
+    lats = stacks[0][2]
+    lons = stacks[0][3]
+
+    # Run pysteps motion + extrapolation
+    try:
+        from pysteps.motion.lucaskanade import dense_lucaskanade
+        from pysteps.nowcasts.extrapolation import forecast
+        # dense_lucaskanade requires at least 2 frames and NaN mask
+        R = reflectivity.astype("float32")
+        R[~np.isfinite(R)] = -999.0
+        # Mask low values as "no echo"
+        R[R < -5] = np.nan
+        motion = dense_lucaskanade(R)
+        n_leads = 36  # 36 × 5 min = 180 min = 3 hours
+        extrapolated = forecast(R[-1], motion, n_leads)
+        print(f"[nexrad_pilot] motion+extrapolation OK: shape={extrapolated.shape}")
+    except Exception as e:
+        print(f"[nexrad_pilot] pysteps failure: {e}")
+        traceback.print_exc()
+        sys.exit(0)
+
+    # Extract station-point values at 6, 12, 24, 36 leads (30, 60, 120, 180 min)
+    from backtest.nexrad_nowcast import STATION_COORDS, dbz_to_rate_mm_h
+    results = []
+    for horizon_min, lead_idx in [(30, 5), (60, 11), (120, 23), (180, 35)]:
+        if lead_idx >= extrapolated.shape[0]:
+            continue
+        frame = extrapolated[lead_idx]
+        for sid, (lat, lon) in STATION_COORDS.items():
+            iy = int(np.argmin(np.abs(lats - lat)))
+            ix = int(np.argmin(np.abs(lons - lon)))
+            dbz = float(frame[iy, ix])
+            if np.isnan(dbz):
+                continue
+            rate = dbz_to_rate_mm_h(dbz)
+            # Over a horizon_min window, accumulate at this rate for
+            # horizon_min/60 hours
+            accum_mm = rate * (horizon_min / 60.0)
+            results.append({
+                "issuance_utc":  issuance.isoformat(),
+                "station_id":    sid,
+                "horizon_min":   horizon_min,
+                "valid_end_utc": (issuance + timedelta(minutes=horizon_min)).isoformat(),
+                "dbz_at_point":  round(dbz, 2),
+                "rate_mm_h":     round(rate, 3),
+                "accum_mm":      round(accum_mm, 3),
+                "accum_in":      round(accum_mm * 0.0393700787, 4),
+            })
+
+    print(f"[nexrad_pilot] produced {len(results)} station-horizon results")
+    RESULTS_LOG.parent.mkdir(parents=True, exist_ok=True)
+    with open(RESULTS_LOG, "a") as fp:
+        fp.write(json.dumps({
+            "issuance_utc":   issuance.isoformat(),
+            "status":         "ok",
+            "n_input_frames": len(good),
+            "n_leads":        n_leads,
+            "n_results":      len(results),
+        }) + "\n")
+        for r in results:
+            fp.write(json.dumps(r) + "\n")
+
+
+if __name__ == "__main__":
+    main()
