@@ -87,10 +87,11 @@ def test_gauge_accum_single_hour():
 # --- PR #108 correctness: pre-PR rows excluded by default ---
 
 
-def test_algorithm_current_is_v3_completeness():
-    """After PR #116 the accepted algorithm name is v3 completeness."""
+def test_algorithm_current_is_v4_obs_lag():
+    """After the obs-lag correction, the accepted algorithm name
+    is v4 obs_lag (supersedes v3 completeness and earlier v2)."""
     from backtest.nexrad_evaluator import ALGORITHM_CURRENT
-    assert ALGORITHM_CURRENT == "integrated_v3_completeness"
+    assert ALGORITHM_CURRENT == "integrated_v4_obs_lag"
 
 
 def test_algorithm_filter_excludes_old_rows(tmp_path, monkeypatch):

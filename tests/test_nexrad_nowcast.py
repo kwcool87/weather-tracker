@@ -213,3 +213,106 @@ def test_fetch_near_filters_candidates_strictly_past(monkeypatch):
     filtered = [(k, t) for (k, t) in all_keys if t <= issuance]
     result = pick_nearest_key(filtered, issuance, max_slack_seconds=300)
     assert result == "before"
+
+
+# --- PR obs-lag correction: step-offset indexing ---
+# series[0] = newest OBSERVED frame; series[k] (k>=1) = pysteps extrapolation
+# at (newest_observed + k*5min). Forecast valid period is
+# (issuance, issuance + horizon). Leads whose valid time is BEFORE
+# issuance must be skipped.
+
+
+def _rate_one_to_one(dbz):
+    """Test rate_fn: 1 mm/h per dBZ (easy arithmetic)."""
+    if dbz is None or dbz != dbz:
+        return 0.0
+    return max(0.0, float(dbz))
+
+
+def test_integrate_obs_lag_5min_first_lead_at_issuance():
+    """obs_lag_s=300s, horizon=60min, step=5min →
+    first_lead=1 (lead 1 = newest_obs + 5min = issuance),
+    integrate leads 1..12."""
+    from backtest.nexrad_pilot import _integrate_nowcast_accum_mm
+    # 12 leads of 6 mm/h = 6*5/60 = 0.5 mm per lead → 6 mm total
+    series = [0.0] + [6.0] * 15
+    accum_mm, n_steps, n_valid, max_dbz = _integrate_nowcast_accum_mm(
+        series, obs_lag_s=300, horizon_min=60, timestep_min=5,
+        rate_fn=_rate_one_to_one,
+    )
+    assert n_steps == 12
+    assert n_valid == 12
+    assert abs(accum_mm - 6.0) < 1e-9
+    assert max_dbz == 6.0
+
+
+def test_integrate_obs_lag_10min_offsets_one_step():
+    """obs_lag_s=600s → first_lead=2; leads 2..13 are integrated."""
+    from backtest.nexrad_pilot import _integrate_nowcast_accum_mm
+    # series[1]=99 (SHOULD BE SKIPPED, occurs before issuance),
+    # series[2..13]=4 (12 valid future steps)
+    series = [0.0, 99.0] + [4.0] * 15
+    accum_mm, n_steps, n_valid, max_dbz = _integrate_nowcast_accum_mm(
+        series, obs_lag_s=600, horizon_min=60, timestep_min=5,
+        rate_fn=_rate_one_to_one,
+    )
+    # 12 × 4 mm/h × (5/60) h = 4 mm total; series[1]=99 skipped
+    assert n_steps == 12
+    assert n_valid == 12
+    assert abs(accum_mm - 4.0) < 1e-9
+    assert max_dbz == 4.0   # NOT 99 — lead 1 was pre-issuance
+
+
+def test_integrate_precip_arriving_during_obs_gap():
+    """Scenario: it's raining at newest_obs (6 mm/h) but by lead 1
+    (issuance - 5 min) the extrapolation shows 0 mm/h because the cell
+    moved on. Precip is forecast to restart at lead 2 (= issuance)
+    at 10 mm/h. With obs_lag_s=600 (10 min), we should see lead 2 at
+    issuance and integrate from there."""
+    from backtest.nexrad_pilot import _integrate_nowcast_accum_mm
+    # series[0]=6 current obs; series[1]=0 at issuance-5 (dry during gap);
+    # series[2..13]=10 (10 mm/h from issuance onward)
+    series = [6.0, 0.0] + [10.0] * 15
+    accum_mm, n_steps, n_valid, max_dbz = _integrate_nowcast_accum_mm(
+        series, obs_lag_s=600, horizon_min=60, timestep_min=5,
+        rate_fn=_rate_one_to_one,
+    )
+    # 12 × 10 mm/h × (5/60) h = 10 mm
+    assert abs(accum_mm - 10.0) < 1e-9
+    assert max_dbz == 10.0
+
+
+def test_integrate_precip_departing_during_obs_gap():
+    """Converse: 10 mm/h at newest_obs, extrapolation shows storm moves
+    out by issuance. With obs_lag_s=600, leads 2..13 are integrated;
+    lead 1 at issuance-5 was raining but we SKIP it, so accumulation
+    only reflects dry future."""
+    from backtest.nexrad_pilot import _integrate_nowcast_accum_mm
+    # series[0]=10 current; series[1]=8 (still raining during gap);
+    # series[2..13]=0 (dry from issuance onward)
+    series = [10.0, 8.0] + [0.0] * 15
+    accum_mm, n_steps, n_valid, max_dbz = _integrate_nowcast_accum_mm(
+        series, obs_lag_s=600, horizon_min=60, timestep_min=5,
+        rate_fn=_rate_one_to_one,
+    )
+    # 12 × 0 = 0 mm
+    assert accum_mm == 0.0
+    assert max_dbz == 0.0   # NOT 8 — that was pre-issuance
+
+
+def test_integrate_valid_period_end_matches_horizon():
+    """For obs_lag_s=300, horizon=180, step=5:
+       first_lead=1, last_lead=36. Valid period end is
+       (newest_obs + 36 * 5min) = issuance + 175min + 5min offset.
+       Actually (newest_obs + lead * 5min) for last_lead=36 →
+       newest_obs + 180min = issuance + 175min, END of valid period
+       (issuance, issuance + 180min]."""
+    from backtest.nexrad_pilot import _integrate_nowcast_accum_mm
+    series = [0.0] + [12.0] * 40
+    accum_mm, n_steps, n_valid, max_dbz = _integrate_nowcast_accum_mm(
+        series, obs_lag_s=300, horizon_min=180, timestep_min=5,
+        rate_fn=_rate_one_to_one,
+    )
+    assert n_steps == 36
+    # 36 × 12 × (5/60) = 36 mm
+    assert abs(accum_mm - 36.0) < 1e-9
