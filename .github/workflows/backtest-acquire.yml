@@ -24,7 +24,7 @@ on:
         required: true
         default: 'both'
         type: choice
-        options: [forecasts, observations, both, hourly_observations, mrms_hourly]
+        options: [forecasts, observations, both, hourly_observations, mrms_hourly, iem_asos_hourly]
       models:
         description: 'space-separated model list (forecasts only)'
         required: false
@@ -97,6 +97,11 @@ jobs:
             --start ${{ inputs.start }} \
             --end   ${{ inputs.end }} \
             --hourly
+
+      - name: Run IEM ASOS hourly gauge acquisition
+        if: inputs.what == 'iem_asos_hourly'
+        run: |
+          python -m backtest.iem_asos_hourly ${{ inputs.start }} ${{ inputs.end }}
 
       - name: Run MRMS hourly QPE acquisition
         if: inputs.what == 'mrms_hourly'
