@@ -140,6 +140,83 @@ def _init_local_day(cycle_dt: datetime) -> str:
     return cycle_dt.astimezone(ET).strftime("%Y-%m-%d")
 
 
+def _available_gefs_members() -> list[str]:
+    """Return a sorted list of GEFS member names present in backtest/data/."""
+    from pathlib import Path
+    root = Path(__file__).resolve().parent / "backtest" / "data"
+    members = []
+    for p in sorted(root.iterdir()):
+        if p.is_dir() and p.name.startswith("gefs_") and p.name != "gefs_mean":
+            members.append(p.name.replace("gefs_", ""))
+    return members
+
+
+def _member_period_accumulations(cycle_dt: datetime, station: str,
+                                   valid_start: datetime, valid_end: datetime
+                                   ) -> dict[str, float]:
+    """For each available GEFS member, return accumulated inches over
+    the valid_period. Members that don't have cycle data for this init
+    are omitted.
+    """
+    from backtest.archive_loader import load_archive
+    from backtest.apcp_semantics import _gefs_mean_hourly
+    MM_TO_IN = 0.0393700787
+
+    out: dict[str, float] = {}
+    for member_id in _available_gefs_members():
+        model_name = f"gefs_{member_id}"
+        records = [r for r in load_archive(model_name)
+                    if r.get("variable") == "APCP_srf"
+                    and r.get("station_id") == station
+                    and r.get("init_datetime") == cycle_dt.isoformat()]
+        if not records:
+            continue
+        fxx_vals = {r["fxx"]: r["value"] for r in records}
+        hourly_mm = _gefs_mean_hourly(fxx_vals)
+        # Accumulate over the period
+        total = 0.0
+        for fxx, mm in hourly_mm.items():
+            if mm is None:
+                continue
+            valid = cycle_dt + timedelta(hours=fxx)
+            if valid_start < valid <= valid_end:
+                total += mm * MM_TO_IN
+        out[member_id] = round(total, 4)
+    return out
+
+
+def _ensemble_probabilities(member_amounts: dict[str, float]) -> dict:
+    """From per-member accumulation (inches) compute probability products."""
+    if not member_amounts:
+        return {}
+    vals = sorted(member_amounts.values())
+    n = len(vals)
+    thresholds = (0.01, 0.10, 0.25, 0.50, 1.00, 2.00)
+    p_above = {f"p_above_{t:.2f}".replace(".", "_"):
+                round(sum(1 for v in vals if v > t) / n, 3)
+                for t in thresholds}
+    # Quantiles 10th, 25th, 50th (median), 75th, 90th
+    def _q(p: float) -> float:
+        idx = max(0, min(n - 1, int(round(p * (n - 1)))))
+        return vals[idx]
+    quantiles = {
+        "q10": round(_q(0.10), 4),
+        "q25": round(_q(0.25), 4),
+        "q50": round(_q(0.50), 4),
+        "q75": round(_q(0.75), 4),
+        "q90": round(_q(0.90), 4),
+    }
+    from statistics import mean as _m
+    from statistics import pstdev
+    return {
+        "n_members":  n,
+        "ens_mean":   round(_m(vals), 4),
+        "ens_stdev":  round(pstdev(vals), 4),
+        "quantiles":  quantiles,
+        **p_above,
+    }
+
+
 def _extract_hourly_series(model: str, cycle_dt: datetime, station: str) -> dict[datetime, float]:
     """
     Read already-acquired model data from backtest/data/{model}/*.jsonl
@@ -187,20 +264,44 @@ def accumulate_over_period(series: dict[datetime, float],
     return total
 
 
+# Which models are REQUIRED vs OPTIONAL per horizon (expressed as
+# hours of horizon-reach). HRRR max_fxx=48 so required only up to
+# horizons with valid_end <= now + 36h. Beyond that, HRRR is OPTIONAL
+# (contributes if present but not required). GEFS is always required
+# (max_fxx=240 covers the entire 10-day range). GFS is required up
+# to GFS's max_fxx=72h.
+MODEL_REQUIRED_WHEN_HORIZON_HOURS_WITHIN = {
+    "hrrr":      36,   # require only for ≤36h horizons
+    "gfs":       72,   # require up to 72h
+    "gefs_mean": 240,  # require everywhere
+}
+
+
+def _is_model_required_for_horizon(model: str, horizon_hours: float) -> bool:
+    """True when the model must be present to issue a COMPLETE forecast."""
+    return horizon_hours <= MODEL_REQUIRED_WHEN_HORIZON_HOURS_WITHIN[model]
+
+
 def issue_prospective_forecasts(now_utc: datetime, stations: list[str]) -> list[dict]:
     """
-    Produce a list of prospective forecast records for all
-    (station, horizon, variant) combinations possible with currently
-    archived data. Records with insufficient model coverage return
-    with status='incomplete' and NO forecast_in.
+    Produce prospective forecast records for all (station, horizon,
+    variant) combinations. Model requirement depends on horizon:
+      - HRRR required only for horizons ≤ 36h (half its 48h max_fxx,
+        conservative for publication lag).
+      - GFS required for horizons ≤ 72h.
+      - GEFS mean required at every horizon (240h max_fxx covers 10
+        days).
+    When a REQUIRED model is missing, the record is INCOMPLETE and no
+    forecast_in is produced. When an OPTIONAL model is missing, the
+    record is COMPLETE and the blend uses whichever models are present.
     """
     issuance_iso = now_utc.isoformat()
     horizons = define_horizons(now_utc)
 
     records: list[dict] = []
     for h in horizons:
+        horizon_h = h.hours_future_from(now_utc)
         for station in stations:
-            # For each model, find a cycle that covers h.valid_end
             per_model: dict[str, dict] = {}
             model_amounts: dict[str, float] = {}
             missing_models = []
@@ -213,8 +314,6 @@ def issue_prospective_forecasts(now_utc: datetime, stations: list[str]) -> list[
                 if not series:
                     missing_models.append(m)
                     continue
-                # Also require the cycle's forecast actually spans the
-                # start of the period
                 spans_start = any(v > h.valid_start for v in series.keys())
                 if not spans_start:
                     missing_models.append(m)
@@ -227,55 +326,95 @@ def issue_prospective_forecasts(now_utc: datetime, stations: list[str]) -> list[
                     "max_fxx":   MODEL_MAX_FXX[m],
                 }
 
+            # Determine if any REQUIRED model is missing
+            required_missing = [m for m in missing_models
+                                 if _is_model_required_for_horizon(m, horizon_h)]
+            available_models = sorted(model_amounts.keys())
+
             base = {
                 "issuance_utc":          issuance_iso,
                 "station_id":            station,
                 "horizon_name":          h.name,
                 "valid_start_utc":       h.valid_start.isoformat(),
                 "valid_end_utc":         h.valid_end.isoformat(),
-                "forecast_horizon_hours": round(h.hours_future_from(now_utc), 2),
+                "forecast_horizon_hours": round(horizon_h, 2),
                 "valid_period_hours":    round(h.period_hours(), 2),
                 "model_inits":           {m: per_model[m]["init_iso"] for m in per_model},
                 "model_cycle_ages_h":    {m: per_model[m]["age_hours"] for m in per_model},
                 "model_forecast_in":     model_amounts,
+                "available_models":      available_models,
                 "missing_models":        missing_models,
+                "missing_required":      required_missing,
                 "family":                "independent",
                 "experimental":          True,
             }
-            if missing_models:
-                # Record it, but mark status=incomplete and no blended forecast
+
+            # Compute ensemble probability products from available per-member
+            # GEFS cycles whose init is the same cycle used for GEFS mean.
+            ensemble_probs = {}
+            if "gefs_mean" in per_model:
+                gefs_cycle = datetime.fromisoformat(per_model["gefs_mean"]["init_iso"])
+                member_amounts = _member_period_accumulations(
+                    gefs_cycle, station, h.valid_start, h.valid_end)
+                ensemble_probs = _ensemble_probabilities(member_amounts)
+            base["ensemble_probs"] = ensemble_probs
+
+            if required_missing or not available_models:
                 records.append({**base,
-                    "variant_id":       "prospective_incomplete",
+                    "variant_id":        "prospective_incomplete",
                     "algorithm_version": "incomplete_v1",
-                    "status":           "incomplete",
-                    "forecast_in":      None,
+                    "status":            "incomplete",
+                    "forecast_in":       None,
                 })
                 continue
 
-            # All three models have fresh data covering the period
-            vals = [model_amounts[m] for m in BLEND_MODELS]
+            # Enough models to issue a forecast — may be 1, 2, or 3
+            vals = [model_amounts[m] for m in available_models]
             equal_blend = round(mean(vals), 4)
-            gefs_only   = model_amounts["gefs_mean"]
             v_min, v_max = round(min(vals), 4), round(max(vals), 4)
+            gefs_only = model_amounts.get("gefs_mean")
 
+            # equal-blend variant uses available-models mean
+            blend_version = f"equal_mean_{'_'.join(m[0].upper() for m in available_models)}_v2"
             records.append({**base,
                 "variant_id":        "prospective_equal_blend",
-                "algorithm_version": "equal_mean_HGE_v1",
+                "algorithm_version": blend_version,
                 "forecast_in":       equal_blend,
                 "status":            "complete",
             })
-            records.append({**base,
-                "variant_id":        "prospective_gefs_mean",
-                "algorithm_version": "gefs_mean_v1",
-                "forecast_in":       gefs_only,
-                "status":            "complete",
-            })
+            if gefs_only is not None:
+                records.append({**base,
+                    "variant_id":        "prospective_gefs_mean",
+                    "algorithm_version": "gefs_mean_v1",
+                    "forecast_in":       gefs_only,
+                    "status":            "complete",
+                })
             records.append({**base,
                 "variant_id":        "prospective_ensemble_range",
-                "algorithm_version": "three_model_minmax_v1",
+                "algorithm_version": f"minmax_{'_'.join(m[0].upper() for m in available_models)}_v2",
                 "forecast_in":       equal_blend,
                 "forecast_min_in":   v_min,
                 "forecast_max_in":   v_max,
                 "status":            "complete",
             })
+            # Emit a dedicated ensemble-probability variant when members
+            # are available — probability products are first-class
+            # prospective forecasts per directive #3.
+            if ensemble_probs:
+                records.append({**base,
+                    "variant_id":        "prospective_ensemble_probabilities",
+                    "algorithm_version": f"gefs_{ensemble_probs['n_members']}member_v1",
+                    "forecast_in":       ensemble_probs["ens_mean"],
+                    "ens_median":        ensemble_probs["quantiles"]["q50"],
+                    "ens_stdev":         ensemble_probs["ens_stdev"],
+                    "quantiles":         ensemble_probs["quantiles"],
+                    "p_above_0_01":      ensemble_probs["p_above_0_01"],
+                    "p_above_0_10":      ensemble_probs["p_above_0_10"],
+                    "p_above_0_25":      ensemble_probs["p_above_0_25"],
+                    "p_above_0_50":      ensemble_probs["p_above_0_50"],
+                    "p_above_1_00":      ensemble_probs["p_above_1_00"],
+                    "p_above_2_00":      ensemble_probs["p_above_2_00"],
+                    "n_ensemble_members": ensemble_probs["n_members"],
+                    "status":            "complete",
+                })
     return records
