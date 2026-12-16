@@ -120,3 +120,37 @@ def test_pick_nearest_key_returns_none_if_all_outside_slack():
 def test_pick_nearest_key_empty_list():
     base = datetime(2026, 12, 15, 12, 0, 0, tzinfo=timezone.utc)
     assert pick_nearest_key([], base, max_slack_seconds=300) is None
+
+
+# --- PR #108 correctness: past-only frames, no look-ahead ---
+
+
+def test_past_mrms_frames_strictly_before_issuance():
+    """Every frame timestamp must be ≤ issuance_utc. No look-ahead."""
+    from backtest.nexrad_pilot import _past_mrms_frames
+    issuance = datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)
+    frames = _past_mrms_frames(issuance, lookback_minutes=20, step_min=5)
+    for f in frames:
+        assert f <= issuance, f"frame {f} is AFTER issuance {issuance}"
+
+
+def test_past_mrms_frames_step_regular():
+    """Frames should be on canonical 5-min boundaries, step=5min apart."""
+    from backtest.nexrad_pilot import _past_mrms_frames
+    issuance = datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)
+    frames = _past_mrms_frames(issuance, lookback_minutes=20, step_min=5)
+    # Should include 5 frames: issuance, issuance-5, -10, -15, -20
+    assert len(frames) == 5
+    for i in range(len(frames) - 1):
+        delta = (frames[i + 1] - frames[i]).total_seconds()
+        assert abs(delta - 300) < 1e-6, f"frame spacing {delta}s != 300s"
+
+
+def test_past_mrms_frames_snaps_issuance_to_boundary():
+    """Non-5-min issuance (e.g., 18:03) snaps the newest frame to the
+    prior 5-min boundary (18:00), not 18:05."""
+    from backtest.nexrad_pilot import _past_mrms_frames
+    issuance = datetime(2026, 8, 11, 18, 3, 0, tzinfo=timezone.utc)
+    frames = _past_mrms_frames(issuance, lookback_minutes=10, step_min=5)
+    # Newest frame must be on-or-before 18:03, aligned to 5-min
+    assert frames[-1] == datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)

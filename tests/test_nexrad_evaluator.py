@@ -82,3 +82,53 @@ def test_gauge_accum_single_hour():
     obs = {base + timedelta(hours=1): 0.5}
     total = _gauge_accum_in_window(obs, base, base + timedelta(hours=1))
     assert abs(total - 0.5) < 1e-9
+
+
+# --- PR #108 correctness: pre-PR rows excluded by default ---
+
+
+def test_algorithm_filter_excludes_old_rows(tmp_path, monkeypatch):
+    """Rows without pilot_algorithm = integrated_v2_cap53dBZ must be
+    treated as obsolete (pre-PR #108 used final-frame-rate × duration)."""
+    import backtest.nexrad_evaluator as E
+    import json as _json
+    p = tmp_path / "results.jsonl"
+    p.write_text(
+        # Old-format row (no pilot_algorithm field) — must be filtered out
+        _json.dumps({
+            "issuance_utc": "2026-08-11T18:00:00+00:00",
+            "station_id": "DAY", "horizon_min": 120,
+            "nowcast_accum_in": 5.0, "persist_accum_in": 2.0,
+        }) + "\n" +
+        # New-format row — must pass through
+        _json.dumps({
+            "issuance_utc": "2026-11-01T12:00:00+00:00",
+            "station_id": "DAY", "horizon_min": 120,
+            "nowcast_accum_in": 0.1, "persist_accum_in": 0.2,
+            "pilot_algorithm": E.ALGORITHM_CURRENT,
+        }) + "\n"
+    )
+    monkeypatch.setattr(E, "RESULTS_LOG", p)
+    rows = E._load_pilot_results(algorithm=E.ALGORITHM_CURRENT)
+    assert len(rows) == 1
+    assert rows[0]["station_id"] == "DAY"
+    assert rows[0]["pilot_algorithm"] == E.ALGORITHM_CURRENT
+
+
+def test_algorithm_none_loads_everything(tmp_path, monkeypatch):
+    """Passing algorithm=None loads old + new; used for audit, not
+    scoring."""
+    import backtest.nexrad_evaluator as E
+    import json as _json
+    p = tmp_path / "results.jsonl"
+    p.write_text(
+        _json.dumps({"issuance_utc": "x", "station_id": "a",
+                      "horizon_min": 60, "nowcast_accum_in": 0,
+                      "persist_accum_in": 0}) + "\n" +
+        _json.dumps({"issuance_utc": "y", "station_id": "b",
+                      "horizon_min": 60, "nowcast_accum_in": 0,
+                      "persist_accum_in": 0,
+                      "pilot_algorithm": E.ALGORITHM_CURRENT}) + "\n"
+    )
+    monkeypatch.setattr(E, "RESULTS_LOG", p)
+    assert len(E._load_pilot_results(algorithm=None)) == 2

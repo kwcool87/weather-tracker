@@ -82,7 +82,16 @@ def _gauge_accum_in_window(obs_by_hour: dict[datetime, float],
     return total
 
 
-def _load_pilot_results() -> list[dict]:
+ALGORITHM_CURRENT = "integrated_v2_cap53dBZ"
+
+
+def _load_pilot_results(algorithm: str | None = ALGORITHM_CURRENT) -> list[dict]:
+    """Load pilot rows. When algorithm is set, filter to only that
+    algorithm version — this supersedes earlier (buggy) runs.
+
+    Pre-PR #108 rows carry no `pilot_algorithm` key; those used the
+    final-frame-rate × duration formula and are EXCLUDED when
+    algorithm=ALGORITHM_CURRENT (the default)."""
     if not RESULTS_LOG.exists():
         return []
     rows = []
@@ -93,6 +102,8 @@ def _load_pilot_results() -> list[dict]:
             continue
         # Skip status rows; keep per-station-horizon data rows
         if "nowcast_accum_in" not in r:
+            continue
+        if algorithm is not None and r.get("pilot_algorithm") != algorithm:
             continue
         rows.append(r)
     return rows
@@ -144,10 +155,16 @@ def _summarise(pairs_nowcast: list[tuple[float, float]],
     }
 
 
-def evaluate() -> dict:
-    rows = _load_pilot_results()
+def evaluate(algorithm: str | None = ALGORITHM_CURRENT) -> dict:
+    rows = _load_pilot_results(algorithm=algorithm)
     if not rows:
-        return {"error": "no_pilot_rows"}
+        return {
+            "error": "no_pilot_rows",
+            "algorithm_filter": algorithm,
+            "hint": "pre-PR #108 rows (final-frame-rate × duration) "
+                    "are excluded. Dispatch the parameterised pilot to "
+                    "re-generate under integrated_v2_cap53dBZ.",
+        }
 
     # Cache IEM obs per station
     obs_cache: dict[str, dict] = {}
