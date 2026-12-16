@@ -188,10 +188,14 @@ def main():
             }) + "\n")
         sys.exit(0)
 
-    # Parse each GRIB2 into reflectivity arrays
+    # Parse each GRIB2 into reflectivity arrays. Crop to our Indiana/Ohio
+    # BBOX immediately — the full MRMS CONUS grid is ~3500×7000 (24M
+    # cells) and pysteps dense Lucas-Kanade is quadratic. The pilot
+    # bbox is roughly 400×900 cells (~70× less work).
     import numpy as np
     import xarray as xr
     import tempfile
+    from backtest.nexrad_nowcast import BBOX
     stacks = []
     for ts in good:
         with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as fp:
@@ -204,7 +208,21 @@ def main():
             arr = ds[var].values
             lats = ds.latitude.values
             lons = ds.longitude.values
-            stacks.append((ts, arr, lats, lons))
+            # MRMS longitudes can be 0-360; normalize to -180..180
+            if lons.max() > 180:
+                lons = ((lons + 180) % 360) - 180
+            # Crop to BBOX
+            lat_mask = (lats >= BBOX["lat_min"]) & (lats <= BBOX["lat_max"])
+            lon_mask = (lons >= BBOX["lon_min"]) & (lons <= BBOX["lon_max"])
+            iy_idx = np.where(lat_mask)[0]
+            ix_idx = np.where(lon_mask)[0]
+            if iy_idx.size == 0 or ix_idx.size == 0:
+                raise ValueError(f"bbox {BBOX} missed the MRMS grid")
+            arr_crop = arr[iy_idx[0]:iy_idx[-1] + 1,
+                            ix_idx[0]:ix_idx[-1] + 1]
+            lats_crop = lats[iy_idx[0]:iy_idx[-1] + 1]
+            lons_crop = lons[ix_idx[0]:ix_idx[-1] + 1]
+            stacks.append((ts, arr_crop, lats_crop, lons_crop))
         except Exception as e:
             print(f"[nexrad_pilot] parse failure for {ts}: {e}")
         finally:
@@ -217,27 +235,40 @@ def main():
         print("[nexrad_pilot] parse failures left too few frames")
         sys.exit(0)
 
-    # Stack into 3D (time, lat, lon)
+    # Stack into 3D (time, lat, lon). Shape should be ~(5, 400, 900).
     reflectivity = np.stack([s[1] for s in stacks])
     lats = stacks[0][2]
     lons = stacks[0][3]
+    print(f"[nexrad_pilot] cropped grid: shape={reflectivity.shape}")
 
-    # Run pysteps motion + extrapolation
+    # Run pysteps motion + extrapolation.
+    # pysteps 1.x API: dense_lucaskanade takes numpy ndarray (T, Y, X).
+    # NaN values are expected for "no echo" in Lucas-Kanade.
     try:
         from pysteps.motion.lucaskanade import dense_lucaskanade
         from pysteps.nowcasts.extrapolation import forecast
-        # dense_lucaskanade requires at least 2 frames and NaN mask
         R = reflectivity.astype("float32")
-        R[~np.isfinite(R)] = -999.0
-        # Mask low values as "no echo"
-        R[R < -5] = np.nan
+        # MRMS encodes missing/no-echo as -999 or very large negatives.
+        # Treat anything below 0 dBZ as "no echo" → NaN for pysteps.
+        R[~np.isfinite(R)] = np.nan
+        R[R < 0] = np.nan
         motion = dense_lucaskanade(R)
         n_leads = 36  # 36 × 5 min = 180 min = 3 hours
         extrapolated = forecast(R[-1], motion, n_leads)
-        print(f"[nexrad_pilot] motion+extrapolation OK: shape={extrapolated.shape}")
+        print(f"[nexrad_pilot] motion+extrapolation OK: "
+              f"shape={extrapolated.shape}")
     except Exception as e:
         print(f"[nexrad_pilot] pysteps failure: {e}")
         traceback.print_exc()
+        RESULTS_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(RESULTS_LOG, "a") as fp:
+            fp.write(json.dumps({
+                "issuance_utc": issuance.isoformat(),
+                "status": "pysteps_failure",
+                "error": str(e),
+                "n_good_frames": len(good),
+                "cropped_shape": list(reflectivity.shape),
+            }) + "\n")
         sys.exit(0)
 
     # Extract station-point values at 6, 12, 24, 36 leads (30, 60, 120, 180 min)

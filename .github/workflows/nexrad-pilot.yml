@@ -31,7 +31,11 @@ jobs:
 
       - name: Install Python packages
         run: |
-          pip install numpy xarray cfgrib boto3 pyproj pysteps opencv-python-headless
+          # Pin pysteps to 1.x: 2.0 changed dense_lucaskanade() to
+          # accept an xarray Dataset instead of a plain numpy array.
+          # Our pilot uses the numpy API; keep the 1.x surface.
+          pip install 'numpy<2' 'xarray<2024' 'cfgrib' boto3 pyproj \
+                      'pysteps<2.0' opencv-python-headless
 
       - name: Probe MRMS S3 structure
         continue-on-error: true
