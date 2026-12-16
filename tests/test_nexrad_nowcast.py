@@ -126,12 +126,14 @@ def test_pick_nearest_key_empty_list():
 
 
 def test_past_mrms_frames_strictly_before_issuance():
-    """Every frame timestamp must be ≤ issuance_utc. No look-ahead."""
+    """Every frame timestamp must be < issuance_utc. The newest is
+    backed off by one step to accommodate MRMS publication latency."""
     from backtest.nexrad_pilot import _past_mrms_frames
     issuance = datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)
     frames = _past_mrms_frames(issuance, lookback_minutes=20, step_min=5)
     for f in frames:
-        assert f <= issuance, f"frame {f} is AFTER issuance {issuance}"
+        # Must be at least one step before issuance
+        assert f < issuance, f"frame {f} not strictly before issuance {issuance}"
 
 
 def test_past_mrms_frames_step_regular():
@@ -139,21 +141,33 @@ def test_past_mrms_frames_step_regular():
     from backtest.nexrad_pilot import _past_mrms_frames
     issuance = datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)
     frames = _past_mrms_frames(issuance, lookback_minutes=20, step_min=5)
-    # Should include 5 frames: issuance, issuance-5, -10, -15, -20
+    # 5 frames at issuance-5, -10, -15, -20, -25
     assert len(frames) == 5
     for i in range(len(frames) - 1):
         delta = (frames[i + 1] - frames[i]).total_seconds()
         assert abs(delta - 300) < 1e-6, f"frame spacing {delta}s != 300s"
 
 
+def test_past_mrms_newest_frame_backs_off_by_one_step():
+    """MRMS publishes files at HH:MM:~30s AFTER each nominal minute.
+    A desired frame AT issuance can only match a file published after
+    issuance — forbidden by strict eligibility. The newest desired
+    must be at least one step before issuance."""
+    from backtest.nexrad_pilot import _past_mrms_frames
+    issuance = datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)
+    frames = _past_mrms_frames(issuance, lookback_minutes=20, step_min=5)
+    # Newest = issuance - 5min
+    assert frames[-1] == issuance - timedelta(minutes=5)
+
+
 def test_past_mrms_frames_snaps_issuance_to_boundary():
-    """Non-5-min issuance (e.g., 18:03) snaps the newest frame to the
-    prior 5-min boundary (18:00), not 18:05."""
+    """Non-5-min issuance (e.g., 18:03) first snaps to the prior 5-min
+    boundary (18:00), THEN backs off one step to 17:55."""
     from backtest.nexrad_pilot import _past_mrms_frames
     issuance = datetime(2026, 8, 11, 18, 3, 0, tzinfo=timezone.utc)
     frames = _past_mrms_frames(issuance, lookback_minutes=10, step_min=5)
-    # Newest frame must be on-or-before 18:03, aligned to 5-min
-    assert frames[-1] == datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)
+    # After back-off: newest = 18:00 - 5min = 17:55
+    assert frames[-1] == datetime(2026, 8, 11, 17, 55, 0, tzinfo=timezone.utc)
 
 
 # --- PR #116 correctness: actual_ts ≤ issuance even with ±60s slop ---

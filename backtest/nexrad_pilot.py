@@ -57,20 +57,34 @@ def _probe_pysteps() -> bool:
 def _past_mrms_frames(issuance_utc: datetime, lookback_minutes: int = 20,
                         step_min: int = 5) -> list[datetime]:
     """Return 5-minute frame timestamps strictly in the PAST relative
-    to the issuance time. The most recent frame is at issuance - 0;
-    going back lookback_minutes in step_min steps.
+    to the issuance time. The newest frame is at
+    (issuance - step_min), going back lookback_minutes further.
+
+    The one-step back-off is a correctness requirement: MRMS publishes
+    files at HH:MM:~30s after each nominal minute, so a frame at
+    exactly HH:MM:00 (= issuance when issuance is on-the-minute) can
+    only be matched by a file timestamp of HH:MM:~30s — but the strict
+    actual_ts ≤ issuance filter rejects it. Backing off by 5 min ensures
+    the newest desired frame is one step older than issuance; the
+    corresponding MRMS file is comfortably before issuance even after
+    its ~30s publication latency, so the strict eligibility filter
+    accepts it.
+
+    Returns step_min-spaced frames sorted ascending.
 
     Correctness: the previous implementation (pre-PR #108) spanned
     (issuance - 10min, issuance + 10min], injecting frames from the
-    future we're trying to forecast — a look-ahead bias. This
+    future we're trying to forecast — a look-ahead bias. The current
     implementation guarantees every input frame is observed strictly
-    before issuance_utc."""
+    before issuance_utc and respects MRMS publication latency."""
     # Snap issuance to the nearest step_min boundary at or before it,
-    # so the frames are on canonical 5-min slots.
-    end = issuance_utc.replace(
+    # then back off ONE step so the newest desired is at
+    # (snapped_boundary - step_min) ≤ issuance - step_min.
+    snapped = issuance_utc.replace(
         minute=(issuance_utc.minute // step_min) * step_min,
         second=0, microsecond=0,
     )
+    end = snapped - timedelta(minutes=step_min)
     frames: list[datetime] = []
     n_frames = lookback_minutes // step_min + 1
     for i in range(n_frames):
