@@ -71,6 +71,46 @@
         100.0
       ]
     },
+    "TMP_850mb": {
+      "idx_var": "TMP",
+      "idx_level": "850 mb",
+      "units": "K",
+      "description": "850-mb air temperature",
+      "plausible_range": [
+        200.0,
+        320.0
+      ]
+    },
+    "TMP_700mb": {
+      "idx_var": "TMP",
+      "idx_level": "700 mb",
+      "units": "K",
+      "description": "700-mb air temperature",
+      "plausible_range": [
+        200.0,
+        310.0
+      ]
+    },
+    "HGT_1000mb": {
+      "idx_var": "HGT",
+      "idx_level": "1000 mb",
+      "units": "gpm",
+      "description": "1000-mb geopotential height",
+      "plausible_range": [
+        -500.0,
+        500.0
+      ]
+    },
+    "HGT_500mb": {
+      "idx_var": "HGT",
+      "idx_level": "500 mb",
+      "units": "gpm",
+      "description": "500-mb geopotential height",
+      "plausible_range": [
+        4500.0,
+        6500.0
+      ]
+    },
     "APCP_srf": {
       "idx_var": "APCP",
       "idx_level": "surface",
@@ -82,7 +122,7 @@
       ]
     }
   },
-  "schema_generated_at": "2026-12-16T01:41:35.163530+00:00",
+  "schema_generated_at": "2026-12-16T21:40:00.222863+00:00",
   "notes": [
     "Each JSONL line is one observation of (station, init, fxx, variable).",
     "Deduplicate on (station_id, model, init_datetime, fxx, variable); later writes win.",
