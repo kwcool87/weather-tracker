@@ -142,16 +142,21 @@ def fetch_mrms_hour(end_utc: datetime, stations: list[dict] | None = None,
     Fetch one hour of MRMS Pass2 QPE for all stations.
 
     Returns {station_id: {precip_mm, precip_in, retrieved_at}}.
-    If the key doesn't exist (Pass2 not yet published), returns an
-    empty dict.
+    If the key doesn't exist, returns {"_missing_key": <key>}.
+    On other errors, {"_error": ...}.
     """
     stations = stations or [s for s in backtest_stations() if s.get("lat") is not None]
+    key = mrms_s3_key(end_utc)
     try:
         grib_bytes = _fetch_mrms_grib_bytes(end_utc)
     except _s3.exceptions.NoSuchKey:
-        return {}
+        return {"_missing_key": key}
     except Exception as e:
-        return {"_error": str(e)}
+        # Botocore catches 404s as ClientError, not NoSuchKey on non-list ops
+        err_s = str(e)
+        if "NoSuchKey" in err_s or "404" in err_s:
+            return {"_missing_key": key}
+        return {"_error": err_s, "_key": key}
     vals_mm = _extract_station_values(grib_bytes, stations)
     now = datetime.now(timezone.utc).isoformat()
     out = {}
@@ -222,15 +227,31 @@ def acquire_hourly_mrms(start: datetime, end: datetime,
     return {"counts": counts, "errors": errors[:20]}
 
 
+def probe_bucket(date_str: str = None, prefix: str = "CONUS/", max_keys: int = 50):
+    """Debugging helper — list objects under a prefix to discover the
+    real path structure. date_str formats the prefix to narrow results."""
+    if date_str:
+        prefix = f"{prefix}MultiSensor_QPE_01H_Pass2/{date_str}/"
+    response = _s3.list_objects_v2(Bucket=BUCKET, Prefix=prefix, MaxKeys=max_keys)
+    return [obj["Key"] for obj in response.get("Contents", [])]
+
+
 if __name__ == "__main__":
-    # Pilot: one recent full day
+    import sys
     from datetime import datetime, timedelta, timezone
-    now = datetime.now(timezone.utc)
-    # Use 3-day lag to be safe (Pass2 generally available after ~2h)
-    target_day = now - timedelta(days=3)
-    start = target_day.replace(hour=0, minute=0, second=0, microsecond=0)
-    end   = start + timedelta(hours=23)
-    print(f"Pilot: fetching MRMS Pass2 for {start.date()}  "
-          f"({start.isoformat()} → {end.isoformat()})")
-    summary = acquire_hourly_mrms(start, end)
-    print(json.dumps(summary, indent=2))
+    if len(sys.argv) > 1 and sys.argv[1] == "probe":
+        date_str = sys.argv[2] if len(sys.argv) > 2 else None
+        keys = probe_bucket(date_str)
+        print(f"Found {len(keys)} keys under prefix:")
+        for k in keys[:20]:
+            print(f"  {k}")
+    else:
+        # Pilot: one recent full day
+        now = datetime.now(timezone.utc)
+        target_day = now - timedelta(days=3)
+        start = target_day.replace(hour=0, minute=0, second=0, microsecond=0)
+        end   = start + timedelta(hours=23)
+        print(f"Pilot: fetching MRMS Pass2 for {start.date()}  "
+              f"({start.isoformat()} → {end.isoformat()})")
+        summary = acquire_hourly_mrms(start, end)
+        print(json.dumps(summary, indent=2))
