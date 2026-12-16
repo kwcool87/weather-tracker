@@ -1,0 +1,77 @@
+name: NEXRAD Batch Pilot
+
+# Runs backtest/nexrad_batch_pilot.py across a curated list of
+# historical issuance times (40 precipitation events across all 13
+# months + 10 dry periods for false-alarm verification). Writes to
+# the shared backtest/nexrad_pilot_results.jsonl.
+#
+# Timeout: 6h. Each event ~3 min (list + fetch + pysteps extract).
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_events:
+        description: 'cap number of events (dev shortcut; blank = all)'
+        required: false
+        default: ''
+      events_path:
+        description: 'tsv file path relative to repo root'
+        required: false
+        default: 'backtest/radar_events.tsv'
+
+jobs:
+  batch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system GRIB2 library
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes-dev libgdal-dev gdal-bin
+
+      - name: Install Python packages
+        run: |
+          pip install 'numpy<2' 'xarray<2024' cfgrib boto3 pyproj \
+                      'pysteps<2.0' opencv-python-headless
+
+      - name: Run NEXRAD batch pilot
+        continue-on-error: true
+        run: |
+          ARGS="--events ${{ inputs.events_path }}"
+          if [ -n "${{ inputs.max_events }}" ]; then
+            ARGS="$ARGS --max-events ${{ inputs.max_events }}"
+          fi
+          python -m backtest.nexrad_batch_pilot $ARGS
+
+      - name: Score nowcasts vs persistence
+        continue-on-error: true
+        run: python -m backtest.nexrad_evaluator
+
+      - name: Commit batch pilot results
+        run: |
+          git config --local user.email "weather-bot@users.noreply.github.com"
+          git config --local user.name "Weather Bot"
+          git add backtest/nexrad_pilot_results.jsonl \
+                  backtest/nexrad_batch_pilot_runs.jsonl \
+                  backtest/nexrad_evaluation.json \
+                  backtest/mrms_s3_listing.jsonl || true
+          if git diff --staged --quiet; then
+            echo "No pilot results to commit."
+          else
+            git commit -m "🛰 NEXRAD batch pilot: $(date -u +%Y-%m-%dT%H:%MZ)"
+            for attempt in 1 2 3 4 5; do
+              git pull --rebase origin main && git push && break
+              sleep $((attempt * 5))
+            done
+          fi
