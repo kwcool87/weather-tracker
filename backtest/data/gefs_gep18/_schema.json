@@ -1,0 +1,91 @@
+{
+  "model": "gefs_gep18",
+  "standard_variables": {
+    "TMP_2m": {
+      "idx_var": "TMP",
+      "idx_level": "2 m above ground",
+      "units": "K",
+      "description": "2-metre air temperature",
+      "plausible_range": [
+        200.0,
+        330.0
+      ]
+    },
+    "DPT_2m": {
+      "idx_var": "DPT",
+      "idx_level": "2 m above ground",
+      "units": "K",
+      "description": "2-metre dew point",
+      "plausible_range": [
+        180.0,
+        310.0
+      ]
+    },
+    "UGRD_10m": {
+      "idx_var": "UGRD",
+      "idx_level": "10 m above ground",
+      "units": "m/s",
+      "description": "10-m east-west wind",
+      "plausible_range": [
+        -80.0,
+        80.0
+      ]
+    },
+    "VGRD_10m": {
+      "idx_var": "VGRD",
+      "idx_level": "10 m above ground",
+      "units": "m/s",
+      "description": "10-m north-south wind",
+      "plausible_range": [
+        -80.0,
+        80.0
+      ]
+    },
+    "PWAT_atm": {
+      "idx_var": "PWAT",
+      "idx_level": "entire atmosphere (considered as a single layer)",
+      "units": "kg/m^2",
+      "description": "precipitable water (total column)",
+      "plausible_range": [
+        0.0,
+        100.0
+      ]
+    },
+    "CAPE_srf": {
+      "idx_var": "CAPE",
+      "idx_level": "surface",
+      "units": "J/kg",
+      "description": "surface-based CAPE",
+      "plausible_range": [
+        0.0,
+        8000.0
+      ]
+    },
+    "TCDC_atm": {
+      "idx_var": "TCDC",
+      "idx_level": "entire atmosphere",
+      "units": "%",
+      "description": "total cloud cover",
+      "plausible_range": [
+        0.0,
+        100.0
+      ]
+    },
+    "APCP_srf": {
+      "idx_var": "APCP",
+      "idx_level": "surface",
+      "units": "kg/m^2",
+      "description": "accumulated precipitation (model-specific accumulation window)",
+      "plausible_range": [
+        0.0,
+        500.0
+      ]
+    }
+  },
+  "schema_generated_at": "2026-12-16T01:41:35.162037+00:00",
+  "notes": [
+    "Each JSONL line is one observation of (station, init, fxx, variable).",
+    "Deduplicate on (station_id, model, init_datetime, fxx, variable); later writes win.",
+    "Units are raw-model: Kelvin for temperature, kg/m\u00b2 for precip accumulation. Convert at analysis time, not at persistence time, so the archive stays close to the source."
+  ]
+}
