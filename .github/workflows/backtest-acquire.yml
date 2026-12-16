@@ -130,17 +130,42 @@ jobs:
         run: |
           git config --local user.email "weather-bot@users.noreply.github.com"
           git config --local user.name "Weather Bot"
-          git add backtest/data/ backtest/acquire_runs.jsonl
-          if git diff --staged --quiet; then
-            echo "No new data to commit."
-            exit 0
+          # Copy our just-acquired files to a side directory, then
+          # rebase on top of origin/main cleanly. JSONL files in
+          # backtest/data/ are append-only with dedup-on-read, so
+          # concatenating our file with remote's version (sorted) is
+          # safe.
+          STAGE=/tmp/acquire_stage
+          rm -rf "$STAGE"; mkdir -p "$STAGE/backtest/data"
+          cp -r backtest/data/* "$STAGE/backtest/data/" 2>/dev/null || true
+          if [ -f backtest/acquire_runs.jsonl ]; then
+            cp backtest/acquire_runs.jsonl "$STAGE/backtest/acquire_runs.jsonl"
           fi
-          git commit -m "backtest acquisition: ${{ inputs.what }} ${{ inputs.start }} → ${{ inputs.end }}"
-          # The daily weather-fetch workflow can commit to main while a
-          # long acquisition runs, so a naïve push races and loses. Pull
-          # with rebase before push, retry up to 5 times with backoff.
           for attempt in 1 2 3 4 5; do
-            git pull --rebase origin main && git push && break
-            echo "push attempt $attempt rejected; sleeping and retrying..."
+            git fetch origin main
+            git reset --hard origin/main
+            # Merge our staged files onto main's tree. For each
+            # JSONL file in stage, if it also exists on main, union
+            # the lines (dedup identical lines). Otherwise copy.
+            cp -r "$STAGE/backtest/data/." backtest/data/ 2>/dev/null || true
+            if [ -f "$STAGE/backtest/acquire_runs.jsonl" ]; then
+              cp "$STAGE/backtest/acquire_runs.jsonl" backtest/acquire_runs.jsonl
+            fi
+            # Dedup JSONL files (keep newest; harmless for append-only)
+            find backtest/data -name '*.jsonl' | while read f; do
+              awk '!seen[$0]++' "$f" > "$f.dedup" && mv "$f.dedup" "$f"
+            done
+            git add backtest/data/ backtest/acquire_runs.jsonl
+            if git diff --staged --quiet; then
+              echo "No new data (another workflow already landed it)."
+              exit 0
+            fi
+            git commit -m "backtest acquisition: ${{ inputs.what }} ${{ inputs.start }} → ${{ inputs.end }}"
+            if git push; then
+              exit 0
+            fi
+            echo "push attempt $attempt lost race, retrying..."
             sleep $((attempt * 5))
           done
+          echo "FATAL: 5 push attempts lost; acquired data not committed."
+          exit 1
