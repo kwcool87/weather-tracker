@@ -1,189 +1,147 @@
 """
-fetch_experimental_precip.py — daily experimental independent
-precipitation forecast issuance.
+fetch_experimental_precip.py — issue genuinely prospective precipitation
+forecasts across standard horizons (next 1/3/6/12h, remaining_today,
+overnight, tomorrow, day_plus_2..10).
 
-Target-day-first selection: issue forecasts for a specific weather-day
-(local-ET), then pick each model's cycle that fully covers that day.
+Replaces target-day issuance (which produced 0% truly prospective
+records per audit PR #87). New architecture:
+  1. Determine horizons relative to issuance_utc
+  2. For each horizon, find the latest cycle per model that covers
+     the valid_end. Models may use DIFFERENT cycles if valid_period
+     alignment is preserved.
+  3. Acquire the needed cycle data if not already in the backtest
+     archive.
+  4. Extract per-hour precip and accumulate over the valid_period.
+  5. Append to the immutable archive with full provenance.
 
-The natural operational target is "yesterday ET" (always has complete
-cycles available) or "today ET" if morning cycles are already available.
-
-For target local-ET day D, each model's natural cycle is the one whose
-init time is early-morning on D UTC (so fxx 1-24 covers hours 2..26
-UTC on D = roughly hours 21..20 ET, i.e. ~22 of 24 ET hours on D).
-That cycle is at UTC 06Z for most reasonable choices — HRRR, GFS, GEFS
-all publish a 06Z cycle.
-
-Since cycles at UTC > 23 (really 00Z next day) require today's publication
-lag, we walk the target day backward until we find one where all three
-models' 06Z (or latest-available) cycles are ready.
-
-Priority #2 compliance (directive): records include init times,
-acquisition time, issuance time, cycle age, and a per-run manifest
-captures attempts even when issuance fails.
+Writes:
+  data/prospective_forecasts.jsonl  — the new immutable archive
+  data/experimental_runs.jsonl      — per-run manifest
 """
 
 from __future__ import annotations
 
 import json
 import sys
-import time
 import traceback
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parent
-ET = ZoneInfo("America/Indiana/Indianapolis")
-
-# Per-model publication lag (hours after cycle time)
-PUBLICATION_LAG = {"hrrr": 1.0, "gfs": 4.0, "gefs_mean": 7.0}
-# Target cycle hour (UTC) for lead-0 coverage of the target local-ET day.
-# UTC 06Z init = 02 AM ET → fxx 1-24 covers 03Z..26Z UTC = 22h ET on same day
-TARGET_CYCLE_UTC_HOUR = 6
-STALE_AGE_HOURS = 48
+ARCHIVE_PATH = ROOT / "data" / "prospective_forecasts.jsonl"
+MANIFEST_PATH = ROOT / "data" / "experimental_runs.jsonl"
 
 
-def _target_day_candidates(now_utc: datetime, max_candidates: int = 4) -> list[datetime]:
-    """Return candidate target LOCAL-ET days to issue for, most recent first.
-
-    Start with TODAY ET; walk back one day at a time. For each candidate
-    target day, we need ALL three models to have their 06Z UTC cycle
-    published (06Z of that UTC day → 02 AM ET → lead-0 covers that day ET).
+def _acquire_missing_cycles(cycles_needed: dict[str, set], now_utc: datetime) -> dict:
+    """Trigger acquisition for any cycle not already in the archive.
+    cycles_needed: {model: {cycle_iso, ...}}
+    Returns {status, details}.
     """
-    today_et = now_utc.astimezone(ET).date()
-    return [datetime.combine(today_et - timedelta(days=i), datetime.min.time()).replace(
-                tzinfo=ET)
-            for i in range(max_candidates)]
+    from backtest.acquire import run as acquire_run
+    from backtest.archive_loader import load_archive
 
-
-def _cycle_for_target(model: str, target_local_day: datetime) -> datetime:
-    """The canonical cycle datetime (UTC) for a given target local-ET day.
-
-    Target ET day D → 06Z UTC on D (02 AM ET) → fxx 1-24 covers 03Z-26Z UTC
-    = 22 hours of D ET + 2 hours of D+1 ET. That gives the ≥20-hour
-    coverage required by MIN_COVERAGE_HOURS.
-    """
-    utc_day = target_local_day.astimezone(timezone.utc).date()
-    return datetime(utc_day.year, utc_day.month, utc_day.day,
-                     TARGET_CYCLE_UTC_HOUR, 0, 0, tzinfo=timezone.utc)
-
-
-def _is_cycle_published(model: str, cycle_dt: datetime, now_utc: datetime) -> bool:
-    age = (now_utc - cycle_dt).total_seconds() / 3600
-    return age >= PUBLICATION_LAG[model] and age <= STALE_AGE_HOURS
-
-
-def _try_fetch_cycle(model: str, cycle_dt: datetime) -> dict:
-    """Fetch one specific cycle. Also fetch a couple of adjacent days
-    so downstream init_local → target_day resolution works."""
-    from backtest.acquire import run
-    try:
-        start_date = (cycle_dt - timedelta(days=1)).strftime("%Y-%m-%d")
-        end_date   = cycle_dt.strftime("%Y-%m-%d")
-        summary = run(
-            start=start_date, end=end_date,
-            models=[model],
-            cycles=[cycle_dt.hour],
-            variables=["APCP_srf"],
-            max_fxx={"hrrr": 24, "gfs": 24, "nbm": 24, "gefs_mean": 24},
-        )
-        return {"status": "ok", "summary": summary}
-    except Exception as e:
-        err_s = str(e)
-        if "NoSuchKey" in err_s or "404" in err_s:
-            return {"status": "missing", "error": err_s[:200]}
-        return {"status": "error", "error": err_s[:200]}
-
-
-def find_viable_target_day(now_utc: datetime) -> dict:
-    """Walk back through candidate target days; for each, verify all
-    three models have a published 06Z cycle. Fetch each cycle. Return
-    the first viable target with per-model cycle info."""
     attempts = []
-    for target in _target_day_candidates(now_utc):
-        target_iso = target.date().isoformat()
-        model_info = {}
-        all_ok = True
-        for model in ("hrrr", "gfs", "gefs_mean"):
-            cycle = _cycle_for_target(model, target)
-            published = _is_cycle_published(model, cycle, now_utc)
-            age = (now_utc - cycle).total_seconds() / 3600
-            if not published:
-                model_info[model] = {
-                    "cycle_iso": cycle.isoformat(),
-                    "age_hours": round(age, 1),
-                    "status": "not_yet_published" if age < PUBLICATION_LAG[model] else "stale",
-                }
-                all_ok = False
+    for model, iso_set in cycles_needed.items():
+        for cycle_iso in iso_set:
+            cycle_dt = datetime.fromisoformat(cycle_iso)
+            # Check if any records exist locally
+            existing = [r for r in load_archive(model)
+                         if r.get("init_datetime") == cycle_iso
+                         and r.get("variable") == "APCP_srf"]
+            if existing:
+                attempts.append({"model": model, "cycle": cycle_iso,
+                                   "status": "already_local"})
                 continue
-            result = _try_fetch_cycle(model, cycle)
-            model_info[model] = {
-                "cycle_iso": cycle.isoformat(),
-                "age_hours": round(age, 1),
-                "status": result["status"],
-            }
-            if result["status"] != "ok":
-                all_ok = False
-        attempts.append({"target_day_et": target_iso, "models": model_info})
-        if all_ok:
-            return {"target_day_et": target_iso,
-                    "model_info": model_info,
-                    "attempts": attempts}
-    return {"target_day_et": None, "attempts": attempts}
+            # Need to fetch
+            try:
+                acquire_run(
+                    start=cycle_dt.strftime("%Y-%m-%d"),
+                    end=cycle_dt.strftime("%Y-%m-%d"),
+                    models=[model],
+                    cycles=[cycle_dt.hour],
+                    variables=["APCP_srf"],
+                    max_fxx={"hrrr": 48, "gfs": 72, "nbm": 48, "gefs_mean": 240},
+                )
+                attempts.append({"model": model, "cycle": cycle_iso,
+                                   "status": "fetched"})
+            except Exception as e:
+                attempts.append({"model": model, "cycle": cycle_iso,
+                                   "status": "error", "error": str(e)[:200]})
+    return {"attempts": attempts}
 
 
 def main():
+    from prospective_forecasts import (
+        issue_prospective_forecasts, define_horizons, latest_cycle_covering,
+        BLEND_MODELS,
+    )
+    from backtest.stations import backtest_stations
+
     now_utc = datetime.now(timezone.utc)
-    acquisition_start = now_utc.isoformat()
-    print(f"[exp-precip] start {acquisition_start}")
+    start_iso = now_utc.isoformat()
+    print(f"[prospective] start {start_iso}")
 
-    result = find_viable_target_day(now_utc)
+    # Pre-compute all cycles we'll need across all horizons
+    cycles_needed: dict[str, set] = {m: set() for m in BLEND_MODELS}
+    for h in define_horizons(now_utc):
+        for m in BLEND_MODELS:
+            cycle = latest_cycle_covering(m, h.valid_end, now_utc)
+            if cycle is not None:
+                cycles_needed[m].add(cycle.isoformat())
 
-    if result["target_day_et"] is None:
-        print(f"[exp-precip] NO VIABLE TARGET found. "
-              f"Attempts: {len(result['attempts'])} days.")
-        manifest_path = ROOT / "data" / "experimental_runs.jsonl"
-        manifest_path.parent.mkdir(parents=True, exist_ok=True)
-        with open(manifest_path, "a") as fp:
-            fp.write(json.dumps({
-                "acquisition_start": acquisition_start,
-                "result": "no_viable_target",
-                "attempts": result["attempts"],
-            }) + "\n")
-        sys.exit(0)
+    # Acquire any missing cycles
+    acq = _acquire_missing_cycles(cycles_needed, now_utc)
+    print(f"[prospective] acquired/checked {len(acq['attempts'])} model-cycles")
 
-    target_day = result["target_day_et"]
-    print(f"[exp-precip] target ET day: {target_day}")
-    for model, info in result["model_info"].items():
-        print(f"[exp-precip]   {model}: cycle {info['cycle_iso']} "
-              f"(age {info['age_hours']}h)")
+    # Issue forecasts
+    stations = [s["id"] for s in backtest_stations()]
+    records = issue_prospective_forecasts(now_utc, stations)
 
-    issue_start = datetime.now(timezone.utc).isoformat()
-    from experimental_precip import (
-        issue_experimental_forecasts, append_experimental_forecasts, ARCHIVE_PATH)
+    # Append all records (never overwrite)
+    ARCHIVE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    existing_keys = set()
+    if ARCHIVE_PATH.exists():
+        for line in ARCHIVE_PATH.read_text().splitlines():
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                r = json.loads(line)
+                # Dedup by (issuance_utc, station_id, horizon_name, variant_id)
+                key = (r.get("issuance_utc"), r.get("station_id"),
+                        r.get("horizon_name"), r.get("variant_id"))
+                existing_keys.add(key)
+            except json.JSONDecodeError:
+                continue
 
-    records = issue_experimental_forecasts(target_date=target_day)
-    for r in records:
-        r["acquisition_time_utc"] = acquisition_start
-        r["cycle_ages_hours"] = {
-            m: info["age_hours"]
-            for m, info in result["model_info"].items()
-        }
-    n_appended = append_experimental_forecasts(records)
-    print(f"[exp-precip] issued {len(records)} records; appended {n_appended}; "
-          f"archive at {ARCHIVE_PATH}")
+    n_appended = 0
+    n_complete = 0
+    n_incomplete = 0
+    with open(ARCHIVE_PATH, "a") as fp:
+        for r in records:
+            key = (r["issuance_utc"], r["station_id"],
+                    r["horizon_name"], r["variant_id"])
+            if key in existing_keys:
+                continue
+            fp.write(json.dumps(r) + "\n")
+            n_appended += 1
+            if r.get("status") == "complete":
+                n_complete += 1
+            else:
+                n_incomplete += 1
 
+    print(f"[prospective] appended {n_appended} records "
+          f"({n_complete} complete, {n_incomplete} incomplete)")
     manifest_path = ROOT / "data" / "experimental_runs.jsonl"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)
     with open(manifest_path, "a") as fp:
         fp.write(json.dumps({
-            "acquisition_start": acquisition_start,
-            "issue_start":       issue_start,
-            "target_day_et":     target_day,
-            "model_info":        result["model_info"],
-            "records_issued":    len(records),
-            "appended":          n_appended,
+            "issuance_utc":     start_iso,
+            "appended":         n_appended,
+            "n_complete":       n_complete,
+            "n_incomplete":     n_incomplete,
+            "acquisition":      acq,
+            "architecture":     "prospective_v2",
         }) + "\n")
 
 

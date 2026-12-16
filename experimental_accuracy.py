@@ -33,7 +33,12 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-ARCHIVE_PATH = ROOT / "data" / "experimental_precip_archive.jsonl"
+# New prospective architecture writes to prospective_forecasts.jsonl.
+# We score BOTH archives (the old target-day one is read-only and most
+# of its records are excluded as HISTORICAL_REPLAY) — but the new one
+# is the operational source of truth going forward.
+LEGACY_ARCHIVE_PATH = ROOT / "data" / "experimental_precip_archive.jsonl"
+PROSPECTIVE_ARCHIVE_PATH = ROOT / "data" / "prospective_forecasts.jsonl"
 OBS_DIR      = ROOT / "backtest" / "data" / "observations"
 SUMMARY_PATH = ROOT / "data" / "experimental_accuracy.json"
 ROWS_PATH    = ROOT / "data" / "experimental_accuracy_rows.jsonl"
@@ -44,11 +49,11 @@ N_BOOT = 1000
 SEED = 20261216
 
 
-def _load_experimental() -> list[dict]:
-    if not ARCHIVE_PATH.exists():
+def _load_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
         return []
     rows = []
-    for line in ARCHIVE_PATH.read_text().splitlines():
+    for line in path.read_text().splitlines():
         line = line.strip()
         if not line:
             continue
@@ -57,6 +62,16 @@ def _load_experimental() -> list[dict]:
         except json.JSONDecodeError:
             continue
     return rows
+
+
+def _load_experimental() -> list[dict]:
+    """Legacy target-day archive. Mostly historical replay — filtered later."""
+    return _load_jsonl(LEGACY_ARCHIVE_PATH)
+
+
+def _load_prospective() -> list[dict]:
+    """New valid-period prospective archive."""
+    return _load_jsonl(PROSPECTIVE_ARCHIVE_PATH)
 
 
 def _load_observations() -> dict[str, dict[str, dict]]:
