@@ -1,0 +1,334 @@
+{
+  "partitions": {
+    "DEV_fall2026": {
+      "n": 3040,
+      "thresholds": {
+        "0.1": {
+          "n": 3040,
+          "n_obs_events": 583,
+          "base_rate": 0.1918,
+          "variants": {
+            "gefs_31m": {
+              "brier": 0.1081,
+              "brier_skill": 0.3027,
+              "csi_at_pct_50": {
+                "tp": 279,
+                "fp": 125,
+                "fn": 304,
+                "tn": 2332,
+                "csi": 0.3940677966101695
+              }
+            },
+            "hrrr_plus_gefs_32m": {
+              "brier": 0.104,
+              "brier_skill": 0.329,
+              "csi_at_pct_50": {
+                "tp": 288,
+                "fp": 125,
+                "fn": 295,
+                "tn": 2332,
+                "csi": 0.4067796610169492
+              }
+            },
+            "hrrr_indicator": {
+              "brier": 0.0678,
+              "brier_skill": 0.5628,
+              "csi_at_pct_50": {
+                "tp": 399,
+                "fp": 22,
+                "fn": 184,
+                "tn": 2435,
+                "csi": 0.6595041322314049
+              }
+            }
+          }
+        },
+        "0.25": {
+          "n": 3040,
+          "n_obs_events": 399,
+          "base_rate": 0.1313,
+          "variants": {
+            "gefs_31m": {
+              "brier": 0.0785,
+              "brier_skill": 0.3113,
+              "csi_at_pct_50": {
+                "tp": 156,
+                "fp": 51,
+                "fn": 243,
+                "tn": 2590,
+                "csi": 0.3466666666666667
+              }
+            },
+            "hrrr_plus_gefs_32m": {
+              "brier": 0.0755,
+              "brier_skill": 0.3381,
+              "csi_at_pct_50": {
+                "tp": 166,
+                "fp": 51,
+                "fn": 233,
+                "tn": 2590,
+                "csi": 0.3688888888888889
+              }
+            },
+            "hrrr_indicator": {
+              "brier": 0.0418,
+              "brier_skill": 0.6336,
+              "csi_at_pct_50": {
+                "tp": 294,
+                "fp": 22,
+                "fn": 105,
+                "tn": 2619,
+                "csi": 0.6983372921615202
+              }
+            }
+          }
+        },
+        "0.5": {
+          "n": 3040,
+          "n_obs_events": 209,
+          "base_rate": 0.0688,
+          "variants": {
+            "gefs_31m": {
+              "brier": 0.0463,
+              "brier_skill": 0.2761,
+              "csi_at_pct_50": {
+                "tp": 64,
+                "fp": 22,
+                "fn": 145,
+                "tn": 2809,
+                "csi": 0.27705627705627706
+              }
+            },
+            "hrrr_plus_gefs_32m": {
+              "brier": 0.0442,
+              "brier_skill": 0.309,
+              "csi_at_pct_50": {
+                "tp": 67,
+                "fp": 22,
+                "fn": 142,
+                "tn": 2809,
+                "csi": 0.29004329004329005
+              }
+            },
+            "hrrr_indicator": {
+              "brier": 0.0227,
+              "brier_skill": 0.6455,
+              "csi_at_pct_50": {
+                "tp": 173,
+                "fp": 33,
+                "fn": 36,
+                "tn": 2798,
+                "csi": 0.7148760330578512
+              }
+            }
+          }
+        },
+        "1.0": {
+          "n": 3040,
+          "n_obs_events": 75,
+          "base_rate": 0.0247,
+          "variants": {
+            "gefs_31m": {
+              "brier": 0.0187,
+              "brier_skill": 0.2235,
+              "csi_at_pct_50": {
+                "tp": 15,
+                "fp": 4,
+                "fn": 60,
+                "tn": 2961,
+                "csi": 0.189873417721519
+              }
+            },
+            "hrrr_plus_gefs_32m": {
+              "brier": 0.018,
+              "brier_skill": 0.2519,
+              "csi_at_pct_50": {
+                "tp": 17,
+                "fp": 5,
+                "fn": 58,
+                "tn": 2960,
+                "csi": 0.2125
+              }
+            },
+            "hrrr_indicator": {
+              "brier": 0.0145,
+              "brier_skill": 0.3985,
+              "csi_at_pct_50": {
+                "tp": 53,
+                "fp": 22,
+                "fn": 22,
+                "tn": 2943,
+                "csi": 0.5463917525773195
+              }
+            }
+          }
+        }
+      }
+    },
+    "POOLED": {
+      "n": 3040,
+      "thresholds": {
+        "0.1": {
+          "n": 3040,
+          "n_obs_events": 583,
+          "base_rate": 0.1918,
+          "variants": {
+            "gefs_31m": {
+              "brier": 0.1081,
+              "brier_skill": 0.3027,
+              "csi_at_pct_50": {
+                "tp": 279,
+                "fp": 125,
+                "fn": 304,
+                "tn": 2332,
+                "csi": 0.3940677966101695
+              }
+            },
+            "hrrr_plus_gefs_32m": {
+              "brier": 0.104,
+              "brier_skill": 0.329,
+              "csi_at_pct_50": {
+                "tp": 288,
+                "fp": 125,
+                "fn": 295,
+                "tn": 2332,
+                "csi": 0.4067796610169492
+              }
+            },
+            "hrrr_indicator": {
+              "brier": 0.0678,
+              "brier_skill": 0.5628,
+              "csi_at_pct_50": {
+                "tp": 399,
+                "fp": 22,
+                "fn": 184,
+                "tn": 2435,
+                "csi": 0.6595041322314049
+              }
+            }
+          }
+        },
+        "0.25": {
+          "n": 3040,
+          "n_obs_events": 399,
+          "base_rate": 0.1313,
+          "variants": {
+            "gefs_31m": {
+              "brier": 0.0785,
+              "brier_skill": 0.3113,
+              "csi_at_pct_50": {
+                "tp": 156,
+                "fp": 51,
+                "fn": 243,
+                "tn": 2590,
+                "csi": 0.3466666666666667
+              }
+            },
+            "hrrr_plus_gefs_32m": {
+              "brier": 0.0755,
+              "brier_skill": 0.3381,
+              "csi_at_pct_50": {
+                "tp": 166,
+                "fp": 51,
+                "fn": 233,
+                "tn": 2590,
+                "csi": 0.3688888888888889
+              }
+            },
+            "hrrr_indicator": {
+              "brier": 0.0418,
+              "brier_skill": 0.6336,
+              "csi_at_pct_50": {
+                "tp": 294,
+                "fp": 22,
+                "fn": 105,
+                "tn": 2619,
+                "csi": 0.6983372921615202
+              }
+            }
+          }
+        },
+        "0.5": {
+          "n": 3040,
+          "n_obs_events": 209,
+          "base_rate": 0.0688,
+          "variants": {
+            "gefs_31m": {
+              "brier": 0.0463,
+              "brier_skill": 0.2761,
+              "csi_at_pct_50": {
+                "tp": 64,
+                "fp": 22,
+                "fn": 145,
+                "tn": 2809,
+                "csi": 0.27705627705627706
+              }
+            },
+            "hrrr_plus_gefs_32m": {
+              "brier": 0.0442,
+              "brier_skill": 0.309,
+              "csi_at_pct_50": {
+                "tp": 67,
+                "fp": 22,
+                "fn": 142,
+                "tn": 2809,
+                "csi": 0.29004329004329005
+              }
+            },
+            "hrrr_indicator": {
+              "brier": 0.0227,
+              "brier_skill": 0.6455,
+              "csi_at_pct_50": {
+                "tp": 173,
+                "fp": 33,
+                "fn": 36,
+                "tn": 2798,
+                "csi": 0.7148760330578512
+              }
+            }
+          }
+        },
+        "1.0": {
+          "n": 3040,
+          "n_obs_events": 75,
+          "base_rate": 0.0247,
+          "variants": {
+            "gefs_31m": {
+              "brier": 0.0187,
+              "brier_skill": 0.2235,
+              "csi_at_pct_50": {
+                "tp": 15,
+                "fp": 4,
+                "fn": 60,
+                "tn": 2961,
+                "csi": 0.189873417721519
+              }
+            },
+            "hrrr_plus_gefs_32m": {
+              "brier": 0.018,
+              "brier_skill": 0.2519,
+              "csi_at_pct_50": {
+                "tp": 17,
+                "fp": 5,
+                "fn": 58,
+                "tn": 2960,
+                "csi": 0.2125
+              }
+            },
+            "hrrr_indicator": {
+              "brier": 0.0145,
+              "brier_skill": 0.3985,
+              "csi_at_pct_50": {
+                "tp": 53,
+                "fp": 22,
+                "fn": 22,
+                "tn": 2943,
+                "csi": 0.5463917525773195
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
