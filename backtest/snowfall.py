@@ -51,6 +51,22 @@ DEWPOINT_DEPRESSION_SNOW = 2.0
 SLR_MIN = 5.0
 SLR_MAX = 30.0
 
+# Wet-bulb cutoffs (Fahrenheit). Operational forecasting literature
+# (e.g., Baldwin & Contorno 1993, Reeves 2016) typically uses wet-bulb
+# temperature as the primary rain/snow discriminator because it
+# accounts for evaporative cooling of falling hydrometeors.
+TW_SNOW_MAX  = 32.0   # Tw ≤ 32°F → likely snow
+TW_RAIN_MIN  = 36.0   # Tw ≥ 36°F → likely rain
+                       # In between is MIXED / sleet.
+
+
+def _wet_bulb_f(temp_f: float, dpt_f: float) -> float:
+    """1/3-rule approximation for wet-bulb temperature (Fahrenheit).
+    Tw ≈ T − (T − Td)/3. Accurate within ~1°F for low-dewpoint-depression
+    cases that matter for winter precip type. For higher accuracy use
+    Stull 2011 or iterative psychrometric calculation."""
+    return temp_f - (temp_f - dpt_f) / 3.0
+
 
 def snow_to_liquid_ratio(temp_f: float) -> float:
     """Kuchera-style SLR curve, 2m-temperature-based. Returns a ratio
@@ -62,7 +78,8 @@ def snow_to_liquid_ratio(temp_f: float) -> float:
 
 
 def classify_precip_type(temp_f: float, dpt_f: float | None) -> str:
-    """Return 'RAIN', 'SNOW', 'MIXED' based on 2m temp and dew-point depression."""
+    """V1: Return 'RAIN', 'SNOW', 'MIXED' from 2m-dry-bulb + dewpoint
+    depression. Legacy classifier kept for A/B comparison with V2."""
     if temp_f >= RAIN_T_MIN:
         return "RAIN"
     if temp_f < SNOW_T_MAX:
@@ -72,13 +89,28 @@ def classify_precip_type(temp_f: float, dpt_f: float | None) -> str:
     return "MIXED"
 
 
+def classify_precip_type_wetbulb(temp_f: float, dpt_f: float | None) -> str:
+    """V2: Wet-bulb-based precip type (recommended operational default).
+    Falls back to dry-bulb when dewpoint is missing."""
+    if dpt_f is None:
+        return classify_precip_type(temp_f, dpt_f)
+    tw = _wet_bulb_f(temp_f, dpt_f)
+    if tw >= TW_RAIN_MIN:
+        return "RAIN"
+    if tw <= TW_SNOW_MAX:
+        return "SNOW"
+    return "MIXED"
+
+
 def _hourly_liquid_apcp_in(fxx_vals: dict[int, float]) -> dict[int, float]:
     """HRRR cumulative-since-init APCP → per-hour liquid-equivalent inches."""
     diffs = diff_cumulative(fxx_vals)
     return {h: max(0.0, v or 0.0) * MM_TO_IN for h, v in diffs.items()}
 
 
-def daily_snowfall_in(records: list[dict]) -> dict[tuple, dict[str, dict]]:
+def daily_snowfall_in(records: list[dict],
+                        classifier=classify_precip_type,
+                        ) -> dict[tuple, dict[str, dict]]:
     """
     records: HRRR archive rows at a station+init across variables
       APCP_srf (cumulative mm), TMP_2m (K), DPT_2m (K).
@@ -125,7 +157,7 @@ def daily_snowfall_in(records: list[dict]) -> dict[tuple, dict[str, dict]]:
             d_f = KELVIN_TO_F(dpt_k) if dpt_k is not None else None
             valid_utc = init_dt + timedelta(hours=fxx)
             local_day = valid_utc.astimezone(ET).strftime("%Y-%m-%d")
-            ptype = classify_precip_type(t_f, d_f)
+            ptype = classifier(t_f, d_f)
             slr   = snow_to_liquid_ratio(t_f)
 
             bucket = out[key][local_day]

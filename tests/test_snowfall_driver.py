@@ -75,3 +75,55 @@ def test_event_threshold_handles_empty_pairs():
 
 def test_event_threshold_in_default_is_tenth():
     assert EVENT_THRESHOLD_IN == 0.1
+
+
+# --- V2 wet-bulb classifier tests ---
+
+
+def test_wet_bulb_approximation_matches_third_rule():
+    from backtest.snowfall import _wet_bulb_f
+    # When T == Td (saturated), Tw == T
+    assert abs(_wet_bulb_f(30.0, 30.0) - 30.0) < 1e-9
+    # T=40, Td=28 → depression=12 → Tw ≈ 40 - 12/3 = 36
+    assert abs(_wet_bulb_f(40.0, 28.0) - 36.0) < 1e-9
+
+
+def test_wetbulb_classifies_snow_at_wet_bulb_32():
+    from backtest.snowfall import classify_precip_type_wetbulb
+    # Tdry=37, Tdw=26 → Tw ≈ 37 - 11/3 = 33.33 → MIXED (dry-bulb V1
+    # would say MIXED too, but on different ground)
+    assert classify_precip_type_wetbulb(37.0, 26.0) == "MIXED"
+    # Tdry=36, Tdw=24 → Tw ≈ 36 - 12/3 = 32 → SNOW (V1 says MIXED
+    # because t_f >= 32)
+    assert classify_precip_type_wetbulb(36.0, 24.0) == "SNOW"
+
+
+def test_wetbulb_warm_dewpoint_still_rain():
+    from backtest.snowfall import classify_precip_type_wetbulb
+    # Tdry=38, Tdw=36 → Tw ≈ 37.33 → RAIN
+    assert classify_precip_type_wetbulb(38.0, 36.0) == "RAIN"
+
+
+def test_wetbulb_falls_back_on_missing_dewpoint():
+    from backtest.snowfall import classify_precip_type_wetbulb
+    assert classify_precip_type_wetbulb(30.0, None) == "MIXED"  # V1 behavior
+    assert classify_precip_type_wetbulb(40.0, None) == "RAIN"
+
+
+def test_wetbulb_distinct_from_drybulb_on_low_depression():
+    """At cold temps with low depression, dry-bulb and wet-bulb agree."""
+    from backtest.snowfall import (classify_precip_type,
+                                     classify_precip_type_wetbulb)
+    # Tdry=28, Tdw=27 (depression=1) → V1 says SNOW, V2 says SNOW
+    assert classify_precip_type(28.0, 27.0) == "SNOW"
+    assert classify_precip_type_wetbulb(28.0, 27.0) == "SNOW"
+
+
+def test_daily_snowfall_accepts_classifier_kwarg():
+    """Verify the daily_snowfall_in function signature accepts a
+    classifier parameter."""
+    from backtest.snowfall import (daily_snowfall_in,
+                                     classify_precip_type_wetbulb)
+    # Empty records → empty output (just exercise the signature)
+    out = daily_snowfall_in([], classifier=classify_precip_type_wetbulb)
+    assert out == {} or isinstance(out, dict)

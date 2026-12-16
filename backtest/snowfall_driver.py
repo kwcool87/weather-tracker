@@ -32,7 +32,9 @@ from collections import defaultdict
 from pathlib import Path
 
 from backtest.datastore import read_dedup
-from backtest.snowfall import daily_snowfall_in
+from backtest.snowfall import (
+    daily_snowfall_in, classify_precip_type, classify_precip_type_wetbulb,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 OBS_DIR = ROOT / "backtest" / "data" / "observations"
@@ -128,11 +130,13 @@ def _score_event_threshold(pairs: list[tuple[float, float]], thr: float
     }
 
 
-def evaluate_station(station_id: str) -> dict:
+def evaluate_station(station_id: str,
+                      classifier=classify_precip_type,
+                      variant_label: str = "v1_drybulb") -> dict:
     hrrr = _load_hrrr_records_for_station(station_id)
     if not hrrr:
         return {"station_id": station_id, "error": "no_hrrr_records"}
-    per_init_days = daily_snowfall_in(hrrr)
+    per_init_days = daily_snowfall_in(hrrr, classifier=classifier)
     forecast_by_day = _collapse_per_day(per_init_days)
     obs_by_day = _load_obs_snow_by_day(station_id)
 
@@ -164,6 +168,7 @@ def evaluate_station(station_id: str) -> dict:
 
     return {
         "station_id":         station_id,
+        "variant":            variant_label,
         "n_days_paired":      len(pairs),
         "n_obs_snow_events":  sum(1 for _, o in pairs if o >= EVENT_THRESHOLD_IN),
         "mae_in":             round(mae, 3) if mae is not None else None,
@@ -178,19 +183,19 @@ def evaluate_station(station_id: str) -> dict:
     }
 
 
-def main():
-    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
-    report = {"stations": {}}
+def _evaluate_variant(classifier, label: str) -> dict:
+    rep = {"stations": {}, "variant": label}
     for sid in STATIONS:
-        report["stations"][sid] = evaluate_station(sid)
-    # Pool across stations
+        rep["stations"][sid] = evaluate_station(
+            sid, classifier=classifier, variant_label=label
+        )
     all_pairs: list[tuple[float, float]] = []
-    for sid, r in report["stations"].items():
+    for sid, r in rep["stations"].items():
         for rec in r.get("paired_sample", []):
             all_pairs.append((rec["forecast_snow_in"], rec["observed_snow_in"]))
     if all_pairs:
         mae = sum(abs(f - o) for f, o in all_pairs) / len(all_pairs)
-        report["pooled"] = {
+        rep["pooled"] = {
             "n_days_paired": len(all_pairs),
             "n_obs_snow_events_0.1": sum(1 for _, o in all_pairs if o >= 0.1),
             "mae_in": round(mae, 3),
@@ -201,21 +206,57 @@ def main():
             ],
         }
     else:
-        report["pooled"] = {"error": "no_paired_days"}
+        rep["pooled"] = {"error": "no_paired_days"}
+    return rep
+
+
+def main():
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    # Two variants: V1 (legacy dry-bulb + dewpoint-depression) vs V2
+    # (wet-bulb from Stull 1/3 rule). Directive #9: use atmospheric
+    # profiles for snowfall classification.
+    v1 = _evaluate_variant(classify_precip_type,         "v1_drybulb")
+    v2 = _evaluate_variant(classify_precip_type_wetbulb, "v2_wetbulb")
+
+    report = {"variants": {"v1_drybulb": v1, "v2_wetbulb": v2}}
+
+    # A/B comparison: event CSI at ≥0.1" pooled
+    def _csi(pooled):
+        if "event_scores" not in pooled:
+            return None
+        for es in pooled["event_scores"]:
+            if es["threshold_in"] == 0.1:
+                return es.get("csi")
+        return None
+
+    v1_csi = _csi(v1.get("pooled", {}))
+    v2_csi = _csi(v2.get("pooled", {}))
+    report["ab_comparison"] = {
+        "pooled_csi_0.1_in": {"v1_drybulb": v1_csi, "v2_wetbulb": v2_csi,
+                                "delta": (v2_csi - v1_csi) if (v1_csi is not None and v2_csi is not None) else None},
+        "pooled_mae_in":     {"v1_drybulb": v1.get("pooled", {}).get("mae_in"),
+                                "v2_wetbulb": v2.get("pooled", {}).get("mae_in")},
+    }
 
     OUT_JSON.write_text(json.dumps(report, indent=2))
     print(f"wrote {OUT_JSON.relative_to(ROOT)}")
-    for sid, r in report["stations"].items():
-        if "error" in r:
-            print(f"  {sid}: {r['error']}")
-            continue
-        print(f"  {sid}: n={r['n_days_paired']}, "
-              f"obs_events_≥0.1\"={r['n_obs_snow_events']}, "
-              f"MAE={r.get('mae_in')} in")
-    if "pooled" in report and "mae_in" in report["pooled"]:
-        print(f"  POOLED: n={report['pooled']['n_days_paired']}, "
-              f"MAE={report['pooled']['mae_in']} in, "
-              f"obs_events_≥0.1\"={report['pooled']['n_obs_snow_events_0.1']}")
+    for vlabel, v in report["variants"].items():
+        print(f"\n### {vlabel} ###")
+        for sid, r in v["stations"].items():
+            if "error" in r:
+                print(f"  {sid}: {r['error']}")
+                continue
+            print(f"  {sid}: n={r['n_days_paired']}, "
+                  f"obs_events_≥0.1\"={r['n_obs_snow_events']}, "
+                  f"MAE={r.get('mae_in')} in")
+        p = v.get("pooled", {})
+        if "mae_in" in p:
+            print(f"  POOLED: n={p['n_days_paired']}, "
+                  f"MAE={p['mae_in']}, events≥0.1\"={p['n_obs_snow_events_0.1']}")
+    print(f"\n### A/B comparison (≥0.1\" event CSI) ###")
+    ab = report["ab_comparison"]["pooled_csi_0.1_in"]
+    print(f"  V1 drybulb: CSI={ab['v1_drybulb']}  |  V2 wetbulb: CSI={ab['v2_wetbulb']}  "
+          f"|  Δ={ab['delta']}")
 
 
 if __name__ == "__main__":
