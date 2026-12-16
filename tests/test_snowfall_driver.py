@@ -127,3 +127,54 @@ def test_daily_snowfall_accepts_classifier_kwarg():
     # Empty records → empty output (just exercise the signature)
     out = daily_snowfall_in([], classifier=classify_precip_type_wetbulb)
     assert out == {} or isinstance(out, dict)
+
+
+# --- V3 upper-air classifier (directive #9 atmospheric profiles) ---
+
+
+def test_upperair_cold_850_classifies_snow():
+    """Cold 850-mb air → snow at surface if 2m not too warm."""
+    from backtest.snowfall import classify_precip_type_upperair
+    # 850mb = -10°C (263 K), 2m = 25°F → snow
+    assert classify_precip_type_upperair(25.0, 24.0, 263.0, None, None) == "SNOW"
+
+
+def test_upperair_cold_850_warm_surface_mixed():
+    """Cold aloft + warm surface → mixed (snow melts in sub-cloud layer)."""
+    from backtest.snowfall import classify_precip_type_upperair
+    assert classify_precip_type_upperair(45.0, 42.0, 265.0, None, None) == "MIXED"
+
+
+def test_upperair_warm_850_rain():
+    """Warm 850 + warm surface → rain."""
+    from backtest.snowfall import classify_precip_type_upperair
+    # 850mb = +5°C = 278 K, 2m = 40°F
+    assert classify_precip_type_upperair(40.0, 35.0, 278.0, None, None) == "RAIN"
+
+
+def test_upperair_marginal_850_uses_thickness():
+    """Marginal 850 + thin atmosphere → snow (thickness < 5400 m)."""
+    from backtest.snowfall import classify_precip_type_upperair
+    # 850mb = -1°C = 272 K (between -3 and +2)
+    # thickness = 500mb - 1000mb = 5380 m (thin → cold column → snow)
+    result = classify_precip_type_upperair(
+        32.0, 30.0, 272.0, 5420.0, 40.0,   # thickness = 5420 - 40 = 5380 m
+    )
+    assert result == "SNOW"
+
+
+def test_upperair_marginal_850_thick_atmosphere_rain():
+    """Marginal 850 + thick atmosphere + warm 2m → rain."""
+    from backtest.snowfall import classify_precip_type_upperair
+    # thickness = 500mb - 1000mb > 5400 m
+    result = classify_precip_type_upperair(
+        42.0, 39.0, 272.0, 5520.0, 20.0,   # thickness = 5500 m
+    )
+    assert result == "RAIN"
+
+
+def test_upperair_falls_back_to_wetbulb_when_no_upperair():
+    """No 850 data → use V2 wet-bulb classifier."""
+    from backtest.snowfall import classify_precip_type_upperair
+    # Same test case as V2 test — should produce same answer
+    assert classify_precip_type_upperair(36.0, 24.0, None, None, None) == "SNOW"
