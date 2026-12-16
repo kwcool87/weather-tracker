@@ -7,6 +7,8 @@ from prospective_forecasts import (
     define_horizons, latest_cycle_covering,
     accumulate_over_period, PUBLICATION_LAG, CYCLE_INTERVAL,
     MODEL_MAX_FXX, BLEND_MODELS,
+    MODEL_NATIVE_ACCUMULATION_WINDOW_H,
+    _is_model_too_coarse_for_period,
 )
 
 ET = ZoneInfo("America/Indiana/Indianapolis")
@@ -179,3 +181,44 @@ def test_ensemble_probabilities_mean_and_spread():
     assert abs(probs["ens_mean"] - 0.3) < 1e-9
     # pstdev of {0, 0.2, 0.4, 0.6} = sqrt(mean((x-0.3)^2)) = sqrt(0.05)
     assert abs(probs["ens_stdev"] - 0.2236) < 1e-3
+
+
+# --- Directive #1 safeguard: coarse-window models blocked from sub-window horizons ---
+
+
+def test_hrrr_native_window_is_one_hour():
+    """HRRR is cumulative-since-init; diffs give true 1h amounts."""
+    assert MODEL_NATIVE_ACCUMULATION_WINDOW_H["hrrr"] == 1
+
+
+def test_gfs_and_gefs_native_windows_coarser_than_1h():
+    """GFS 6h windowed cumulative and GEFS 6h — do not represent as 1h."""
+    assert MODEL_NATIVE_ACCUMULATION_WINDOW_H["gfs"] >= 3
+    assert MODEL_NATIVE_ACCUMULATION_WINDOW_H["gefs_mean"] >= 3
+
+
+def test_gfs_blocked_on_1h_horizon():
+    """A 1h forecast period cannot use GFS without interpolation."""
+    assert _is_model_too_coarse_for_period("gfs", 1.0) is True
+    assert _is_model_too_coarse_for_period("gfs", 3.0) is True
+
+
+def test_gfs_allowed_on_6h_and_longer():
+    """GFS is permitted once the period reaches its native window."""
+    assert _is_model_too_coarse_for_period("gfs", 6.0) is False
+    assert _is_model_too_coarse_for_period("gfs", 12.0) is False
+    assert _is_model_too_coarse_for_period("gfs", 24.0) is False
+
+
+def test_hrrr_never_blocked_by_native_window():
+    """HRRR is hourly; it is never too coarse for any supported horizon."""
+    for period in (1.0, 3.0, 6.0, 12.0, 24.0):
+        assert _is_model_too_coarse_for_period("hrrr", period) is False
+
+
+def test_gefs_blocked_on_short_horizon_period():
+    """GEFS's 6h native window excludes it from 1h/3h horizon periods."""
+    assert _is_model_too_coarse_for_period("gefs_mean", 1.0) is True
+    assert _is_model_too_coarse_for_period("gefs_mean", 3.0) is True
+    assert _is_model_too_coarse_for_period("gefs_mean", 6.0) is False
+    assert _is_model_too_coarse_for_period("gefs_mean", 24.0) is False
