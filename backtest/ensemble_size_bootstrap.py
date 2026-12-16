@@ -84,17 +84,18 @@ def _block_bootstrap_paired_diff(
     boots.sort()
     lo = boots[int(0.025 * len(boots))]
     hi = boots[int(0.975 * len(boots)) - 1]
-    # One-sided p: fraction of bootstrap diffs that are ≤ 0 (i.e.
-    # b does NOT beat a). When point > 0, small p ⇒ a reliably wins.
-    p_a_beats_b = sum(1 for d in boots if d > 0) / len(boots)
+    # Bootstrap fraction of resamples in which a has lower MAE.
+    # This is NOT a conventional p-value; it is a bootstrap-proportion
+    # that summarises the one-sided direction of the paired distribution.
+    frac_a_better = sum(1 for d in boots if d > 0) / len(boots)
     return {
-        "n":           n,
-        "mae_a":       round(mae_a, 5),
-        "mae_b":       round(mae_b, 5),
-        "point_diff":  round(point, 5),
-        "ci_lo":       round(lo, 5),
-        "ci_hi":       round(hi, 5),
-        "p_a_better":  round(p_a_beats_b, 4),
+        "n":                   n,
+        "mae_a":               round(mae_a, 5),
+        "mae_b":               round(mae_b, 5),
+        "point_diff":          round(point, 5),
+        "ci_lo":               round(lo, 5),
+        "ci_hi":               round(hi, 5),
+        "bootstrap_frac_a_better": round(frac_a_better, 4),
     }
 
 
@@ -170,7 +171,7 @@ def run():
         print(f"    MAE_a: {c['mae_a']:.5f}, MAE_b: {c['mae_b']:.5f}")
         print(f"    point: {c['point_diff']:+.5f}  "
               f"95% CI: [{c['ci_lo']:+.5f}, {c['ci_hi']:+.5f}]  "
-              f"p(a better): {c['p_a_better']:.4f}")
+              f"frac_a_better: {c['bootstrap_frac_a_better']:.4f}")
 
 
 if __name__ == "__main__":

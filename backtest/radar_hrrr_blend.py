@@ -143,6 +143,46 @@ def _summarise(pairs: list[tuple[float, float]]) -> dict:
     return out
 
 
+def _paired_block_bootstrap_mae_diff(
+    errs_a: list[float], errs_b: list[float],
+    block_len: int = 7, n_boot: int = 1000, seed: int = 20261216,
+) -> dict:
+    """Paired block bootstrap of MAE(b) - MAE(a). Positive = a wins.
+    Returns point, 95% CI, bootstrap fraction favouring a."""
+    import random
+    from statistics import mean as _mean
+    n = len(errs_a)
+    if n == 0 or n != len(errs_b):
+        return {"n": n, "point_diff": None, "ci_lo": None, "ci_hi": None}
+    mae_a = _mean(abs(e) for e in errs_a)
+    mae_b = _mean(abs(e) for e in errs_b)
+    point = mae_b - mae_a
+    rng = random.Random(seed)
+    boots: list[float] = []
+    n_blocks = max(1, n // block_len)
+    for _ in range(n_boot):
+        resamp_a, resamp_b = [], []
+        for _ in range(n_blocks):
+            start = rng.randint(0, max(0, n - block_len))
+            resamp_a.extend(errs_a[start:start + block_len])
+            resamp_b.extend(errs_b[start:start + block_len])
+        boots.append(_mean(abs(e) for e in resamp_b) -
+                      _mean(abs(e) for e in resamp_a))
+    boots.sort()
+    lo = boots[int(0.025 * len(boots))]
+    hi = boots[int(0.975 * len(boots)) - 1]
+    return {
+        "n":                        n,
+        "mae_a":                    round(mae_a, 5),
+        "mae_b":                    round(mae_b, 5),
+        "point_diff":               round(point, 5),
+        "ci_lo":                    round(lo, 5),
+        "ci_hi":                    round(hi, 5),
+        "ci_excludes_zero":         lo > 0 or hi < 0,
+        "bootstrap_frac_a_better":  round(sum(1 for d in boots if d > 0) / len(boots), 4),
+    }
+
+
 def run():
     rows = _load_v4_rows()
     print(f"[blend] loaded {len(rows)} v4 pilot rows")
@@ -196,14 +236,68 @@ def run():
         }
 
     # Per-horizon reference numbers: pure nowcast, pure HRRR, persistence
+    # + paired bootstrap of equal_blend vs the STRONGER individual input.
     for h in (60, 120, 180):
-        sub = [e for e in enriched if e["horizon"] == h]
+        sub = sorted([e for e in enriched if e["horizon"] == h],
+                      key=lambda e: (e["issuance_utc"], e["station"]))
+        if not sub:
+            continue
+        nc_pairs = [(e["nowcast"], e["observed"]) for e in sub]
+        hr_pairs = [(e["hrrr"], e["observed"]) for e in sub]
+        ps_pairs = [(e["persist"], e["observed"]) for e in sub]
+        blend_pairs = [(0.5 * e["nowcast"] + 0.5 * e["hrrr"], e["observed"])
+                        for e in sub]
+        nc_s = _summarise(nc_pairs)
+        hr_s = _summarise(hr_pairs)
+        ps_s = _summarise(ps_pairs)
+        bl_s = _summarise(blend_pairs)
+        # Identify stronger individual input (lower MAE) per horizon
+        if nc_s["mae_in"] < hr_s["mae_in"]:
+            strongest_name = "nowcast"
+            strongest_pairs = nc_pairs
+            strongest_mae = nc_s["mae_in"]
+        else:
+            strongest_name = "hrrr"
+            strongest_pairs = hr_pairs
+            strongest_mae = hr_s["mae_in"]
+        rel_gain_vs_strongest = (
+            (strongest_mae - bl_s["mae_in"]) / strongest_mae
+            if strongest_mae > 0 else None
+        )
+        # Paired bootstrap: equal_blend vs strongest individual, chronological
+        errs_blend = [f - o for f, o in blend_pairs]
+        errs_strong = [f - o for f, o in strongest_pairs]
+        boot_vs_strongest = _paired_block_bootstrap_mae_diff(errs_blend,
+                                                              errs_strong)
+        # Paired bootstrap: equal_blend vs persistence
+        errs_persist = [f - o for f, o in ps_pairs]
+        boot_vs_persist = _paired_block_bootstrap_mae_diff(errs_blend,
+                                                            errs_persist)
         out["per_horizon"][str(h)] = {
             "n": len(sub),
-            "nowcast":      _summarise([(e["nowcast"], e["observed"]) for e in sub]),
-            "hrrr":         _summarise([(e["hrrr"], e["observed"]) for e in sub]),
-            "persist":      _summarise([(e["persist"], e["observed"]) for e in sub]),
+            "nowcast":      nc_s,
+            "hrrr":         hr_s,
+            "persist":      ps_s,
+            "equal_blend":  bl_s,
+            "strongest_individual":           strongest_name,
+            "strongest_individual_mae_in":    strongest_mae,
+            "relative_gain_vs_strongest":     round(rel_gain_vs_strongest, 4) if rel_gain_vs_strongest is not None else None,
+            "bootstrap_blend_vs_strongest":   boot_vs_strongest,
+            "bootstrap_blend_vs_persistence": boot_vs_persist,
         }
+
+    # Pooled paired bootstrap of equal_blend vs nowcast + vs hrrr
+    sub_sorted = sorted(enriched,
+                         key=lambda e: (e["issuance_utc"], e["station"], e["horizon"]))
+    errs_blend = [0.5 * e["nowcast"] + 0.5 * e["hrrr"] - e["observed"] for e in sub_sorted]
+    errs_nc = [e["nowcast"] - e["observed"] for e in sub_sorted]
+    errs_hr = [e["hrrr"] - e["observed"] for e in sub_sorted]
+    errs_ps = [e["persist"] - e["observed"] for e in sub_sorted]
+    out["pooled_bootstrap"] = {
+        "blend_vs_nowcast":     _paired_block_bootstrap_mae_diff(errs_blend, errs_nc),
+        "blend_vs_hrrr":        _paired_block_bootstrap_mae_diff(errs_blend, errs_hr),
+        "blend_vs_persistence": _paired_block_bootstrap_mae_diff(errs_blend, errs_ps),
+    }
 
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(out, indent=2))
@@ -226,13 +320,26 @@ def run():
               f"{(csi_10 if csi_10 is not None else 0):>9.3f} "
               f"{(csi_50 if csi_50 is not None else 0):>9.3f}")
 
-    print(f"\nPer-horizon reference:")
+    print(f"\nPer-horizon equal_blend vs strongest individual "
+          f"(block-7 bootstrap, 1000 resamples):")
+    print(f"{'horizon':>8} {'n':>4} {'strongest':>9} {'strongest_MAE':>13} "
+          f"{'blend_MAE':>10} {'gain':>7} {'95% CI (Δ)':>22} {'excl_0':>7}")
     for h in (60, 120, 180):
-        ref = out["per_horizon"][str(h)]
-        print(f"  {h:3}min (n={ref['n']}): "
-              f"nowcast MAE {ref['nowcast'].get('mae_in', 'n/a')}, "
-              f"hrrr {ref['hrrr'].get('mae_in', 'n/a')}, "
-              f"persist {ref['persist'].get('mae_in', 'n/a')}")
+        ref = out["per_horizon"].get(str(h))
+        if ref is None: continue
+        b = ref["bootstrap_blend_vs_strongest"]
+        print(f"{h:>5}min  {ref['n']:>4} {ref['strongest_individual']:>9} "
+              f"{ref['strongest_individual_mae_in']:>13.4f} "
+              f"{ref['equal_blend']['mae_in']:>10.4f} "
+              f"{ref['relative_gain_vs_strongest']*100:>6.1f}% "
+              f"[{b['ci_lo']:+.4f}, {b['ci_hi']:+.4f}] "
+              f"{'YES' if b.get('ci_excludes_zero') else 'no':>7}")
+
+    print(f"\nPooled paired bootstrap:")
+    for name, b in out["pooled_bootstrap"].items():
+        print(f"  {name}: Δ={b['point_diff']:+.4f} "
+              f"95% CI [{b['ci_lo']:+.4f}, {b['ci_hi']:+.4f}] "
+              f"excl 0: {'YES' if b.get('ci_excludes_zero') else 'no'}")
 
 
 if __name__ == "__main__":
