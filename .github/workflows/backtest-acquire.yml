@@ -24,7 +24,7 @@ on:
         required: true
         default: 'both'
         type: choice
-        options: [forecasts, observations, both, hourly_observations, mrms_hourly, iem_asos_hourly]
+        options: [forecasts, observations, both, hourly_observations, mrms_hourly, iem_asos_hourly, observations_snow_backfill]
       models:
         description: 'space-separated model list (forecasts only)'
         required: false
@@ -89,6 +89,14 @@ jobs:
           python -m backtest.observations \
             --start ${{ inputs.start }} \
             --end   ${{ inputs.end }}
+
+      - name: Run observation acquisition with snow_in backfill
+        if: inputs.what == 'observations_snow_backfill'
+        run: |
+          python -m backtest.observations \
+            --start ${{ inputs.start }} \
+            --end   ${{ inputs.end }} \
+            --require-snow
 
       - name: Run hourly observation acquisition
         if: inputs.what == 'hourly_observations'
