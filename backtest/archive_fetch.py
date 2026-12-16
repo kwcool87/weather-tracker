@@ -97,7 +97,9 @@ GEFS_MEAN = ModelArchive(
 # below to build the archive for a specific member because the key
 # template requires a per-member filename substitution.
 
-MODELS = {m.name: m for m in (HRRR, GFS, NBM, GEFS_MEAN)}
+def _all_gefs_member_names() -> list[str]:
+    """Return [gec00, gep01, ..., gep30]."""
+    return ["gec00"] + [f"gep{i:02d}" for i in range(1, 31)]
 
 
 def gefs_member_archive(member_id: str) -> "ModelArchive":
@@ -106,7 +108,7 @@ def gefs_member_archive(member_id: str) -> "ModelArchive":
 
     member_id: "gec00" (control) or "gep01".."gep30" (perturbed)
     """
-    valid = {"gec00"} | {f"gep{i:02d}" for i in range(1, 31)}
+    valid = set(_all_gefs_member_names())
     if member_id not in valid:
         raise ValueError(f"unknown GEFS member {member_id!r}")
     return ModelArchive(
@@ -117,6 +119,15 @@ def gefs_member_archive(member_id: str) -> "ModelArchive":
         idx_suffix=".idx",
         cycles=(0, 6, 12, 18),
     )
+
+
+# Pre-register every GEFS member in MODELS so acquire.py and other
+# CLI tools can resolve a member name (e.g. "gefs_gep05") via the
+# same lookup used for HRRR/GFS/NBM.
+MODELS = {m.name: m for m in (HRRR, GFS, NBM, GEFS_MEAN)}
+for _member in _all_gefs_member_names():
+    _ma = gefs_member_archive(_member)
+    MODELS[_ma.name] = _ma
 
 
 # ───── idx parsing ──────────────────────────────────────────────────────

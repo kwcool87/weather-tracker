@@ -56,3 +56,24 @@ def test_gefs_member_valid_range():
     # gep00 NOT valid (perturbed starts at gep01)
     with pytest.raises(ValueError):
         gefs_member_archive("gep00")
+
+
+def test_all_gefs_members_preregistered_in_models():
+    # All 31 members plus gefs_mean should be resolvable via MODELS lookup,
+    # which is what acquire.py requires for --models dispatch.
+    gefs_keys = sorted(k for k in MODELS if k.startswith("gefs_"))
+    assert "gefs_mean" in gefs_keys
+    member_keys = [k for k in gefs_keys if k != "gefs_mean"]
+    assert len(member_keys) == 31
+    assert "gefs_gec00" in member_keys
+    for i in range(1, 31):
+        assert f"gefs_gep{i:02d}" in member_keys
+
+
+def test_preregistered_member_key_matches_factory():
+    # Pre-registered archive should be identical to on-demand factory result.
+    factory = gefs_member_archive("gep10")
+    from_models = MODELS["gefs_gep10"]
+    assert from_models.bucket == factory.bucket
+    assert from_models.key_template == factory.key_template
+    assert from_models.cycles == factory.cycles
