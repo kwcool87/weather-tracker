@@ -82,17 +82,32 @@ jobs:
         if: steps.check.outputs.already_ran != 'true'
         run: python accuracy.py
 
+      - name: Issue experimental independent precipitation forecasts
+        if: steps.check.outputs.already_ran != 'true'
+        timeout-minutes: 15
+        continue-on-error: true
+        run: |
+          # Install GRIB2 and cfgrib for the backtest archive fetch
+          sudo apt-get update && sudo apt-get install -y libeccodes-dev
+          pip install cfgrib xarray boto3
+          python fetch_experimental_precip.py
+
       - name: Commit and push updated data
         if: steps.check.outputs.already_ran != 'true'
         run: |
           git config --local user.email "weather-bot@users.noreply.github.com"
           git config --local user.name "Weather Bot"
-          git add data/
+          git add data/ backtest/data/ || true
           if git diff --staged --quiet; then
             echo "No data changes to commit."
           else
             git commit -m "🌤 Weather data update: ${{ steps.check.outputs.today }}"
-            git push
+            # Retry push to survive races with any backtest-acquire workflow
+            for attempt in 1 2 3 4 5; do
+              git pull --rebase origin main && git push && break
+              echo "push attempt $attempt rejected; sleeping and retrying..."
+              sleep $((attempt * 5))
+            done
           fi
 
       - name: Report status
