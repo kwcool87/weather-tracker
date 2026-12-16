@@ -358,9 +358,18 @@ def issue_prospective_forecasts(now_utc: datetime, stations: list[str]) -> list[
                     "max_fxx":   MODEL_MAX_FXX[m],
                 }
 
-            # Determine if any REQUIRED model is missing
-            required_missing = [m for m in missing_models
-                                 if _is_model_required_for_horizon(m, horizon_h)]
+            # Determine if any REQUIRED model is missing.
+            # A model classified `coarser_than_horizon` is PHYSICALLY
+            # incapable of contributing (its native accumulation window
+            # exceeds the horizon's valid_period); calling it "required"
+            # would be a false negative — the forecast is NOT missing
+            # information it could not have anyway. So such models are
+            # excluded from required_missing.
+            required_missing = [
+                m for m in missing_models
+                if _is_model_required_for_horizon(m, horizon_h)
+                and missing_reasons.get(m) != "coarser_than_horizon"
+            ]
             available_models = sorted(model_amounts.keys())
 
             base = {
