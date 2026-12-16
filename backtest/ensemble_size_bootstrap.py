@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import json
 import random
+from datetime import datetime, timedelta
 from pathlib import Path
 from statistics import mean
 
@@ -111,67 +112,80 @@ def run():
     ens = ensemble_statistics(_daily_accum_per_init_member(recs_by_member))
     obs = load_observations()
 
-    # Build pairs: for each (station, init, target_date), compute
-    # MAE_error for each of orig_5m, orig_18m, full_31m using the
-    # same member_values. Sort chronologically within station.
-    paired: dict[str, dict[tuple, dict]] = {}
+    # Build MatchedSamples with shared issuance = init_utc across
+    # 5m / 18m / 31m variants — all three subsets share identical
+    # (station, init_iso, target_date) matched population.
+    from backtest.scientific_verification import (
+        MatchedSample, verify_integrity, calendar_day_block_bootstrap,
+        mae_of,
+    )
+    from backtest.data_partitions import partition_of_month
+    samples = []
     for (station, init_iso), by_day in ens.items():
+        init_utc = datetime.fromisoformat(init_iso)
         for td, stats in by_day.items():
             observed = obs.get(station, {}).get(td, {}).get("precip_in")
             if observed is None:
                 continue
             member_vals: dict[str, float] = stats["members"]
-            # Compute the ensemble-mean per variant (members are still
-            # paired with the same obs)
-            vals_5 = [member_vals[m] for m in ORIG_5_MEMBERS if m in member_vals]
-            vals_18 = [member_vals[m] for m in ORIG_18_MEMBERS if m in member_vals]
-            vals_31 = [member_vals[m] for m in ALL_31_MEMBERS if m in member_vals]
+            vals_5  = [member_vals[m] for m in ORIG_5_MEMBERS   if m in member_vals]
+            vals_18 = [member_vals[m] for m in ORIG_18_MEMBERS  if m in member_vals]
+            vals_31 = [member_vals[m] for m in ALL_31_MEMBERS   if m in member_vals]
             if not (vals_5 and vals_18 and vals_31):
                 continue
-            key = (station, init_iso, td)
-            paired.setdefault(station, {})[key] = {
-                "obs": float(observed),
-                "mean5": mean(vals_5),
-                "mean18": mean(vals_18),
-                "mean31": mean(vals_31),
-            }
-    print(f"[bootstrap] matched samples: "
-          f"{sum(len(v) for v in paired.values())}")
+            samples.append(MatchedSample(
+                issuance_utc=    init_utc,
+                station=         station,
+                target_date=     td,
+                valid_start_utc= init_utc,
+                valid_end_utc=   init_utc + timedelta(days=1),
+                forecast_lead_h= 24.0,
+                source_inits=    {"gefs_ensemble": init_utc},
+                predictions=     {"mean5":  mean(vals_5),
+                                   "mean18": mean(vals_18),
+                                   "mean31": mean(vals_31)},
+                observed=        float(observed),
+                partition=       partition_of_month(td[:7]),
+                hourly_complete= True,
+            ))
+    integrity = verify_integrity(samples)
+    print(f"[bootstrap] matched samples: {len(samples)}  "
+          f"integrity_ok={integrity['ok']} "
+          f"issues={len(integrity['issues'])}")
 
-    # Flatten to chronological-ordered arrays per station then pool
-    all_pairs: list[tuple] = []
-    for station in sorted(paired.keys()):
-        keys_sorted = sorted(paired[station].keys(),
-                              key=lambda k: (k[2], k[1]))
-        for k in keys_sorted:
-            all_pairs.append(paired[station][k])
-    errs_5 = [p["mean5"] - p["obs"] for p in all_pairs]
-    errs_18 = [p["mean18"] - p["obs"] for p in all_pairs]
-    errs_31 = [p["mean31"] - p["obs"] for p in all_pairs]
-    print(f"[bootstrap] pooled n = {len(errs_5)}")
-
+    # Calendar-day block bootstrap — resample DAYS (group_by=target_date)
+    # not rows. This is the directive-mandated correction.
     comparisons = {
-        "full_31m_minus_orig_5m":  _block_bootstrap_paired_diff(errs_31, errs_5),
-        "full_31m_minus_orig_18m": _block_bootstrap_paired_diff(errs_31, errs_18),
-        "orig_18m_minus_orig_5m":  _block_bootstrap_paired_diff(errs_18, errs_5),
+        "full_31m_minus_orig_5m":  calendar_day_block_bootstrap(
+            samples, mae_of("mean31"), mae_of("mean5"),
+            block_days=1, n_boot=N_BOOT, seed=SEED),
+        "full_31m_minus_orig_18m": calendar_day_block_bootstrap(
+            samples, mae_of("mean31"), mae_of("mean18"),
+            block_days=1, n_boot=N_BOOT, seed=SEED),
+        "orig_18m_minus_orig_5m":  calendar_day_block_bootstrap(
+            samples, mae_of("mean18"), mae_of("mean5"),
+            block_days=1, n_boot=N_BOOT, seed=SEED),
     }
-    out = {"n": len(errs_5), "seed": SEED, "block_len": BLOCK_LEN,
-            "n_boot": N_BOOT, "comparisons": comparisons}
+    out = {"n_samples": len(samples), "seed": SEED, "n_boot": N_BOOT,
+            "block_type": "calendar_day",
+            "integrity": integrity, "comparisons": comparisons}
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(out, indent=2))
     print(f"[bootstrap] wrote {OUT_JSON.relative_to(ROOT)}")
 
-    print(f"\nPaired 7-day block bootstrap, 1000 resamples, pooled "
-          f"n={len(errs_5)}")
+    print(f"\nPaired 1-day calendar-block bootstrap, "
+          f"{N_BOOT} resamples, pooled n={out['n_samples']}")
     print(f"  Positive point-diff means 'a wins' (a has lower MAE).")
     print(f"  CI excluding 0 → size effect detectable beyond "
-          f"block-sampling variability.\n")
+          f"calendar-day sampling variability.\n")
     for name, c in comparisons.items():
         print(f"  {name}")
-        print(f"    MAE_a: {c['mae_a']:.5f}, MAE_b: {c['mae_b']:.5f}")
+        print(f"    MAE_a: {c['metric_a']:.5f}, MAE_b: {c['metric_b']:.5f}, "
+              f"n_days={c.get('n_days', 'n/a')}")
         print(f"    point: {c['point_diff']:+.5f}  "
               f"95% CI: [{c['ci_lo']:+.5f}, {c['ci_hi']:+.5f}]  "
-              f"frac_a_better: {c['bootstrap_frac_a_better']:.4f}")
+              f"frac_a_better: {c['bootstrap_frac_a_better']:.4f}  "
+              f"excl_0={'YES' if c.get('ci_excludes_zero') else 'no'}")
 
 
 if __name__ == "__main__":
