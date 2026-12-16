@@ -1379,24 +1379,26 @@
       "strongest_individual_mae_in": 0.2686,
       "relative_gain_vs_strongest": 0.0086,
       "bootstrap_blend_vs_strongest": {
-        "n": 30,
+        "n_rows": 30,
+        "n_days": 15,
         "mae_a": 0.26626,
         "mae_b": 0.26861,
         "point_diff": 0.00235,
-        "ci_lo": -0.01465,
-        "ci_hi": 0.01328,
+        "ci_lo": -0.02587,
+        "ci_hi": 0.03271,
         "ci_excludes_zero": false,
-        "bootstrap_frac_a_better": 0.494
+        "bootstrap_frac_a_better": 0.545
       },
       "bootstrap_blend_vs_persistence": {
-        "n": 30,
+        "n_rows": 30,
+        "n_days": 15,
         "mae_a": 0.26626,
         "mae_b": 0.40274,
         "point_diff": 0.13648,
-        "ci_lo": 0.00559,
-        "ci_hi": 0.37376,
+        "ci_lo": 0.00818,
+        "ci_hi": 0.35841,
         "ci_excludes_zero": true,
-        "bootstrap_frac_a_better": 0.984
+        "bootstrap_frac_a_better": 0.986
       }
     },
     "120": {
@@ -1593,24 +1595,26 @@
       "strongest_individual_mae_in": 0.3824,
       "relative_gain_vs_strongest": -0.0131,
       "bootstrap_blend_vs_strongest": {
-        "n": 24,
+        "n_rows": 24,
+        "n_days": 12,
         "mae_a": 0.3874,
         "mae_b": 0.38237,
         "point_diff": -0.00503,
-        "ci_lo": -0.03015,
-        "ci_hi": 0.04476,
+        "ci_lo": -0.05589,
+        "ci_hi": 0.04799,
         "ci_excludes_zero": false,
-        "bootstrap_frac_a_better": 0.603
+        "bootstrap_frac_a_better": 0.425
       },
       "bootstrap_blend_vs_persistence": {
-        "n": 24,
+        "n_rows": 24,
+        "n_days": 12,
         "mae_a": 0.3874,
         "mae_b": 0.76679,
         "point_diff": 0.37939,
-        "ci_lo": 0.0321,
-        "ci_hi": 1.05927,
+        "ci_lo": 0.0471,
+        "ci_hi": 0.97356,
         "ci_excludes_zero": true,
-        "bootstrap_frac_a_better": 1.0
+        "bootstrap_frac_a_better": 0.998
       }
     },
     "180": {
@@ -1807,57 +1811,62 @@
       "strongest_individual_mae_in": 0.501,
       "relative_gain_vs_strongest": 0.0776,
       "bootstrap_blend_vs_strongest": {
-        "n": 19,
+        "n_rows": 19,
+        "n_days": 11,
         "mae_a": 0.46207,
         "mae_b": 0.50096,
         "point_diff": 0.0389,
-        "ci_lo": 0.01081,
-        "ci_hi": 0.08191,
-        "ci_excludes_zero": true,
-        "bootstrap_frac_a_better": 0.992
+        "ci_lo": -0.04972,
+        "ci_hi": 0.14751,
+        "ci_excludes_zero": false,
+        "bootstrap_frac_a_better": 0.775
       },
       "bootstrap_blend_vs_persistence": {
-        "n": 19,
+        "n_rows": 19,
+        "n_days": 11,
         "mae_a": 0.46207,
         "mae_b": 1.14236,
         "point_diff": 0.68029,
-        "ci_lo": -0.00921,
-        "ci_hi": 1.67645,
-        "ci_excludes_zero": false,
-        "bootstrap_frac_a_better": 0.957
+        "ci_lo": 0.07492,
+        "ci_hi": 1.64799,
+        "ci_excludes_zero": true,
+        "bootstrap_frac_a_better": 0.993
       }
     }
   },
   "pooled_bootstrap": {
     "blend_vs_nowcast": {
-      "n": 73,
+      "n_rows": 73,
+      "n_days": 16,
       "mae_a": 0.35705,
       "mae_b": 0.36823,
       "point_diff": 0.01118,
-      "ci_lo": -0.02824,
-      "ci_hi": 0.05412,
+      "ci_lo": -0.03673,
+      "ci_hi": 0.05518,
       "ci_excludes_zero": false,
-      "bootstrap_frac_a_better": 0.74
+      "bootstrap_frac_a_better": 0.654
     },
     "blend_vs_hrrr": {
-      "n": 73,
+      "n_rows": 73,
+      "n_days": 16,
       "mae_a": 0.35705,
       "mae_b": 0.39393,
       "point_diff": 0.03688,
-      "ci_lo": -0.00764,
-      "ci_hi": 0.08049,
+      "ci_lo": -0.00121,
+      "ci_hi": 0.0779,
       "ci_excludes_zero": false,
-      "bootstrap_frac_a_better": 0.948
+      "bootstrap_frac_a_better": 0.971
     },
     "blend_vs_persistence": {
-      "n": 73,
+      "n_rows": 73,
+      "n_days": 16,
       "mae_a": 0.35705,
       "mae_b": 0.71493,
       "point_diff": 0.35788,
-      "ci_lo": 0.06448,
-      "ci_hi": 0.92334,
+      "ci_lo": 0.04795,
+      "ci_hi": 0.92317,
       "ci_excludes_zero": true,
-      "bootstrap_frac_a_better": 1.0
+      "bootstrap_frac_a_better": 0.999
     }
   }
 }

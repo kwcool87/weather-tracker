@@ -143,43 +143,59 @@ def _summarise(pairs: list[tuple[float, float]]) -> dict:
     return out
 
 
-def _paired_block_bootstrap_mae_diff(
-    errs_a: list[float], errs_b: list[float],
-    block_len: int = 7, n_boot: int = 1000, seed: int = 20261216,
+def _paired_calendar_day_bootstrap(
+    pairs_a: list[tuple],  # (forecast, observed, target_date)
+    pairs_b: list[tuple],
+    n_boot: int = 1000, seed: int = 20261216,
 ) -> dict:
-    """Paired block bootstrap of MAE(b) - MAE(a). Positive = a wins.
-    Returns point, 95% CI, bootstrap fraction favouring a."""
+    """Paired CALENDAR-DAY block bootstrap of MAE(b) - MAE(a).
+    Supersedes the row-block bootstrap previously used here.
+
+    Each element is (forecast, observed, target_date). Rows with the
+    same target_date form a single resample unit (avoiding
+    within-day station-correlation issues)."""
     import random
+    from collections import defaultdict
     from statistics import mean as _mean
-    n = len(errs_a)
-    if n == 0 or n != len(errs_b):
-        return {"n": n, "point_diff": None, "ci_lo": None, "ci_hi": None}
-    mae_a = _mean(abs(e) for e in errs_a)
-    mae_b = _mean(abs(e) for e in errs_b)
+    if not pairs_a or len(pairs_a) != len(pairs_b):
+        return {"n_days": 0, "point_diff": None}
+    # Validate target_date pairing
+    buckets_a = defaultdict(list)
+    buckets_b = defaultdict(list)
+    for (fa, oa, td), (fb, ob, tdb) in zip(pairs_a, pairs_b):
+        if td != tdb or oa != ob:
+            return {"error": "pair_mismatch"}
+        buckets_a[td].append((fa, oa))
+        buckets_b[td].append((fb, ob))
+    day_keys = sorted(buckets_a.keys())
+    n_days = len(day_keys)
+    def _mae(buckets):
+        vals = [abs(f - o) for bu in buckets for f, o in bu]
+        return _mean(vals) if vals else 0.0
+    mae_a = _mae([buckets_a[d] for d in day_keys])
+    mae_b = _mae([buckets_b[d] for d in day_keys])
     point = mae_b - mae_a
     rng = random.Random(seed)
     boots: list[float] = []
-    n_blocks = max(1, n // block_len)
     for _ in range(n_boot):
-        resamp_a, resamp_b = [], []
-        for _ in range(n_blocks):
-            start = rng.randint(0, max(0, n - block_len))
-            resamp_a.extend(errs_a[start:start + block_len])
-            resamp_b.extend(errs_b[start:start + block_len])
-        boots.append(_mean(abs(e) for e in resamp_b) -
-                      _mean(abs(e) for e in resamp_a))
+        sample_days = [day_keys[rng.randint(0, n_days - 1)]
+                        for _ in range(n_days)]
+        ba = _mae([buckets_a[d] for d in sample_days])
+        bb = _mae([buckets_b[d] for d in sample_days])
+        boots.append(bb - ba)
     boots.sort()
     lo = boots[int(0.025 * len(boots))]
     hi = boots[int(0.975 * len(boots)) - 1]
     return {
-        "n":                        n,
-        "mae_a":                    round(mae_a, 5),
-        "mae_b":                    round(mae_b, 5),
-        "point_diff":               round(point, 5),
-        "ci_lo":                    round(lo, 5),
-        "ci_hi":                    round(hi, 5),
-        "ci_excludes_zero":         lo > 0 or hi < 0,
-        "bootstrap_frac_a_better":  round(sum(1 for d in boots if d > 0) / len(boots), 4),
+        "n_rows":                    len(pairs_a),
+        "n_days":                    n_days,
+        "mae_a":                     round(mae_a, 5),
+        "mae_b":                     round(mae_b, 5),
+        "point_diff":                round(point, 5),
+        "ci_lo":                     round(lo, 5),
+        "ci_hi":                     round(hi, 5),
+        "ci_excludes_zero":          lo > 0 or hi < 0,
+        "bootstrap_frac_a_better":   round(sum(1 for d in boots if d > 0) / len(boots), 4),
     }
 
 
@@ -264,15 +280,20 @@ def run():
             (strongest_mae - bl_s["mae_in"]) / strongest_mae
             if strongest_mae > 0 else None
         )
-        # Paired bootstrap: equal_blend vs strongest individual, chronological
-        errs_blend = [f - o for f, o in blend_pairs]
-        errs_strong = [f - o for f, o in strongest_pairs]
-        boot_vs_strongest = _paired_block_bootstrap_mae_diff(errs_blend,
-                                                              errs_strong)
-        # Paired bootstrap: equal_blend vs persistence
-        errs_persist = [f - o for f, o in ps_pairs]
-        boot_vs_persist = _paired_block_bootstrap_mae_diff(errs_blend,
-                                                            errs_persist)
+        # Calendar-day paired bootstrap (framework-correct): each
+        # resample unit is one target_date, not one row.
+        blend_triples    = [(0.5 * e["nowcast"] + 0.5 * e["hrrr"],
+                              e["observed"], e["issuance_utc"][:10]) for e in sub]
+        strong_triples   = [(bp[0], bp[1], ts) for bp, ts
+                             in zip(strongest_pairs,
+                                    [e["issuance_utc"][:10] for e in sub])]
+        persist_triples  = [(ps[0], ps[1], ts) for ps, ts
+                             in zip(ps_pairs,
+                                    [e["issuance_utc"][:10] for e in sub])]
+        boot_vs_strongest = _paired_calendar_day_bootstrap(blend_triples,
+                                                             strong_triples)
+        boot_vs_persist = _paired_calendar_day_bootstrap(blend_triples,
+                                                           persist_triples)
         out["per_horizon"][str(h)] = {
             "n": len(sub),
             "nowcast":      nc_s,
@@ -286,17 +307,20 @@ def run():
             "bootstrap_blend_vs_persistence": boot_vs_persist,
         }
 
-    # Pooled paired bootstrap of equal_blend vs nowcast + vs hrrr
+    # Pooled calendar-day bootstrap over all horizons
     sub_sorted = sorted(enriched,
                          key=lambda e: (e["issuance_utc"], e["station"], e["horizon"]))
-    errs_blend = [0.5 * e["nowcast"] + 0.5 * e["hrrr"] - e["observed"] for e in sub_sorted]
-    errs_nc = [e["nowcast"] - e["observed"] for e in sub_sorted]
-    errs_hr = [e["hrrr"] - e["observed"] for e in sub_sorted]
-    errs_ps = [e["persist"] - e["observed"] for e in sub_sorted]
+    def _trip(mapfn):
+        return [(mapfn(e), e["observed"], e["issuance_utc"][:10])
+                 for e in sub_sorted]
+    blend_t = _trip(lambda e: 0.5 * e["nowcast"] + 0.5 * e["hrrr"])
+    nc_t    = _trip(lambda e: e["nowcast"])
+    hr_t    = _trip(lambda e: e["hrrr"])
+    ps_t    = _trip(lambda e: e["persist"])
     out["pooled_bootstrap"] = {
-        "blend_vs_nowcast":     _paired_block_bootstrap_mae_diff(errs_blend, errs_nc),
-        "blend_vs_hrrr":        _paired_block_bootstrap_mae_diff(errs_blend, errs_hr),
-        "blend_vs_persistence": _paired_block_bootstrap_mae_diff(errs_blend, errs_ps),
+        "blend_vs_nowcast":     _paired_calendar_day_bootstrap(blend_t, nc_t),
+        "blend_vs_hrrr":        _paired_calendar_day_bootstrap(blend_t, hr_t),
+        "blend_vs_persistence": _paired_calendar_day_bootstrap(blend_t, ps_t),
     }
 
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
