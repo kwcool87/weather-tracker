@@ -82,20 +82,9 @@ jobs:
         if: steps.check.outputs.already_ran != 'true'
         run: python accuracy.py
 
-      - name: Issue experimental independent precipitation forecasts
-        if: steps.check.outputs.already_ran != 'true'
-        timeout-minutes: 15
-        continue-on-error: true
-        run: |
-          # Install GRIB2 and cfgrib for the backtest archive fetch
-          sudo apt-get update && sudo apt-get install -y libeccodes-dev
-          pip install cfgrib xarray boto3
-          python fetch_experimental_precip.py
-
-      - name: Score experimental forecasts against observations
-        if: steps.check.outputs.already_ran != 'true'
-        continue-on-error: true
-        run: python experimental_accuracy.py
+      # Experimental precipitation issuance moved to the dedicated
+      # Experimental Precipitation Issuance workflow (runs 4x/day).
+      # The daily weather-fetch now only handles the live tracker.
 
       - name: Commit and push updated data
         if: steps.check.outputs.already_ran != 'true'
