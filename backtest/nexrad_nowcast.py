@@ -64,11 +64,19 @@ STATION_COORDS = {
 }
 
 # MRMS Reflectivity composite product path on noaa-mrms-pds
-REFLECTIVITY_PRODUCT = "MergedReflectivityQCComposite"
+# Probe (PR #95, 2026-12-16) confirmed: bucket noaa-mrms-pds carries
+# this product under prefix CONUS/MergedReflectivityQCComposite_00.50/
+# (elevation suffix is part of the directory name AND the filename).
+# Files appear at irregular ~2-min cadence, not fixed minute boundaries
+# (e.g., HH:MM:39, HH:MM:38, HH:MM:40), so exact key templating fails;
+# list-and-pick-nearest is required.
+REFLECTIVITY_PRODUCT = "MergedReflectivityQCComposite_00.50"
 REFLECTIVITY_KEY_TEMPLATE = (
     "CONUS/{product}/{yyyymmdd}/"
-    "MRMS_{product}_00.50_{yyyymmdd}-{hhmmss}.grib2.gz"
+    "MRMS_{product}_{yyyymmdd}-{hhmmss}.grib2.gz"
 )
+REFLECTIVITY_PREFIX_TEMPLATE = "CONUS/{product}/{yyyymmdd}/"
+REFLECTIVITY_FILE_PREFIX = "MRMS_{product}_"
 
 # NEXRAD Level II alternative on noaa-nexrad-level2
 NEXRAD_LEVEL2_BUCKET = "noaa-nexrad-level2"
@@ -90,12 +98,56 @@ def dbz_to_rate_mm_h(dbz: float) -> float:
 
 
 def mrms_reflectivity_key(end_utc: datetime) -> str:
-    """S3 key for MRMS Reflectivity Composite at this hour."""
+    """S3 key for MRMS Reflectivity Composite at this exact timestamp.
+    Note: MRMS files are published at irregular ~2min cadence, so an
+    exact-timestamp key rarely resolves. Use list_reflectivity_keys()
+    and pick_nearest_key() for actual retrieval."""
     return REFLECTIVITY_KEY_TEMPLATE.format(
         product=REFLECTIVITY_PRODUCT,
         yyyymmdd=end_utc.strftime("%Y%m%d"),
         hhmmss=end_utc.strftime("%H%M%S"),
     )
+
+
+def mrms_reflectivity_prefix(d: datetime) -> str:
+    """S3 prefix (date directory) for MRMS reflectivity on this UTC day."""
+    return REFLECTIVITY_PREFIX_TEMPLATE.format(
+        product=REFLECTIVITY_PRODUCT,
+        yyyymmdd=d.strftime("%Y%m%d"),
+    )
+
+
+def parse_mrms_key_timestamp(key: str) -> datetime | None:
+    """Extract UTC datetime from an MRMS reflectivity key, e.g.
+    CONUS/.../MRMS_MergedReflectivityQCComposite_00.50_20261215-123045.grib2.gz
+    → 2026-12-15 12:30:45 UTC. Returns None if parsing fails."""
+    try:
+        stem = key.rsplit("/", 1)[-1]
+        # ...MRMS_<product>_YYYYMMDD-HHMMSS.grib2.gz
+        base = stem.removesuffix(".grib2.gz")
+        tail = base.rsplit("_", 1)[-1]   # YYYYMMDD-HHMMSS
+        return datetime.strptime(tail, "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc)
+    except Exception:
+        return None
+
+
+def pick_nearest_key(keys_with_ts: list[tuple[str, datetime]],
+                      target: datetime,
+                      max_slack_seconds: int = 300) -> str | None:
+    """From a list of (key, ts) pairs, return the key whose timestamp is
+    closest to `target` within max_slack_seconds. Returns None if nothing
+    fits."""
+    if not keys_with_ts:
+        return None
+    best_key, best_diff = None, None
+    for key, ts in keys_with_ts:
+        diff = abs((ts - target).total_seconds())
+        if diff > max_slack_seconds:
+            continue
+        if best_diff is None or diff < best_diff:
+            best_key = key
+            best_diff = diff
+    return best_key
 
 
 def check_pysteps_available() -> dict:
