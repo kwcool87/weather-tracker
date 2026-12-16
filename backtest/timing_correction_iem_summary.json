@@ -1,0 +1,169 @@
+{
+  "min_train_n": 10,
+  "stations": [
+    "CMH",
+    "DAY",
+    "IND",
+    "SPI"
+  ],
+  "methods": [
+    "raw",
+    "regional_fixed",
+    "station_specific",
+    "regime_specific"
+  ],
+  "per_station": {
+    "IND": {
+      "raw": {
+        "n_test_days": 12,
+        "n_matched": 3,
+        "miss": 1,
+        "fa": 0,
+        "median_onset": 2,
+        "mean_abs_onset": 2.33,
+        "mean_signed_onset": 1
+      },
+      "regional_fixed": {
+        "n_test_days": 12,
+        "n_matched": 3,
+        "miss": 1,
+        "fa": 0,
+        "median_onset": 1,
+        "mean_abs_onset": 1.67,
+        "mean_signed_onset": 0.33
+      },
+      "station_specific": {
+        "n_test_days": 12,
+        "n_matched": 3,
+        "miss": 1,
+        "fa": 0,
+        "median_onset": 0,
+        "mean_abs_onset": 1,
+        "mean_signed_onset": -0.33
+      },
+      "regime_specific": {
+        "n_test_days": 12,
+        "n_matched": 3,
+        "miss": 1,
+        "fa": 0,
+        "median_onset": 1,
+        "mean_abs_onset": 1.67,
+        "mean_signed_onset": 0.33
+      }
+    },
+    "CMH": {
+      "raw": {
+        "n_test_days": 19,
+        "n_matched": 9,
+        "miss": 3,
+        "fa": 3,
+        "median_onset": 0,
+        "mean_abs_onset": 0.78,
+        "mean_signed_onset": 0.33
+      },
+      "regional_fixed": {
+        "n_test_days": 19,
+        "n_matched": 9,
+        "miss": 3,
+        "fa": 3,
+        "median_onset": -1,
+        "mean_abs_onset": 0.89,
+        "mean_signed_onset": -0.44
+      },
+      "station_specific": {
+        "n_test_days": 19,
+        "n_matched": 9,
+        "miss": 3,
+        "fa": 3,
+        "median_onset": -1,
+        "mean_abs_onset": 0.89,
+        "mean_signed_onset": -0.44
+      },
+      "regime_specific": {
+        "n_test_days": 19,
+        "n_matched": 9,
+        "miss": 3,
+        "fa": 3,
+        "median_onset": -1,
+        "mean_abs_onset": 0.89,
+        "mean_signed_onset": -0.44
+      }
+    },
+    "DAY": {
+      "raw": {
+        "n_test_days": 19,
+        "n_matched": 7,
+        "miss": 5,
+        "fa": 1,
+        "median_onset": 1,
+        "mean_abs_onset": 1.29,
+        "mean_signed_onset": 1.29
+      },
+      "regional_fixed": {
+        "n_test_days": 19,
+        "n_matched": 7,
+        "miss": 5,
+        "fa": 1,
+        "median_onset": 0,
+        "mean_abs_onset": 0.57,
+        "mean_signed_onset": 0.57
+      },
+      "station_specific": {
+        "n_test_days": 19,
+        "n_matched": 7,
+        "miss": 5,
+        "fa": 1,
+        "median_onset": 0,
+        "mean_abs_onset": 1,
+        "mean_signed_onset": 1
+      },
+      "regime_specific": {
+        "n_test_days": 19,
+        "n_matched": 7,
+        "miss": 5,
+        "fa": 1,
+        "median_onset": 1,
+        "mean_abs_onset": 1.29,
+        "mean_signed_onset": 1.29
+      }
+    },
+    "SPI": {
+      "raw": {
+        "n_test_days": 13,
+        "n_matched": 4,
+        "miss": 0,
+        "fa": 2,
+        "median_onset": 0.5,
+        "mean_abs_onset": 2.25,
+        "mean_signed_onset": 0.75
+      },
+      "regional_fixed": {
+        "n_test_days": 13,
+        "n_matched": 4,
+        "miss": 0,
+        "fa": 1,
+        "median_onset": 1.0,
+        "mean_abs_onset": 2.5,
+        "mean_signed_onset": 0.5
+      },
+      "station_specific": {
+        "n_test_days": 13,
+        "n_matched": 4,
+        "miss": 0,
+        "fa": 1,
+        "median_onset": 1.5,
+        "mean_abs_onset": 3,
+        "mean_signed_onset": 1
+      },
+      "regime_specific": {
+        "n_test_days": 13,
+        "n_matched": 4,
+        "miss": 0,
+        "fa": 1,
+        "median_onset": 1.5,
+        "mean_abs_onset": 3,
+        "mean_signed_onset": 1
+      }
+    }
+  }
+}
