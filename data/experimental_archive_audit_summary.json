@@ -1,0 +1,15 @@
+{
+  "total_records": 30,
+  "counts": {
+    "PROSPECTIVE": 0,
+    "IN_PROGRESS": 15,
+    "HISTORICAL_REPLAY": 15,
+    "MALFORMED": 0
+  },
+  "classification_rule": {
+    "PROSPECTIVE": "issuance_utc < target_date_start_utc",
+    "IN_PROGRESS": "target_date_start_utc <= issuance_utc < target_date_end_utc",
+    "HISTORICAL_REPLAY": "issuance_utc >= target_date_end_utc",
+    "MALFORMED": "missing target_date or issuance_utc"
+  }
+}
