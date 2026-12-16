@@ -135,11 +135,23 @@ def main():
               "install with: pip install pysteps pyproj")
         sys.exit(2)
 
-    # Target issuance: most recent 5-min boundary that would have 4
-    # frames available (go back 30 min to be safe)
-    now = datetime.now(timezone.utc)
-    issuance = now.replace(minute=(now.minute // 5) * 5, second=0, microsecond=0)
-    issuance -= timedelta(minutes=30)
+    # Target issuance: --issuance "2025-12-14T02:00" (UTC) overrides;
+    # otherwise most recent 5-min boundary minus 30-min safety margin.
+    issuance_arg = None
+    for i, a in enumerate(sys.argv):
+        if a == "--issuance" and i + 1 < len(sys.argv):
+            issuance_arg = sys.argv[i + 1]
+        elif a.startswith("--issuance="):
+            issuance_arg = a.split("=", 1)[1]
+    if issuance_arg:
+        issuance = datetime.fromisoformat(issuance_arg)
+        if issuance.tzinfo is None:
+            issuance = issuance.replace(tzinfo=timezone.utc)
+    else:
+        now = datetime.now(timezone.utc)
+        issuance = now.replace(minute=(now.minute // 5) * 5,
+                                 second=0, microsecond=0)
+        issuance -= timedelta(minutes=30)
     print(f"[nexrad_pilot] issuance UTC: {issuance.isoformat()}")
 
     # List every MRMS reflectivity key for the target UTC day(s) once,
@@ -272,8 +284,19 @@ def main():
         sys.exit(0)
 
     # Extract station-point values at 6, 12, 24, 36 leads (30, 60, 120, 180 min)
+    # Also compute the PERSISTENCE baseline: holding the current frame
+    # (the most recent one in `good`) constant for each horizon. This
+    # is the forecast skill bar radar extrapolation must beat.
     from backtest.nexrad_nowcast import STATION_COORDS, dbz_to_rate_mm_h
+    current_frame = reflectivity[-1]   # most recent observed frame
     results = []
+    # Pre-compute persistence values per station once
+    persistence_per_station: dict[str, float] = {}
+    for sid, (lat, lon) in STATION_COORDS.items():
+        iy = int(np.argmin(np.abs(lats - lat)))
+        ix = int(np.argmin(np.abs(lons - lon)))
+        dbz_now = float(current_frame[iy, ix])
+        persistence_per_station[sid] = dbz_now
     for horizon_min, lead_idx in [(30, 5), (60, 11), (120, 23), (180, 35)]:
         if lead_idx >= extrapolated.shape[0]:
             continue
@@ -282,21 +305,30 @@ def main():
             iy = int(np.argmin(np.abs(lats - lat)))
             ix = int(np.argmin(np.abs(lons - lon)))
             dbz = float(frame[iy, ix])
-            if np.isnan(dbz):
+            persist_dbz = persistence_per_station[sid]
+            # Skip only if BOTH the nowcast AND persistence are NaN —
+            # a zero-reflectivity cell is a legitimate "no rain" forecast
+            if np.isnan(dbz) and np.isnan(persist_dbz):
                 continue
-            rate = dbz_to_rate_mm_h(dbz)
+            rate = dbz_to_rate_mm_h(dbz) if not np.isnan(dbz) else 0.0
+            persist_rate = (dbz_to_rate_mm_h(persist_dbz)
+                              if not np.isnan(persist_dbz) else 0.0)
             # Over a horizon_min window, accumulate at this rate for
             # horizon_min/60 hours
-            accum_mm = rate * (horizon_min / 60.0)
+            hours = horizon_min / 60.0
+            accum_mm = rate * hours
+            persist_accum_mm = persist_rate * hours
             results.append({
-                "issuance_utc":  issuance.isoformat(),
-                "station_id":    sid,
-                "horizon_min":   horizon_min,
-                "valid_end_utc": (issuance + timedelta(minutes=horizon_min)).isoformat(),
-                "dbz_at_point":  round(dbz, 2),
-                "rate_mm_h":     round(rate, 3),
-                "accum_mm":      round(accum_mm, 3),
-                "accum_in":      round(accum_mm * 0.0393700787, 4),
+                "issuance_utc":        issuance.isoformat(),
+                "station_id":          sid,
+                "horizon_min":         horizon_min,
+                "valid_end_utc":       (issuance + timedelta(minutes=horizon_min)).isoformat(),
+                "nowcast_dbz":         round(dbz, 2) if not np.isnan(dbz) else None,
+                "nowcast_rate_mm_h":   round(rate, 3),
+                "nowcast_accum_in":    round(accum_mm * 0.0393700787, 4),
+                "persist_dbz":         round(persist_dbz, 2) if not np.isnan(persist_dbz) else None,
+                "persist_rate_mm_h":   round(persist_rate, 3),
+                "persist_accum_in":    round(persist_accum_mm * 0.0393700787, 4),
             })
 
     print(f"[nexrad_pilot] produced {len(results)} station-horizon results")
