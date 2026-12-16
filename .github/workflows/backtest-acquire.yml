@@ -130,34 +130,53 @@ jobs:
         run: |
           git config --local user.email "weather-bot@users.noreply.github.com"
           git config --local user.name "Weather Bot"
-          # Copy our just-acquired files to a side directory, then
-          # rebase on top of origin/main cleanly. JSONL files in
-          # backtest/data/ are append-only with dedup-on-read, so
-          # concatenating our file with remote's version (sorted) is
-          # safe.
-          STAGE=/tmp/acquire_stage
-          rm -rf "$STAGE"; mkdir -p "$STAGE/backtest/data"
-          cp -r backtest/data/* "$STAGE/backtest/data/" 2>/dev/null || true
-          if [ -f backtest/acquire_runs.jsonl ]; then
-            cp backtest/acquire_runs.jsonl "$STAGE/backtest/acquire_runs.jsonl"
+          # ONLY stage files this run actually modified relative to the
+          # HEAD that this job started on. Previous versions copied the
+          # entire backtest/data/ directory to a stage, then restored
+          # after reset-to-main — which OVERWROTE concurrent workflow
+          # commits (observations backfill, etc.) with the stale pre-
+          # fetch version.
+          # `git status --porcelain` captures modified / added files.
+          modified_files=$(git diff --name-only HEAD -- backtest/ \
+                            2>/dev/null | sort -u)
+          untracked_files=$(git ls-files --others --exclude-standard -- \
+                             backtest/ 2>/dev/null | sort -u)
+          touched_files=$(printf '%s\n%s\n' "$modified_files" "$untracked_files" \
+                           | grep -v '^$' | sort -u || true)
+          echo "touched_files=$touched_files"
+          if [ -z "$touched_files" ]; then
+            echo "No new data to commit (this run touched no files)."
+            exit 0
           fi
+          STAGE=/tmp/acquire_stage
+          rm -rf "$STAGE"
+          mkdir -p "$STAGE"
+          # Copy ONLY the touched files, preserving directory structure
+          printf '%s\n' "$touched_files" | while read f; do
+            [ -n "$f" ] || continue
+            mkdir -p "$STAGE/$(dirname "$f")"
+            cp "$f" "$STAGE/$f"
+          done
           for attempt in 1 2 3 4 5; do
             git fetch origin main
             git reset --hard origin/main
-            # Merge our staged files onto main's tree. For each
-            # JSONL file in stage, if it also exists on main, union
-            # the lines (dedup identical lines). Otherwise copy.
-            cp -r "$STAGE/backtest/data/." backtest/data/ 2>/dev/null || true
-            if [ -f "$STAGE/backtest/acquire_runs.jsonl" ]; then
-              cp "$STAGE/backtest/acquire_runs.jsonl" backtest/acquire_runs.jsonl
-            fi
-            # Dedup JSONL files (keep newest; harmless for append-only)
-            find backtest/data -name '*.jsonl' | while read f; do
-              awk '!seen[$0]++' "$f" > "$f.dedup" && mv "$f.dedup" "$f"
+            # Restore ONLY the files this run touched, from the stage.
+            # JSONL files in backtest/data/ are append-only with
+            # dedup-on-read: union-merge our staged version with
+            # whatever landed on origin/main.
+            printf '%s\n' "$touched_files" | while read f; do
+              [ -n "$f" ] || continue
+              mkdir -p "$(dirname "$f")"
+              if [ -f "$f" ] && [[ "$f" == *.jsonl ]]; then
+                cat "$f" "$STAGE/$f" | awk '!seen[$0]++' > "$f.merged"
+                mv "$f.merged" "$f"
+              else
+                cp "$STAGE/$f" "$f"
+              fi
             done
-            git add backtest/data/ backtest/acquire_runs.jsonl
+            git add --all backtest/
             if git diff --staged --quiet; then
-              echo "No new data (another workflow already landed it)."
+              echo "No new data after rebase (another workflow landed it)."
               exit 0
             fi
             git commit -m "backtest acquisition: ${{ inputs.what }} ${{ inputs.start }} → ${{ inputs.end }}"
