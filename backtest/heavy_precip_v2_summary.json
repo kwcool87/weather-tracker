@@ -13,189 +13,189 @@
   ],
   "per_station": {
     "CMH": {
-      "n_days": 76,
+      "n_days": 136,
       "per_threshold": {
         "t_0.10": {
-          "n_obs_wet": 16,
+          "n_obs_wet": 36,
           "per_model": {
             "hrrr": {
-              "point": 0.688,
-              "lo": 0.3,
-              "hi": 0.909,
-              "hits": 11,
-              "misses": 5,
+              "point": 0.667,
+              "lo": 0.462,
+              "hi": 0.808,
+              "hits": 24,
+              "misses": 12,
               "fas": 0,
-              "ets": 0.635
+              "ets": 0.595
             },
             "gfs": {
-              "point": 0.706,
-              "lo": 0.5,
-              "hi": 0.857,
-              "hits": 12,
-              "misses": 4,
-              "fas": 1,
-              "ets": 0.649
+              "point": 0.732,
+              "lo": 0.588,
+              "hi": 0.833,
+              "hits": 30,
+              "misses": 6,
+              "fas": 5,
+              "ets": 0.653
             },
             "gefs_mean": {
-              "point": 0.706,
-              "lo": 0.5,
-              "hi": 0.857,
-              "hits": 12,
-              "misses": 4,
-              "fas": 1,
-              "ets": 0.649
+              "point": 0.705,
+              "lo": 0.553,
+              "hi": 0.812,
+              "hits": 31,
+              "misses": 5,
+              "fas": 8,
+              "ets": 0.614
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": -0.018,
-              "lo": -0.3,
-              "hi": 0.189,
-              "p": 0.96
+              "point_diff": -0.038,
+              "lo": -0.252,
+              "hi": 0.142,
+              "p": 0.652
             },
             "gfs_vs_gefs": {
-              "point_diff": 0.0,
-              "lo": 0.0,
-              "hi": 0.0,
-              "p": 1.0
+              "point_diff": 0.027,
+              "lo": -0.042,
+              "hi": 0.098,
+              "p": 0.428
             }
           }
         },
         "t_0.25": {
-          "n_obs_wet": 12,
+          "n_obs_wet": 27,
           "per_model": {
             "hrrr": {
-              "point": 0.75,
-              "lo": 0.364,
-              "hi": 1.0,
-              "hits": 9,
-              "misses": 3,
-              "fas": 0,
-              "ets": 0.716
+              "point": 0.548,
+              "lo": 0.357,
+              "hi": 0.75,
+              "hits": 17,
+              "misses": 10,
+              "fas": 4,
+              "ets": 0.478
             },
             "gfs": {
-              "point": 0.692,
-              "lo": 0.286,
-              "hi": 1.0,
-              "hits": 9,
-              "misses": 3,
-              "fas": 1,
-              "ets": 0.65
+              "point": 0.7,
+              "lo": 0.524,
+              "hi": 0.897,
+              "hits": 21,
+              "misses": 6,
+              "fas": 3,
+              "ets": 0.643
             },
             "gefs_mean": {
-              "point": 0.75,
-              "lo": 0.364,
-              "hi": 1.0,
-              "hits": 9,
-              "misses": 3,
-              "fas": 0,
-              "ets": 0.716
+              "point": 0.7,
+              "lo": 0.56,
+              "hi": 0.864,
+              "hits": 21,
+              "misses": 6,
+              "fas": 3,
+              "ets": 0.643
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": 0.0,
-              "lo": -0.2,
-              "hi": 0.182,
-              "p": 1.0
+              "point_diff": -0.152,
+              "lo": -0.375,
+              "hi": 0.031,
+              "p": 0.126
             },
             "gfs_vs_gefs": {
-              "point_diff": -0.058,
-              "lo": -0.125,
-              "hi": 0.0,
-              "p": 0.694
+              "point_diff": 0.0,
+              "lo": -0.072,
+              "hi": 0.092,
+              "p": 1.0
             }
           }
         },
         "t_0.50": {
-          "n_obs_wet": 5,
+          "n_obs_wet": 14,
           "per_model": {
             "hrrr": {
-              "point": 0.8,
-              "lo": 0.333,
-              "hi": 1.0,
-              "hits": 4,
-              "misses": 1,
-              "fas": 0,
-              "ets": 0.789
+              "point": 0.5,
+              "lo": 0.25,
+              "hi": 0.818,
+              "hits": 8,
+              "misses": 6,
+              "fas": 2,
+              "ets": 0.466
             },
             "gfs": {
-              "point": 0.667,
-              "lo": 0.25,
-              "hi": 1.0,
-              "hits": 4,
-              "misses": 1,
-              "fas": 1,
-              "ets": 0.647
+              "point": 0.471,
+              "lo": 0.267,
+              "hi": 0.688,
+              "hits": 8,
+              "misses": 6,
+              "fas": 3,
+              "ets": 0.433
             },
             "gefs_mean": {
-              "point": 0.8,
-              "lo": 0.333,
-              "hi": 1.0,
-              "hits": 4,
-              "misses": 1,
-              "fas": 0,
-              "ets": 0.789
+              "point": 0.533,
+              "lo": 0.273,
+              "hi": 0.818,
+              "hits": 8,
+              "misses": 6,
+              "fas": 1,
+              "ets": 0.503
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": 0.0,
-              "lo": 0.0,
-              "hi": 0.0,
-              "p": 1.0
+              "point_diff": -0.033,
+              "lo": -0.222,
+              "hi": 0.2,
+              "p": 0.826
             },
             "gfs_vs_gefs": {
-              "point_diff": -0.133,
-              "lo": -0.5,
-              "hi": 0.0,
-              "p": 0.687
+              "point_diff": -0.063,
+              "lo": -0.271,
+              "hi": 0.125,
+              "p": 0.456
             }
           }
         },
         "t_1.00": {
-          "n_obs_wet": 3,
+          "n_obs_wet": 6,
           "per_model": {
             "hrrr": {
-              "point": 0.667,
+              "point": 0.286,
               "lo": 0.0,
-              "hi": 1.0,
+              "hi": 0.667,
               "hits": 2,
-              "misses": 1,
-              "fas": 0,
-              "ets": 0.658
+              "misses": 4,
+              "fas": 1,
+              "ets": 0.272
             },
             "gfs": {
-              "point": 1.0,
-              "lo": 1.0,
+              "point": 0.667,
+              "lo": 0.167,
               "hi": 1.0,
-              "hits": 3,
-              "misses": 0,
+              "hits": 4,
+              "misses": 2,
               "fas": 0,
-              "ets": 1.0
+              "ets": 0.657
             },
             "gefs_mean": {
-              "point": 1.0,
-              "lo": 1.0,
+              "point": 0.5,
+              "lo": 0.0,
               "hi": 1.0,
               "hits": 3,
-              "misses": 0,
+              "misses": 3,
               "fas": 0,
-              "ets": 1.0
+              "ets": 0.489
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": -0.333,
-              "lo": -1.0,
+              "point_diff": -0.214,
+              "lo": -0.65,
               "hi": 0.0,
-              "p": 0.577
+              "p": 0.329
             },
             "gfs_vs_gefs": {
-              "point_diff": 0.0,
+              "point_diff": 0.167,
               "lo": 0.0,
-              "hi": 0.0,
-              "p": 1.0
+              "hi": 0.667,
+              "p": 0.643
             }
           }
         },
@@ -248,382 +248,193 @@
       }
     },
     "DAY": {
-      "n_days": 72,
+      "n_days": 132,
       "per_threshold": {
         "t_0.10": {
-          "n_obs_wet": 16,
+          "n_obs_wet": 37,
           "per_model": {
             "hrrr": {
-              "point": 0.647,
-              "lo": 0.308,
-              "hi": 0.857,
-              "hits": 11,
-              "misses": 5,
-              "fas": 1,
-              "ets": 0.581
+              "point": 0.59,
+              "lo": 0.429,
+              "hi": 0.743,
+              "hits": 23,
+              "misses": 14,
+              "fas": 2,
+              "ets": 0.5
             },
             "gfs": {
-              "point": 0.706,
-              "lo": 0.364,
-              "hi": 0.909,
-              "hits": 12,
-              "misses": 4,
-              "fas": 1,
-              "ets": 0.646
+              "point": 0.721,
+              "lo": 0.533,
+              "hi": 0.846,
+              "hits": 31,
+              "misses": 6,
+              "fas": 6,
+              "ets": 0.632
             },
             "gefs_mean": {
-              "point": 0.812,
-              "lo": 0.583,
-              "hi": 0.95,
-              "hits": 13,
-              "misses": 3,
-              "fas": 0,
-              "ets": 0.771
+              "point": 0.705,
+              "lo": 0.556,
+              "hi": 0.824,
+              "hits": 31,
+              "misses": 6,
+              "fas": 7,
+              "ets": 0.61
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": -0.165,
-              "lo": -0.37,
-              "hi": 0.0,
-              "p": 0.052
+              "point_diff": -0.115,
+              "lo": -0.292,
+              "hi": 0.066,
+              "p": 0.186
             },
             "gfs_vs_gefs": {
-              "point_diff": -0.107,
-              "lo": -0.329,
-              "hi": 0.0,
-              "p": 0.21
+              "point_diff": 0.016,
+              "lo": -0.116,
+              "hi": 0.09,
+              "p": 1.0
             }
           }
         },
         "t_0.25": {
-          "n_obs_wet": 11,
+          "n_obs_wet": 26,
           "per_model": {
             "hrrr": {
-              "point": 0.636,
-              "lo": 0.25,
-              "hi": 0.917,
-              "hits": 7,
-              "misses": 4,
-              "fas": 0,
-              "ets": 0.597
+              "point": 0.481,
+              "lo": 0.231,
+              "hi": 0.652,
+              "hits": 13,
+              "misses": 13,
+              "fas": 1,
+              "ets": 0.422
             },
             "gfs": {
-              "point": 0.75,
-              "lo": 0.429,
-              "hi": 1.0,
-              "hits": 9,
-              "misses": 2,
-              "fas": 1,
-              "ets": 0.714
+              "point": 0.581,
+              "lo": 0.391,
+              "hi": 0.741,
+              "hits": 18,
+              "misses": 8,
+              "fas": 5,
+              "ets": 0.509
             },
             "gefs_mean": {
-              "point": 0.727,
-              "lo": 0.286,
-              "hi": 1.0,
-              "hits": 8,
-              "misses": 3,
-              "fas": 0,
-              "ets": 0.693
+              "point": 0.567,
+              "lo": 0.387,
+              "hi": 0.697,
+              "hits": 17,
+              "misses": 9,
+              "fas": 4,
+              "ets": 0.497
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": -0.091,
-              "lo": -0.167,
-              "hi": 0.0,
-              "p": 1.0
+              "point_diff": -0.085,
+              "lo": -0.261,
+              "hi": 0.054,
+              "p": 0.202
             },
             "gfs_vs_gefs": {
-              "point_diff": 0.023,
-              "lo": -0.079,
-              "hi": 0.214,
-              "p": 0.756
+              "point_diff": 0.014,
+              "lo": -0.14,
+              "hi": 0.181,
+              "p": 0.86
             }
           }
         },
         "t_0.50": {
-          "n_obs_wet": 7,
+          "n_obs_wet": 15,
           "per_model": {
             "hrrr": {
-              "point": 0.556,
-              "lo": 0.25,
-              "hi": 1.0,
-              "hits": 5,
-              "misses": 2,
-              "fas": 2,
-              "ets": 0.519
+              "point": 0.5,
+              "lo": 0.222,
+              "hi": 0.75,
+              "hits": 9,
+              "misses": 6,
+              "fas": 3,
+              "ets": 0.459
             },
             "gfs": {
-              "point": 0.5,
-              "lo": 0.111,
-              "hi": 0.8,
-              "hits": 5,
-              "misses": 2,
-              "fas": 3,
-              "ets": 0.458
+              "point": 0.476,
+              "lo": 0.25,
+              "hi": 0.684,
+              "hits": 10,
+              "misses": 5,
+              "fas": 6,
+              "ets": 0.427
             },
             "gefs_mean": {
               "point": 0.625,
-              "lo": 0.286,
-              "hi": 1.0,
-              "hits": 5,
-              "misses": 2,
+              "lo": 0.4,
+              "hi": 0.875,
+              "hits": 10,
+              "misses": 5,
               "fas": 1,
-              "ets": 0.596
+              "ets": 0.593
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": -0.069,
-              "lo": -0.375,
-              "hi": 0.0,
-              "p": 0.68
+              "point_diff": -0.125,
+              "lo": -0.389,
+              "hi": 0.045,
+              "p": 0.22
             },
             "gfs_vs_gefs": {
-              "point_diff": -0.125,
-              "lo": -0.635,
-              "hi": 0.036,
-              "p": 0.132
+              "point_diff": -0.149,
+              "lo": -0.436,
+              "hi": 0.079,
+              "p": 0.212
             }
           }
         },
         "t_1.00": {
-          "n_obs_wet": 2,
+          "n_obs_wet": 7,
           "per_model": {
             "hrrr": {
-              "point": 1.0,
-              "lo": 1.0,
+              "point": 0.714,
+              "lo": 0.333,
               "hi": 1.0,
-              "hits": 2,
-              "misses": 0,
+              "hits": 5,
+              "misses": 2,
               "fas": 0,
-              "ets": 1.0
+              "ets": 0.703
             },
             "gfs": {
-              "point": 0.667,
+              "point": 0.2,
+              "lo": 0.0,
+              "hi": 0.5,
+              "hits": 2,
+              "misses": 5,
+              "fas": 3,
+              "ets": 0.178
+            },
+            "gefs_mean": {
+              "point": 0.286,
               "lo": 0.0,
               "hi": 1.0,
               "hits": 2,
-              "misses": 0,
-              "fas": 1,
-              "ets": 0.657
-            },
-            "gefs_mean": {
-              "point": 1.0,
-              "lo": 1.0,
-              "hi": 1.0,
-              "hits": 2,
-              "misses": 0,
+              "misses": 5,
               "fas": 0,
-              "ets": 1.0
+              "ets": 0.275
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": 0.0,
+              "point_diff": 0.429,
               "lo": 0.0,
-              "hi": 0.0,
-              "p": 1.0
+              "hi": 1.0,
+              "p": 0.123
             },
             "gfs_vs_gefs": {
-              "point_diff": -0.333,
-              "lo": -0.5,
+              "point_diff": -0.086,
+              "lo": -0.333,
               "hi": 0.0,
-              "p": 1.0
+              "p": 0.628
             }
           }
         },
         "t_2.00": {
-          "n_obs_wet": 0,
-          "per_model": {
-            "hrrr": {
-              "point": null,
-              "lo": null,
-              "hi": null,
-              "hits": 0,
-              "misses": 0,
-              "fas": 0,
-              "ets": 0
-            },
-            "gfs": {
-              "point": null,
-              "lo": null,
-              "hi": null,
-              "hits": 0,
-              "misses": 0,
-              "fas": 0,
-              "ets": 0
-            },
-            "gefs_mean": {
-              "point": null,
-              "lo": null,
-              "hi": null,
-              "hits": 0,
-              "misses": 0,
-              "fas": 0,
-              "ets": 0
-            }
-          },
-          "pairs": {
-            "hrrr_vs_gefs": {
-              "point_diff": null,
-              "lo": null,
-              "hi": null,
-              "p": null
-            },
-            "gfs_vs_gefs": {
-              "point_diff": null,
-              "lo": null,
-              "hi": null,
-              "p": null
-            }
-          }
-        }
-      }
-    },
-    "IND": {
-      "n_days": 71,
-      "per_threshold": {
-        "t_0.10": {
-          "n_obs_wet": 12,
-          "per_model": {
-            "hrrr": {
-              "point": 0.692,
-              "lo": 0.462,
-              "hi": 0.9,
-              "hits": 9,
-              "misses": 3,
-              "fas": 1,
-              "ets": 0.646
-            },
-            "gfs": {
-              "point": 0.733,
-              "lo": 0.5,
-              "hi": 0.909,
-              "hits": 11,
-              "misses": 1,
-              "fas": 3,
-              "ets": 0.683
-            },
-            "gefs_mean": {
-              "point": 0.733,
-              "lo": 0.5,
-              "hi": 0.909,
-              "hits": 11,
-              "misses": 1,
-              "fas": 3,
-              "ets": 0.683
-            }
-          },
-          "pairs": {
-            "hrrr_vs_gefs": {
-              "point_diff": -0.041,
-              "lo": -0.263,
-              "hi": 0.212,
-              "p": 0.988
-            },
-            "gfs_vs_gefs": {
-              "point_diff": 0.0,
-              "lo": 0.0,
-              "hi": 0.0,
-              "p": 1.0
-            }
-          }
-        },
-        "t_0.25": {
-          "n_obs_wet": 9,
-          "per_model": {
-            "hrrr": {
-              "point": 0.778,
-              "lo": 0.6,
-              "hi": 1.0,
-              "hits": 7,
-              "misses": 2,
-              "fas": 0,
-              "ets": 0.753
-            },
-            "gfs": {
-              "point": 0.889,
-              "lo": 0.714,
-              "hi": 1.0,
-              "hits": 8,
-              "misses": 1,
-              "fas": 0,
-              "ets": 0.875
-            },
-            "gefs_mean": {
-              "point": 0.889,
-              "lo": 0.75,
-              "hi": 1.0,
-              "hits": 8,
-              "misses": 1,
-              "fas": 0,
-              "ets": 0.875
-            }
-          },
-          "pairs": {
-            "hrrr_vs_gefs": {
-              "point_diff": -0.111,
-              "lo": -0.286,
-              "hi": 0.0,
-              "p": 1.0
-            },
-            "gfs_vs_gefs": {
-              "point_diff": 0.0,
-              "lo": -0.286,
-              "hi": 0.25,
-              "p": 1.0
-            }
-          }
-        },
-        "t_0.50": {
-          "n_obs_wet": 5,
-          "per_model": {
-            "hrrr": {
-              "point": 0.667,
-              "lo": 0.0,
-              "hi": 1.0,
-              "hits": 4,
-              "misses": 1,
-              "fas": 1,
-              "ets": 0.646
-            },
-            "gfs": {
-              "point": 0.833,
-              "lo": 0.25,
-              "hi": 1.0,
-              "hits": 5,
-              "misses": 0,
-              "fas": 1,
-              "ets": 0.821
-            },
-            "gefs_mean": {
-              "point": 1.0,
-              "lo": 1.0,
-              "hi": 1.0,
-              "hits": 5,
-              "misses": 0,
-              "fas": 0,
-              "ets": 1.0
-            }
-          },
-          "pairs": {
-            "hrrr_vs_gefs": {
-              "point_diff": -0.333,
-              "lo": -0.714,
-              "hi": 0.0,
-              "p": 0.169
-            },
-            "gfs_vs_gefs": {
-              "point_diff": -0.167,
-              "lo": -0.667,
-              "hi": 0.0,
-              "p": 0.656
-            }
-          }
-        },
-        "t_1.00": {
           "n_obs_wet": 1,
           "per_model": {
             "hrrr": {
@@ -632,40 +443,229 @@
               "hi": 0.0,
               "hits": 0,
               "misses": 1,
-              "fas": 2,
-              "ets": -0.009
+              "fas": 1,
+              "ets": -0.004
             },
             "gfs": {
-              "point": 0.5,
+              "point": 0.0,
               "lo": 0.0,
-              "hi": 1.0,
-              "hits": 1,
-              "misses": 0,
-              "fas": 1,
-              "ets": 0.493
+              "hi": 0.0,
+              "hits": 0,
+              "misses": 1,
+              "fas": 0,
+              "ets": 0
             },
             "gefs_mean": {
-              "point": 0.5,
+              "point": 0.0,
               "lo": 0.0,
-              "hi": 1.0,
-              "hits": 1,
-              "misses": 0,
-              "fas": 1,
-              "ets": 0.493
+              "hi": 0.0,
+              "hits": 0,
+              "misses": 1,
+              "fas": 0,
+              "ets": 0
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": -0.5,
-              "lo": -1.0,
+              "point_diff": 0.0,
+              "lo": 0.0,
               "hi": 0.0,
-              "p": 0.323
+              "p": 1.0
             },
             "gfs_vs_gefs": {
               "point_diff": 0.0,
               "lo": 0.0,
               "hi": 0.0,
               "p": 1.0
+            }
+          }
+        }
+      }
+    },
+    "IND": {
+      "n_days": 131,
+      "per_threshold": {
+        "t_0.10": {
+          "n_obs_wet": 29,
+          "per_model": {
+            "hrrr": {
+              "point": 0.514,
+              "lo": 0.333,
+              "hi": 0.69,
+              "hits": 19,
+              "misses": 10,
+              "fas": 8,
+              "ets": 0.42
+            },
+            "gfs": {
+              "point": 0.6,
+              "lo": 0.486,
+              "hi": 0.718,
+              "hits": 24,
+              "misses": 5,
+              "fas": 11,
+              "ets": 0.504
+            },
+            "gefs_mean": {
+              "point": 0.634,
+              "lo": 0.5,
+              "hi": 0.741,
+              "hits": 26,
+              "misses": 3,
+              "fas": 12,
+              "ets": 0.54
+            }
+          },
+          "pairs": {
+            "hrrr_vs_gefs": {
+              "point_diff": -0.121,
+              "lo": -0.235,
+              "hi": 0.037,
+              "p": 0.17
+            },
+            "gfs_vs_gefs": {
+              "point_diff": -0.034,
+              "lo": -0.097,
+              "hi": 0.033,
+              "p": 0.564
+            }
+          }
+        },
+        "t_0.25": {
+          "n_obs_wet": 20,
+          "per_model": {
+            "hrrr": {
+              "point": 0.591,
+              "lo": 0.333,
+              "hi": 0.818,
+              "hits": 13,
+              "misses": 7,
+              "fas": 2,
+              "ets": 0.543
+            },
+            "gfs": {
+              "point": 0.64,
+              "lo": 0.483,
+              "hi": 0.815,
+              "hits": 16,
+              "misses": 4,
+              "fas": 5,
+              "ets": 0.587
+            },
+            "gefs_mean": {
+              "point": 0.75,
+              "lo": 0.556,
+              "hi": 0.917,
+              "hits": 18,
+              "misses": 2,
+              "fas": 4,
+              "ets": 0.709
+            }
+          },
+          "pairs": {
+            "hrrr_vs_gefs": {
+              "point_diff": -0.159,
+              "lo": -0.31,
+              "hi": 0.026,
+              "p": 0.092
+            },
+            "gfs_vs_gefs": {
+              "point_diff": -0.11,
+              "lo": -0.265,
+              "hi": 0.094,
+              "p": 0.388
+            }
+          }
+        },
+        "t_0.50": {
+          "n_obs_wet": 11,
+          "per_model": {
+            "hrrr": {
+              "point": 0.75,
+              "lo": 0.444,
+              "hi": 1.0,
+              "hits": 9,
+              "misses": 2,
+              "fas": 1,
+              "ets": 0.731
+            },
+            "gfs": {
+              "point": 0.833,
+              "lo": 0.5,
+              "hi": 1.0,
+              "hits": 10,
+              "misses": 1,
+              "fas": 1,
+              "ets": 0.819
+            },
+            "gefs_mean": {
+              "point": 0.667,
+              "lo": 0.3,
+              "hi": 0.909,
+              "hits": 8,
+              "misses": 3,
+              "fas": 1,
+              "ets": 0.644
+            }
+          },
+          "pairs": {
+            "hrrr_vs_gefs": {
+              "point_diff": 0.083,
+              "lo": -0.25,
+              "hi": 0.483,
+              "p": 0.684
+            },
+            "gfs_vs_gefs": {
+              "point_diff": 0.167,
+              "lo": -0.097,
+              "hi": 0.5,
+              "p": 0.248
+            }
+          }
+        },
+        "t_1.00": {
+          "n_obs_wet": 6,
+          "per_model": {
+            "hrrr": {
+              "point": 0.5,
+              "lo": 0.125,
+              "hi": 0.857,
+              "hits": 4,
+              "misses": 2,
+              "fas": 2,
+              "ets": 0.482
+            },
+            "gfs": {
+              "point": 0.429,
+              "lo": 0.0,
+              "hi": 0.8,
+              "hits": 3,
+              "misses": 3,
+              "fas": 1,
+              "ets": 0.413
+            },
+            "gefs_mean": {
+              "point": 0.143,
+              "lo": 0.0,
+              "hi": 0.429,
+              "hits": 1,
+              "misses": 5,
+              "fas": 1,
+              "ets": 0.131
+            }
+          },
+          "pairs": {
+            "hrrr_vs_gefs": {
+              "point_diff": 0.357,
+              "lo": -0.25,
+              "hi": 0.857,
+              "p": 0.258
+            },
+            "gfs_vs_gefs": {
+              "point_diff": 0.286,
+              "lo": 0.0,
+              "hi": 0.714,
+              "p": 0.214
             }
           }
         },
@@ -682,12 +682,12 @@
               "ets": 0
             },
             "gfs": {
-              "point": null,
-              "lo": null,
-              "hi": null,
+              "point": 0.0,
+              "lo": 0.0,
+              "hi": 0.0,
               "hits": 0,
               "misses": 0,
-              "fas": 0,
+              "fas": 1,
               "ets": 0
             },
             "gefs_mean": {
@@ -718,189 +718,189 @@
       }
     },
     "SPI": {
-      "n_days": 76,
+      "n_days": 137,
       "per_threshold": {
         "t_0.10": {
-          "n_obs_wet": 13,
+          "n_obs_wet": 27,
           "per_model": {
             "hrrr": {
-              "point": 0.692,
-              "lo": 0.333,
-              "hi": 0.875,
-              "hits": 9,
-              "misses": 4,
-              "fas": 0,
-              "ets": 0.651
+              "point": 0.655,
+              "lo": 0.455,
+              "hi": 0.795,
+              "hits": 19,
+              "misses": 8,
+              "fas": 2,
+              "ets": 0.598
             },
             "gfs": {
-              "point": 0.714,
-              "lo": 0.455,
-              "hi": 0.857,
-              "hits": 10,
-              "misses": 3,
-              "fas": 1,
-              "ets": 0.67
+              "point": 0.611,
+              "lo": 0.458,
+              "hi": 0.75,
+              "hits": 22,
+              "misses": 5,
+              "fas": 9,
+              "ets": 0.532
             },
             "gefs_mean": {
-              "point": 0.714,
-              "lo": 0.444,
-              "hi": 0.941,
-              "hits": 10,
+              "point": 0.686,
+              "lo": 0.542,
+              "hi": 0.862,
+              "hits": 24,
               "misses": 3,
-              "fas": 1,
-              "ets": 0.67
+              "fas": 8,
+              "ets": 0.617
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": -0.022,
-              "lo": -0.386,
-              "hi": 0.229,
-              "p": 0.567
+              "point_diff": -0.031,
+              "lo": -0.267,
+              "hi": 0.148,
+              "p": 0.604
             },
             "gfs_vs_gefs": {
-              "point_diff": 0.0,
-              "lo": -0.214,
-              "hi": 0.143,
-              "p": 1.0
+              "point_diff": -0.075,
+              "lo": -0.265,
+              "hi": 0.038,
+              "p": 0.166
             }
           }
         },
         "t_0.25": {
-          "n_obs_wet": 8,
+          "n_obs_wet": 17,
           "per_model": {
             "hrrr": {
-              "point": 0.4,
-              "lo": 0.167,
-              "hi": 0.75,
-              "hits": 4,
-              "misses": 4,
-              "fas": 2,
-              "ets": 0.36
+              "point": 0.45,
+              "lo": 0.263,
+              "hi": 0.667,
+              "hits": 9,
+              "misses": 8,
+              "fas": 3,
+              "ets": 0.406
             },
             "gfs": {
-              "point": 0.455,
-              "lo": 0.0,
-              "hi": 0.75,
-              "hits": 5,
-              "misses": 3,
-              "fas": 3,
-              "ets": 0.409
+              "point": 0.435,
+              "lo": 0.25,
+              "hi": 0.688,
+              "hits": 10,
+              "misses": 7,
+              "fas": 6,
+              "ets": 0.381
             },
             "gefs_mean": {
-              "point": 0.364,
-              "lo": 0.0,
-              "hi": 0.6,
-              "hits": 4,
-              "misses": 4,
-              "fas": 3,
-              "ets": 0.318
+              "point": 0.478,
+              "lo": 0.286,
+              "hi": 0.656,
+              "hits": 11,
+              "misses": 6,
+              "fas": 6,
+              "ets": 0.426
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": 0.036,
-              "lo": -0.091,
-              "hi": 0.5,
-              "p": 0.357
+              "point_diff": -0.028,
+              "lo": -0.229,
+              "hi": 0.205,
+              "p": 0.792
             },
             "gfs_vs_gefs": {
-              "point_diff": 0.091,
-              "lo": 0.0,
-              "hi": 0.25,
-              "p": 0.703
+              "point_diff": -0.043,
+              "lo": -0.244,
+              "hi": 0.182,
+              "p": 0.778
             }
           }
         },
         "t_0.50": {
-          "n_obs_wet": 4,
+          "n_obs_wet": 12,
           "per_model": {
             "hrrr": {
-              "point": 0.75,
-              "lo": 0.5,
-              "hi": 1.0,
-              "hits": 3,
-              "misses": 1,
+              "point": 0.667,
+              "lo": 0.4,
+              "hi": 0.9,
+              "hits": 8,
+              "misses": 4,
               "fas": 0,
-              "ets": 0.74
+              "ets": 0.646
             },
             "gfs": {
-              "point": 0.5,
-              "lo": 0.0,
-              "hi": 0.75,
-              "hits": 3,
-              "misses": 1,
-              "fas": 2,
-              "ets": 0.477
+              "point": 0.467,
+              "lo": 0.263,
+              "hi": 0.714,
+              "hits": 7,
+              "misses": 5,
+              "fas": 3,
+              "ets": 0.434
             },
             "gefs_mean": {
-              "point": 0.75,
-              "lo": 0.0,
-              "hi": 1.0,
-              "hits": 3,
-              "misses": 1,
+              "point": 0.583,
+              "lo": 0.375,
+              "hi": 0.9,
+              "hits": 7,
+              "misses": 5,
               "fas": 0,
-              "ets": 0.74
+              "ets": 0.561
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": 0.0,
-              "lo": -0.5,
-              "hi": 1.0,
-              "p": 1.0
+              "point_diff": 0.083,
+              "lo": -0.286,
+              "hi": 0.312,
+              "p": 0.776
             },
             "gfs_vs_gefs": {
-              "point_diff": -0.25,
-              "lo": -1.0,
-              "hi": 0.25,
-              "p": 0.42
+              "point_diff": -0.117,
+              "lo": -0.375,
+              "hi": 0.036,
+              "p": 0.192
             }
           }
         },
         "t_1.00": {
-          "n_obs_wet": 1,
+          "n_obs_wet": 5,
           "per_model": {
             "hrrr": {
-              "point": 1.0,
-              "lo": 1.0,
+              "point": 0.667,
+              "lo": 0.143,
               "hi": 1.0,
-              "hits": 1,
-              "misses": 0,
-              "fas": 0,
-              "ets": 1.0
+              "hits": 4,
+              "misses": 1,
+              "fas": 1,
+              "ets": 0.656
             },
             "gfs": {
-              "point": 1.0,
-              "lo": 1.0,
-              "hi": 1.0,
+              "point": 0.167,
+              "lo": 0.0,
+              "hi": 0.667,
               "hits": 1,
-              "misses": 0,
-              "fas": 0,
-              "ets": 1.0
+              "misses": 4,
+              "fas": 1,
+              "ets": 0.156
             },
             "gefs_mean": {
-              "point": 1.0,
-              "lo": 1.0,
+              "point": 0.4,
+              "lo": 0.0,
               "hi": 1.0,
-              "hits": 1,
-              "misses": 0,
+              "hits": 2,
+              "misses": 3,
               "fas": 0,
-              "ets": 1.0
+              "ets": 0.391
             }
           },
           "pairs": {
             "hrrr_vs_gefs": {
-              "point_diff": 0.0,
-              "lo": 0.0,
-              "hi": 0.0,
-              "p": 1.0
+              "point_diff": 0.267,
+              "lo": -0.5,
+              "hi": 0.667,
+              "p": 0.373
             },
             "gfs_vs_gefs": {
-              "point_diff": 0.0,
-              "lo": 0.0,
+              "point_diff": -0.233,
+              "lo": -0.75,
               "hi": 0.0,
-              "p": 1.0
+              "p": 0.398
             }
           }
         },
@@ -908,12 +908,12 @@
           "n_obs_wet": 0,
           "per_model": {
             "hrrr": {
-              "point": null,
-              "lo": null,
-              "hi": null,
+              "point": 0.0,
+              "lo": 0.0,
+              "hi": 0.0,
               "hits": 0,
               "misses": 0,
-              "fas": 0,
+              "fas": 1,
               "ets": 0
             },
             "gfs": {
@@ -954,220 +954,220 @@
     }
   },
   "pooled": {
-    "n_days": 295,
+    "n_days": 536,
     "per_threshold": {
       "t_0.10": {
-        "n_obs_wet": 57,
+        "n_obs_wet": 129,
         "per_model": {
           "hrrr": {
-            "point": 0.678,
-            "lo": 0.542,
-            "hi": 0.786,
-            "hits": 40,
-            "misses": 17,
-            "fas": 2
+            "point": 0.603,
+            "lo": 0.507,
+            "hi": 0.685,
+            "hits": 85,
+            "misses": 44,
+            "fas": 12
           },
           "gfs": {
-            "point": 0.714,
-            "lo": 0.606,
-            "hi": 0.81,
-            "hits": 45,
-            "misses": 12,
-            "fas": 6
+            "point": 0.669,
+            "lo": 0.598,
+            "hi": 0.735,
+            "hits": 107,
+            "misses": 22,
+            "fas": 31
           },
           "gefs_mean": {
-            "point": 0.742,
-            "lo": 0.65,
-            "hi": 0.846,
-            "hits": 46,
-            "misses": 11,
-            "fas": 5
+            "point": 0.683,
+            "lo": 0.616,
+            "hi": 0.756,
+            "hits": 112,
+            "misses": 17,
+            "fas": 35
           }
         },
         "pairs": {
           "hrrr_vs_gefs": {
-            "point_diff": -0.064,
-            "lo": -0.189,
-            "hi": 0.032,
-            "p": 0.144
+            "point_diff": -0.08,
+            "lo": -0.176,
+            "hi": 0.002,
+            "p": 0.064
           },
           "gfs_vs_gefs": {
-            "point_diff": -0.028,
-            "lo": -0.093,
-            "hi": 0.0,
-            "p": 0.142
+            "point_diff": -0.014,
+            "lo": -0.069,
+            "hi": 0.029,
+            "p": 0.44
           }
         }
       },
       "t_0.25": {
-        "n_obs_wet": 40,
+        "n_obs_wet": 90,
         "per_model": {
           "hrrr": {
-            "point": 0.643,
-            "lo": 0.512,
-            "hi": 0.809,
-            "hits": 27,
-            "misses": 13,
-            "fas": 2
+            "point": 0.52,
+            "lo": 0.422,
+            "hi": 0.635,
+            "hits": 52,
+            "misses": 38,
+            "fas": 10
           },
           "gfs": {
-            "point": 0.689,
-            "lo": 0.545,
-            "hi": 0.83,
-            "hits": 31,
-            "misses": 9,
-            "fas": 5
+            "point": 0.596,
+            "lo": 0.511,
+            "hi": 0.693,
+            "hits": 65,
+            "misses": 25,
+            "fas": 19
           },
           "gefs_mean": {
-            "point": 0.674,
-            "lo": 0.525,
-            "hi": 0.818,
-            "hits": 29,
-            "misses": 11,
-            "fas": 3
-          }
-        },
-        "pairs": {
-          "hrrr_vs_gefs": {
-            "point_diff": -0.032,
-            "lo": -0.131,
-            "hi": 0.095,
-            "p": 0.866
-          },
-          "gfs_vs_gefs": {
-            "point_diff": 0.014,
-            "lo": -0.067,
-            "hi": 0.104,
-            "p": 0.748
-          }
-        }
-      },
-      "t_0.50": {
-        "n_obs_wet": 21,
-        "per_model": {
-          "hrrr": {
-            "point": 0.667,
-            "lo": 0.5,
-            "hi": 0.833,
-            "hits": 16,
-            "misses": 5,
-            "fas": 3
-          },
-          "gfs": {
-            "point": 0.607,
-            "lo": 0.424,
-            "hi": 0.793,
-            "hits": 17,
-            "misses": 4,
-            "fas": 7
-          },
-          "gefs_mean": {
-            "point": 0.773,
-            "lo": 0.6,
-            "hi": 0.938,
-            "hits": 17,
-            "misses": 4,
-            "fas": 1
+            "point": 0.626,
+            "lo": 0.547,
+            "hi": 0.712,
+            "hits": 67,
+            "misses": 23,
+            "fas": 17
           }
         },
         "pairs": {
           "hrrr_vs_gefs": {
             "point_diff": -0.106,
-            "lo": -0.271,
-            "hi": 0.056,
-            "p": 0.25
+            "lo": -0.183,
+            "hi": -0.018,
+            "p": 0.014
           },
           "gfs_vs_gefs": {
-            "point_diff": -0.166,
-            "lo": -0.345,
-            "hi": 0.011,
-            "p": 0.068
+            "point_diff": -0.03,
+            "lo": -0.099,
+            "hi": 0.047,
+            "p": 0.456
+          }
+        }
+      },
+      "t_0.50": {
+        "n_obs_wet": 52,
+        "per_model": {
+          "hrrr": {
+            "point": 0.586,
+            "lo": 0.446,
+            "hi": 0.722,
+            "hits": 34,
+            "misses": 18,
+            "fas": 6
+          },
+          "gfs": {
+            "point": 0.538,
+            "lo": 0.413,
+            "hi": 0.652,
+            "hits": 35,
+            "misses": 17,
+            "fas": 13
+          },
+          "gefs_mean": {
+            "point": 0.6,
+            "lo": 0.468,
+            "hi": 0.733,
+            "hits": 33,
+            "misses": 19,
+            "fas": 3
+          }
+        },
+        "pairs": {
+          "hrrr_vs_gefs": {
+            "point_diff": -0.014,
+            "lo": -0.143,
+            "hi": 0.119,
+            "p": 0.816
+          },
+          "gfs_vs_gefs": {
+            "point_diff": -0.062,
+            "lo": -0.19,
+            "hi": 0.044,
+            "p": 0.24
           }
         }
       },
       "t_1.00": {
-        "n_obs_wet": 7,
+        "n_obs_wet": 24,
         "per_model": {
           "hrrr": {
-            "point": 0.556,
-            "lo": 0.2,
-            "hi": 0.917,
-            "hits": 5,
-            "misses": 2,
-            "fas": 2
+            "point": 0.536,
+            "lo": 0.333,
+            "hi": 0.75,
+            "hits": 15,
+            "misses": 9,
+            "fas": 4
           },
           "gfs": {
-            "point": 0.778,
-            "lo": 0.579,
-            "hi": 1.0,
-            "hits": 7,
-            "misses": 0,
-            "fas": 2
+            "point": 0.345,
+            "lo": 0.194,
+            "hi": 0.55,
+            "hits": 10,
+            "misses": 14,
+            "fas": 5
           },
           "gefs_mean": {
-            "point": 0.875,
-            "lo": 0.667,
-            "hi": 1.0,
-            "hits": 7,
-            "misses": 0,
+            "point": 0.32,
+            "lo": 0.154,
+            "hi": 0.556,
+            "hits": 8,
+            "misses": 16,
             "fas": 1
           }
         },
         "pairs": {
           "hrrr_vs_gefs": {
-            "point_diff": -0.319,
-            "lo": -0.625,
-            "hi": 0.0,
-            "p": 0.068
+            "point_diff": 0.216,
+            "lo": -0.033,
+            "hi": 0.454,
+            "p": 0.094
           },
           "gfs_vs_gefs": {
-            "point_diff": -0.097,
-            "lo": -0.286,
-            "hi": 0.0,
-            "p": 0.754
+            "point_diff": 0.025,
+            "lo": -0.136,
+            "hi": 0.188,
+            "p": 0.77
           }
         }
       },
       "t_2.00": {
-        "n_obs_wet": 0,
+        "n_obs_wet": 1,
         "per_model": {
           "hrrr": {
             "point": 0.0,
             "lo": 0.0,
             "hi": 0.0,
             "hits": 0,
-            "misses": 0,
-            "fas": 1
+            "misses": 1,
+            "fas": 3
           },
           "gfs": {
-            "point": null,
-            "lo": null,
-            "hi": null,
+            "point": 0.0,
+            "lo": 0.0,
+            "hi": 0.0,
             "hits": 0,
-            "misses": 0,
-            "fas": 0
+            "misses": 1,
+            "fas": 1
           },
           "gefs_mean": {
-            "point": null,
-            "lo": null,
-            "hi": null,
+            "point": 0.0,
+            "lo": 0.0,
+            "hi": 0.0,
             "hits": 0,
-            "misses": 0,
+            "misses": 1,
             "fas": 0
           }
         },
         "pairs": {
           "hrrr_vs_gefs": {
-            "point_diff": null,
-            "lo": null,
-            "hi": null,
-            "p": null
+            "point_diff": 0.0,
+            "lo": 0.0,
+            "hi": 0.0,
+            "p": 1.0
           },
           "gfs_vs_gefs": {
-            "point_diff": null,
-            "lo": null,
-            "hi": null,
-            "p": null
+            "point_diff": 0.0,
+            "lo": 0.0,
+            "hi": 0.0,
+            "p": 1.0
           }
         }
       }
