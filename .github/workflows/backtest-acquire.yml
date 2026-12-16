@@ -24,7 +24,7 @@ on:
         required: true
         default: 'both'
         type: choice
-        options: [forecasts, observations, both, hourly_observations]
+        options: [forecasts, observations, both, hourly_observations, mrms_hourly]
       models:
         description: 'space-separated model list (forecasts only)'
         required: false
@@ -97,6 +97,21 @@ jobs:
             --start ${{ inputs.start }} \
             --end   ${{ inputs.end }} \
             --hourly
+
+      - name: Run MRMS hourly QPE acquisition
+        if: inputs.what == 'mrms_hourly'
+        run: |
+          python -c "
+          from datetime import datetime, time, timezone
+          from backtest.mrms_hourly import acquire_hourly_mrms
+          import json, sys
+          start_d = datetime.strptime('${{ inputs.start }}', '%Y-%m-%d').replace(
+              hour=0, tzinfo=timezone.utc)
+          end_d   = datetime.strptime('${{ inputs.end }}', '%Y-%m-%d').replace(
+              hour=23, tzinfo=timezone.utc)
+          summary = acquire_hourly_mrms(start_d, end_d)
+          print(json.dumps(summary, indent=2))
+          "
 
       - name: Commit and push acquired data
         run: |
