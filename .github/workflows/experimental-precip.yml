@@ -64,22 +64,39 @@ jobs:
         run: |
           git config --local user.email "weather-bot@users.noreply.github.com"
           git config --local user.name "Weather Bot"
-          git add data/prospective_forecasts.jsonl \
-                  data/experimental_precip_archive.jsonl \
-                  data/experimental_runs.jsonl \
-                  data/experimental_accuracy.json \
-                  data/experimental_accuracy_rows.jsonl \
-                  data/experimental_archive_audit.jsonl \
-                  data/experimental_archive_audit_summary.json \
-                  backtest/data/ || true
-          if git diff --staged --quiet; then
-            echo "No new experimental data to commit."
-          else
+          # Prospective and backtest JSONL files are append-only with
+          # dedup on read. A concurrent commit to the same file on
+          # origin would create a merge conflict that git rebase can't
+          # auto-resolve. Recovery strategy: on a rebase conflict,
+          # abort → reset to origin/main → re-run the issuance scripts
+          # (they're idempotent thanks to the on-disk dedup key sets)
+          # → commit + push again.
+          commit_and_push() {
+            git add data/prospective_forecasts.jsonl \
+                    data/experimental_precip_archive.jsonl \
+                    data/experimental_runs.jsonl \
+                    data/experimental_accuracy.json \
+                    data/experimental_accuracy_rows.jsonl \
+                    data/experimental_archive_audit.jsonl \
+                    data/experimental_archive_audit_summary.json \
+                    backtest/data/ || true
+            if git diff --staged --quiet; then
+              echo "No new experimental data to commit."
+              return 0
+            fi
             git commit -m "🧪 Experimental precip issuance: $(date -u +%Y-%m-%dT%H:%MZ)"
-            # Retry push to survive concurrent workflow commits
             for attempt in 1 2 3 4 5; do
-              git pull --rebase origin main && git push && break
-              echo "push attempt $attempt rejected; sleeping and retrying..."
+              if git pull --rebase origin main && git push; then
+                return 0
+              fi
+              echo "push attempt $attempt failed; recovering from rebase conflict..."
+              git rebase --abort || true
+              git reset --hard origin/main
+              # Re-run both idempotent scripts so our appends come back
+              python fetch_experimental_precip.py || true
+              python experimental_accuracy.py || true
               sleep $((attempt * 5))
             done
-          fi
+            return 1
+          }
+          commit_and_push
