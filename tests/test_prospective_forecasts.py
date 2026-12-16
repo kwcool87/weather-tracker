@@ -106,3 +106,76 @@ def test_model_max_fxx_horizons_sane():
     assert MODEL_MAX_FXX["hrrr"] >= 24
     assert MODEL_MAX_FXX["gfs"] >= 72
     assert MODEL_MAX_FXX["gefs_mean"] >= 240
+
+
+def test_hrrr_required_for_short_horizons_only():
+    from prospective_forecasts import _is_model_required_for_horizon
+    # HRRR required for horizons <= 36h
+    assert _is_model_required_for_horizon("hrrr", 1)
+    assert _is_model_required_for_horizon("hrrr", 12)
+    assert _is_model_required_for_horizon("hrrr", 36)
+    # NOT required beyond 36h
+    assert not _is_model_required_for_horizon("hrrr", 37)
+    assert not _is_model_required_for_horizon("hrrr", 48)
+    assert not _is_model_required_for_horizon("hrrr", 100)
+
+
+def test_gfs_required_up_to_72h():
+    from prospective_forecasts import _is_model_required_for_horizon
+    assert _is_model_required_for_horizon("gfs", 1)
+    assert _is_model_required_for_horizon("gfs", 72)
+    assert not _is_model_required_for_horizon("gfs", 73)
+    assert not _is_model_required_for_horizon("gfs", 240)
+
+
+def test_gefs_required_at_every_horizon():
+    """GEFS is required for every horizon through 240h (10 days)."""
+    from prospective_forecasts import _is_model_required_for_horizon
+    assert _is_model_required_for_horizon("gefs_mean", 1)
+    assert _is_model_required_for_horizon("gefs_mean", 100)
+    assert _is_model_required_for_horizon("gefs_mean", 240)
+
+
+def test_ensemble_probabilities_empty_input():
+    from prospective_forecasts import _ensemble_probabilities
+    assert _ensemble_probabilities({}) == {}
+
+
+def test_ensemble_probabilities_counts_exceedances():
+    from prospective_forecasts import _ensemble_probabilities
+    # 4 members: amounts 0.0, 0.05, 0.20, 0.75
+    probs = _ensemble_probabilities({
+        "m0": 0.0, "m1": 0.05, "m2": 0.20, "m3": 0.75
+    })
+    assert probs["n_members"] == 4
+    # p_above_0.01 : m1,m2,m3 = 3/4 = 0.75
+    assert probs["p_above_0_01"] == 0.75
+    # p_above_0.10 : m2,m3 = 2/4 = 0.50
+    assert probs["p_above_0_10"] == 0.50
+    # p_above_0.50 : m3 = 1/4 = 0.25
+    assert probs["p_above_0_50"] == 0.25
+    # p_above_2.00 : none = 0.0
+    assert probs["p_above_2_00"] == 0.00
+
+
+def test_ensemble_probabilities_has_quantiles():
+    from prospective_forecasts import _ensemble_probabilities
+    # 5 members sorted: 0.1, 0.2, 0.3, 0.4, 0.5
+    probs = _ensemble_probabilities({
+        "m0": 0.1, "m1": 0.2, "m2": 0.3, "m3": 0.4, "m4": 0.5
+    })
+    q = probs["quantiles"]
+    # q50 is the median: 0.3
+    assert q["q50"] == 0.3
+    # q10 lower end, q90 upper end
+    assert q["q10"] <= q["q25"] <= q["q50"] <= q["q75"] <= q["q90"]
+
+
+def test_ensemble_probabilities_mean_and_spread():
+    from prospective_forecasts import _ensemble_probabilities
+    probs = _ensemble_probabilities({
+        "m0": 0.0, "m1": 0.2, "m2": 0.4, "m3": 0.6
+    })
+    assert abs(probs["ens_mean"] - 0.3) < 1e-9
+    # pstdev of {0, 0.2, 0.4, 0.6} = sqrt(mean((x-0.3)^2)) = sqrt(0.05)
+    assert abs(probs["ens_stdev"] - 0.2236) < 1e-3
