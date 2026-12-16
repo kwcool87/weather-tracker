@@ -73,16 +73,23 @@ def _candidate_cycles(model: str, now_utc: datetime, max_candidates: int = 6) ->
 def _try_fetch_cycle(model: str, cycle_dt: datetime) -> dict:
     """
     Attempt to fetch APCP for this model+cycle via the backtest archive
-    pipeline. Returns:
+    pipeline. Also fetches the previous day's equivalent cycle so the
+    archive has enough target_date coverage for issue_experimental_forecasts
+    to find a common lead-0 target across all three models.
+
+    Returns:
       {"status": "ok", "summary": ...}  if any records written
       {"status": "missing"}              if NoSuchKey
       {"status": "error", "error": ...}  other failure
     """
     from backtest.acquire import run
     try:
+        # Also pick up the previous-day cycle so cross-model common
+        # target_dates always include at least one full-coverage day.
+        start_date = (cycle_dt - timedelta(days=1)).strftime("%Y-%m-%d")
+        end_date   = cycle_dt.strftime("%Y-%m-%d")
         summary = run(
-            start=cycle_dt.strftime("%Y-%m-%d"),
-            end=cycle_dt.strftime("%Y-%m-%d"),
+            start=start_date, end=end_date,
             models=[model],
             cycles=[cycle_dt.hour],
             variables=["APCP_srf"],
