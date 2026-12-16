@@ -1,0 +1,84 @@
+"""Tests for the NEXRAD evaluator — pure-Python helpers, no network."""
+
+from datetime import datetime, timedelta, timezone
+
+from backtest.nexrad_evaluator import (
+    _event_scores, _summarise, _gauge_accum_in_window,
+    EVENT_THRESHOLD_IN, HORIZON_MINUTES,
+)
+
+
+def test_event_threshold_is_measurable():
+    """Any detectable rain counts as an event."""
+    assert EVENT_THRESHOLD_IN == 0.01
+
+
+def test_horizon_minutes_mandated():
+    assert set(HORIZON_MINUTES) == {30, 60, 120, 180}
+
+
+def test_event_scores_perfect():
+    r = _event_scores([(0.5, 0.5), (0.0, 0.0), (0.2, 0.3)], 0.01)
+    assert r["csi"] == 1.0
+    assert r["pod"] == 1.0
+    assert r["far"] == 0.0
+
+
+def test_event_scores_half_detection():
+    r = _event_scores([(0.5, 0.5), (0.0, 0.3)], 0.01)
+    assert r["pod"] == 0.5
+
+
+def test_summarise_empty():
+    assert _summarise([], []) == {"n": 0}
+
+
+def test_summarise_nowcast_beats_persistence():
+    nowcast = [(0.1, 0.1), (0.2, 0.2), (0.0, 0.0)]      # MAE = 0
+    persist = [(0.3, 0.1), (0.5, 0.2), (0.1, 0.0)]      # MAE = 0.2
+    s = _summarise(nowcast, persist)
+    assert s["mae_nowcast_in"] == 0.0
+    assert s["mae_persistence_in"] == 0.2
+    assert s["nowcast_beats_persist"] is True
+    assert s["mae_delta_in"] == -0.2
+
+
+def test_summarise_persistence_wins():
+    nowcast = [(0.6, 0.1), (0.8, 0.2)]       # MAE = 0.55
+    persist = [(0.2, 0.1), (0.3, 0.2)]       # MAE = 0.10
+    s = _summarise(nowcast, persist)
+    assert s["nowcast_beats_persist"] is False
+
+
+def test_gauge_accum_sums_hour_windows():
+    base = datetime(2026, 11, 1, 12, 0, 0, tzinfo=timezone.utc)
+    obs = {
+        base:                   0.1,
+        base + timedelta(hours=1): 0.2,
+        base + timedelta(hours=2): 0.3,
+        base + timedelta(hours=3): 0.4,
+    }
+    # Window (base - 1h, base + 2h] should include hours ending at
+    # base, base+1h, base+2h
+    total = _gauge_accum_in_window(
+        obs,
+        base - timedelta(hours=1),
+        base + timedelta(hours=2),
+    )
+    assert abs(total - 0.6) < 1e-9
+
+
+def test_gauge_accum_returns_none_when_hour_missing():
+    base = datetime(2026, 11, 1, 12, 0, 0, tzinfo=timezone.utc)
+    obs = {base: 0.1}   # hour at base+1h missing
+    total = _gauge_accum_in_window(
+        obs, base - timedelta(hours=1), base + timedelta(hours=1),
+    )
+    assert total is None
+
+
+def test_gauge_accum_single_hour():
+    base = datetime(2026, 11, 1, 12, 0, 0, tzinfo=timezone.utc)
+    obs = {base + timedelta(hours=1): 0.5}
+    total = _gauge_accum_in_window(obs, base, base + timedelta(hours=1))
+    assert abs(total - 0.5) < 1e-9
