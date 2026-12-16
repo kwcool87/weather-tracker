@@ -106,15 +106,25 @@ def run():
         observed_vals = []
         n_eval = 0
 
+        # Cache CSG coefficients: refit only every REFIT_EVERY days.
+        # Walk-forward discipline is preserved because we always use
+        # coefficients fit on data BEFORE the current eval day.
+        REFIT_EVERY = 10
+        cached_coefs = None
+        last_fit_i   = None
+
         for i, r in enumerate(chrono):
             members = r["members"]
             median_member = median(members)
             if i < MIN_TRAIN_N:
                 continue
-            # Fit CSG on training (use ensemble mean as the forecast input)
-            train_fs = [c["ens_mean"] for c in chrono[:i]]
-            train_os = [c["observed"] for c in chrono[:i]]
-            coefs = fit_csg_coefficients(train_fs, train_os, delta=0.5, n_iter=20)
+            if cached_coefs is None or (i - last_fit_i) >= REFIT_EVERY:
+                train_fs = [c["ens_mean"] for c in chrono[:i]]
+                train_os = [c["observed"] for c in chrono[:i]]
+                cached_coefs = fit_csg_coefficients(
+                    train_fs, train_os, delta=0.5, n_iter=20)
+                last_fit_i = i
+            coefs = cached_coefs
             a0, a1, b0, b1 = coefs
             mu    = a0 + a1 * r["ens_mean"]
             sigma = b0 + b1 * r["ens_mean"]
