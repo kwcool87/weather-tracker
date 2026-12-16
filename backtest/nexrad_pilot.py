@@ -105,17 +105,25 @@ def _list_day_keys(day: datetime) -> list[tuple[str, datetime]]:
 
 def _fetch_reflectivity_frame_near(ts: datetime,
                                      day_keys: list[tuple[str, datetime]],
-                                     max_slack_seconds: int = 300
+                                     max_slack_seconds: int = 300,
+                                     max_actual_ts: datetime | None = None,
                                      ) -> tuple[datetime, bytes] | None:
     """Fetch and gunzip one MRMS reflectivity composite GRIB2 whose
     timestamp is closest to ts within ±max_slack_seconds. Returns
-    (actual_ts, raw_grib_bytes) or None if nothing matches."""
+    (actual_ts, raw_grib_bytes) or None if nothing matches.
+
+    Correctness: when max_actual_ts is provided, candidate keys whose
+    ACTUAL timestamp exceeds it are rejected BEFORE the nearest-match
+    search — this enforces the directive #1 requirement that no radar
+    frame used by the pilot be observed after forecast issuance."""
     import boto3
     import gzip, io
     from botocore import UNSIGNED
     from botocore.config import Config
     from backtest.nexrad_nowcast import pick_nearest_key, parse_mrms_key_timestamp
 
+    if max_actual_ts is not None:
+        day_keys = [(k, t) for (k, t) in day_keys if t <= max_actual_ts]
     key = pick_nearest_key(day_keys, ts, max_slack_seconds=max_slack_seconds)
     if key is None:
         return None
@@ -133,7 +141,19 @@ def _fetch_reflectivity_frame_near(ts: datetime,
     actual = parse_mrms_key_timestamp(key)
     if actual is None:
         actual = ts
+    # Belt-and-braces: even if the key list was pre-filtered, refuse a
+    # returned frame whose parsed timestamp exceeds the cutoff.
+    if max_actual_ts is not None and actual > max_actual_ts:
+        return None
     return actual, data
+
+
+# Average MRMS reflectivity publication latency on noaa-mrms-pds is
+# ~90 s from valid-time to availability. Allow this much slack when
+# deciding what the latest frame a "real-time" forecaster could have
+# consumed by issuance_utc. Historical replay respects actual_ts <=
+# issuance strictly (no latency adjustment).
+MRMS_PUBLICATION_LATENCY_S = 90
 
 
 def main():
@@ -185,18 +205,80 @@ def main():
     # 60% velocity error. ±60s caps the error at 20%.
     MAX_SLACK_S = 60
 
+    # Directive #1 correctness: every retrieved frame must have ACTUAL
+    # timestamp ≤ issuance_utc (no look-ahead via publication latency
+    # or clock skew). The _fetch_reflectivity_frame_near helper now
+    # enforces this constraint via max_actual_ts.
     fetched: dict[datetime, tuple[datetime, bytes]] = {}
     for desired in target_frames:
-        result = _fetch_reflectivity_frame_near(desired, day_keys,
-                                                  max_slack_seconds=MAX_SLACK_S)
+        result = _fetch_reflectivity_frame_near(
+            desired, day_keys,
+            max_slack_seconds=MAX_SLACK_S,
+            max_actual_ts=issuance,
+        )
         if result is not None:
             actual_ts, data = result
-            # Store under the desired timestamp so we preserve step
-            # regularity; keep actual_ts for provenance.
             fetched[desired] = (actual_ts, data)
     good_desired = sorted(fetched.keys())
     missing = [ts for ts in target_frames if ts not in fetched]
     print(f"[nexrad_pilot] fetched {len(good_desired)}, missing {len(missing)}")
+
+    # Directive #2 correctness: enforce a CONSECUTIVE sequence of frames
+    # ending AT issuance. Lucas-Kanade's motion vectors assume a constant
+    # inter-frame timestep; a gap of 10 min between adjacent frames
+    # (one missing intermediate) doubles the implied velocity. Require
+    # the three most recent requested frames to be present and the
+    # newest one to be within 10 min of issuance.
+    MIN_CONSECUTIVE_FRAMES = 3
+    # The requested target_frames are sorted ascending and step=5min.
+    # The newest is target_frames[-1] (at or just before issuance).
+    consecutive_tail: list[datetime] = []
+    for ts in reversed(target_frames):
+        if ts in fetched:
+            consecutive_tail.append(ts)
+        else:
+            break
+    consecutive_tail.reverse()
+    newest_desired = target_frames[-1] if target_frames else None
+    newest_actual = fetched[newest_desired][0] if newest_desired in fetched else None
+    newest_lag_s = ((issuance - newest_actual).total_seconds()
+                     if newest_actual else None)
+    actual_intervals_s = []
+    for i in range(1, len(consecutive_tail)):
+        a = fetched[consecutive_tail[i - 1]][0]
+        b = fetched[consecutive_tail[i]][0]
+        actual_intervals_s.append(round((b - a).total_seconds(), 1))
+
+    provenance = {
+        "desired_frames":        [ts.isoformat() for ts in target_frames],
+        "fetched_actual_ts":     [
+            fetched[ts][0].isoformat() for ts in good_desired
+        ],
+        "consecutive_tail_len":  len(consecutive_tail),
+        "newest_frame_lag_s":    newest_lag_s,
+        "actual_intervals_s":    actual_intervals_s,
+    }
+
+    if len(consecutive_tail) < MIN_CONSECUTIVE_FRAMES:
+        print(f"[nexrad_pilot] only {len(consecutive_tail)} consecutive "
+              f"past frames to issuance; need {MIN_CONSECUTIVE_FRAMES}. "
+              f"Aborting.")
+        RESULTS_LOG.parent.mkdir(parents=True, exist_ok=True)
+        with open(RESULTS_LOG, "a") as fp:
+            fp.write(json.dumps({
+                "issuance_utc": issuance.isoformat(),
+                "status": "non_consecutive_frames",
+                "n_good": len(good_desired),
+                "n_missing": len(missing),
+                "n_consecutive_tail": len(consecutive_tail),
+                "provenance": provenance,
+            }) + "\n")
+        sys.exit(0)
+
+    # Keep only the consecutive tail for pysteps — using a non-adjacent
+    # earlier frame alongside the consecutive pair would introduce the
+    # same timestep irregularity the directive warns about.
+    good_desired = consecutive_tail
     if good_desired:
         actual_offsets = [
             (fetched[ts][0] - ts).total_seconds() for ts in good_desired
@@ -287,10 +369,15 @@ def main():
         from pysteps.motion.lucaskanade import dense_lucaskanade
         from pysteps.nowcasts.extrapolation import forecast
         R = reflectivity.astype("float32")
-        # MRMS encodes missing/no-echo as -999 or very large negatives.
-        # Treat anything below 0 dBZ as "no echo" → NaN for pysteps.
+        # Directive #3 correctness: distinguish MISSING data from
+        # NO-ECHO. MRMS fill values are -999 or similar extreme
+        # negatives; genuine no-echo returns are typically -32 to 0
+        # dBZ (very light signal / clear-air). Mask only extreme
+        # fill values as NaN so pysteps treats them as outside the
+        # radar domain; keep near-zero negatives as valid "no rain"
+        # signal that Z-R correctly maps to rate 0.
         R[~np.isfinite(R)] = np.nan
-        R[R < 0] = np.nan
+        R[R < -50] = np.nan
         motion = dense_lucaskanade(R)
         n_leads = 36  # 36 × 5 min = 180 min = 3 hours
         extrapolated = forecast(R[-1], motion, n_leads)
@@ -370,6 +457,14 @@ def main():
         180: 180 // TIMESTEP_MIN,   # 36 steps
     }
 
+    # Directive #3 correctness: a step is VALID iff its reflectivity is
+    # not NaN (i.e., inside the radar domain). A VALID step with
+    # dBZ < 0 is legitimate no-echo → rate 0. An INVALID step
+    # (NaN, outside domain or missing-coverage) is NOT the same as
+    # "no rain"; a forecast with too many invalid steps is INCOMPLETE
+    # and should not be compared directly to a full-coverage gauge.
+    COMPLETENESS_MIN_PCT = 80.0   # need ≥80% of steps valid
+
     results = []
     for horizon_min, n_steps in HORIZON_TO_STEPS.items():
         if n_steps + 1 > len(station_series[next(iter(station_series))]):
@@ -377,9 +472,7 @@ def main():
         for sid in STATION_COORDS.keys():
             series = station_series[sid]
             persist_dbz = persistence_per_station[sid]
-            # Integrated nowcast: sum rate × dt over steps 1..n_steps
-            # (leads 1 through n_steps; skip the observed lead-0 frame
-            # since it's the present, not a forecast).
+            # Integrated nowcast: sum rate × dt over steps 1..n_steps.
             nowcast_mm = 0.0
             nowcast_max_dbz = None
             n_valid_steps = 0
@@ -390,34 +483,43 @@ def main():
                 n_valid_steps += 1
                 if nowcast_max_dbz is None or dbz > nowcast_max_dbz:
                     nowcast_max_dbz = dbz
+                # dBZ in [-50, 0) is legitimate no-echo → rate 0.
+                # dBZ ≥ 0 is Z-R converted and capped at 53.
                 nowcast_mm += _rain_rate_capped(dbz) * TIMESTEP_H
 
-            # Persistence: hold current-frame rate for the full horizon,
-            # then integrate stepwise (functionally equivalent to
-            # rate × duration, but kept symmetric with nowcast).
-            persist_rate = _rain_rate_capped(persist_dbz)
+            completeness_pct = round(100.0 * n_valid_steps / n_steps, 1)
+            forecast_complete = completeness_pct >= COMPLETENESS_MIN_PCT
+
+            # Persistence: use the current-frame reflectivity directly,
+            # tagged valid iff that pixel is inside the radar domain.
+            persist_valid = (not np.isnan(persist_dbz)) and persist_dbz > -50
+            persist_rate = _rain_rate_capped(persist_dbz) if persist_valid else 0.0
             persist_mm = persist_rate * n_steps * TIMESTEP_H
 
-            # Skip only if BOTH nowcast had no valid frames AND
-            # persistence is NaN — a zero-rate cell is a legitimate
-            # "no rain" forecast and should be scored.
-            if n_valid_steps == 0 and (np.isnan(persist_dbz) or persist_dbz < 0):
+            # Drop only if BOTH nowcast had zero valid steps AND
+            # persistence is outside the radar domain — no data of
+            # any kind at this (station, horizon).
+            if n_valid_steps == 0 and not persist_valid:
                 continue
 
-            results.append({
+            row = {
                 "issuance_utc":          issuance.isoformat(),
                 "station_id":            sid,
                 "horizon_min":           horizon_min,
                 "valid_end_utc":         (issuance + timedelta(minutes=horizon_min)).isoformat(),
                 "n_integrated_steps":    n_steps,
                 "n_valid_steps":         n_valid_steps,
+                "nowcast_completeness_pct": completeness_pct,
+                "forecast_complete":     forecast_complete,
                 "nowcast_max_dbz":       round(nowcast_max_dbz, 2) if nowcast_max_dbz is not None else None,
                 "nowcast_accum_in":      round(nowcast_mm * MM_TO_IN, 4),
-                "persist_dbz":           round(persist_dbz, 2) if not np.isnan(persist_dbz) and persist_dbz > -50 else None,
+                "persist_dbz":           round(persist_dbz, 2) if persist_valid else None,
                 "persist_rate_mm_h":     round(persist_rate, 3),
                 "persist_accum_in":      round(persist_mm * MM_TO_IN, 4),
-                "pilot_algorithm":       "integrated_v2_cap53dBZ",
-            })
+                "persist_valid":         persist_valid,
+                "pilot_algorithm":       "integrated_v3_completeness",
+            }
+            results.append(row)
 
     print(f"[nexrad_pilot] produced {len(results)} station-horizon results")
     RESULTS_LOG.parent.mkdir(parents=True, exist_ok=True)
@@ -425,13 +527,11 @@ def main():
         fp.write(json.dumps({
             "issuance_utc":   issuance.isoformat(),
             "status":         "ok",
-            "algorithm":      "integrated_v2_cap53dBZ",
+            "algorithm":      "integrated_v3_completeness",
             "n_input_frames": len(good),
             "n_leads":        n_leads,
             "n_results":      len(results),
-            "frame_offsets_s": [
-                (frame_actual_ts[ts] - ts).total_seconds() for ts in good
-            ],
+            "provenance":     provenance,
         }) + "\n")
         for r in results:
             fp.write(json.dumps(r) + "\n")

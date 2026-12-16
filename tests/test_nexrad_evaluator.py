@@ -87,25 +87,41 @@ def test_gauge_accum_single_hour():
 # --- PR #108 correctness: pre-PR rows excluded by default ---
 
 
+def test_algorithm_current_is_v3_completeness():
+    """After PR #116 the accepted algorithm name is v3 completeness."""
+    from backtest.nexrad_evaluator import ALGORITHM_CURRENT
+    assert ALGORITHM_CURRENT == "integrated_v3_completeness"
+
+
 def test_algorithm_filter_excludes_old_rows(tmp_path, monkeypatch):
-    """Rows without pilot_algorithm = integrated_v2_cap53dBZ must be
-    treated as obsolete (pre-PR #108 used final-frame-rate × duration)."""
+    """Rows without the current pilot_algorithm must be filtered out
+    (pre-PR #108 used final-frame-rate × duration; v2 had no
+    completeness check)."""
     import backtest.nexrad_evaluator as E
     import json as _json
     p = tmp_path / "results.jsonl"
     p.write_text(
-        # Old-format row (no pilot_algorithm field) — must be filtered out
+        # Pre-PR #108 row — no pilot_algorithm field, must be filtered
         _json.dumps({
             "issuance_utc": "2026-08-11T18:00:00+00:00",
             "station_id": "DAY", "horizon_min": 120,
             "nowcast_accum_in": 5.0, "persist_accum_in": 2.0,
         }) + "\n" +
-        # New-format row — must pass through
+        # v2 row — correctness-superseded, must be filtered too
+        _json.dumps({
+            "issuance_utc": "2026-08-11T18:00:00+00:00",
+            "station_id": "DAY", "horizon_min": 120,
+            "nowcast_accum_in": 1.0, "persist_accum_in": 0.5,
+            "pilot_algorithm": "integrated_v2_cap53dBZ",
+            "forecast_complete": True,
+        }) + "\n" +
+        # New v3 row — must pass through
         _json.dumps({
             "issuance_utc": "2026-11-01T12:00:00+00:00",
             "station_id": "DAY", "horizon_min": 120,
             "nowcast_accum_in": 0.1, "persist_accum_in": 0.2,
             "pilot_algorithm": E.ALGORITHM_CURRENT,
+            "forecast_complete": True,
         }) + "\n"
     )
     monkeypatch.setattr(E, "RESULTS_LOG", p)
@@ -128,10 +144,53 @@ def test_algorithm_none_loads_everything(tmp_path, monkeypatch):
         _json.dumps({"issuance_utc": "y", "station_id": "b",
                       "horizon_min": 60, "nowcast_accum_in": 0,
                       "persist_accum_in": 0,
+                      "forecast_complete": True,
                       "pilot_algorithm": E.ALGORITHM_CURRENT}) + "\n"
     )
     monkeypatch.setattr(E, "RESULTS_LOG", p)
-    assert len(E._load_pilot_results(algorithm=None)) == 2
+    assert len(E._load_pilot_results(algorithm=None,
+                                       require_complete_forecast=False)) == 2
+
+
+def test_incomplete_forecast_rows_excluded_by_default(tmp_path, monkeypatch):
+    """Directive #3: rows with forecast_complete=False must be
+    filtered from scoring (compared against complete gauge data would
+    be apples-to-oranges)."""
+    import backtest.nexrad_evaluator as E
+    import json as _json
+    p = tmp_path / "results.jsonl"
+    p.write_text(
+        _json.dumps({"issuance_utc": "x", "station_id": "a",
+                      "horizon_min": 60, "nowcast_accum_in": 0.1,
+                      "persist_accum_in": 0.2,
+                      "forecast_complete": False,   # incomplete
+                      "pilot_algorithm": E.ALGORITHM_CURRENT}) + "\n" +
+        _json.dumps({"issuance_utc": "y", "station_id": "b",
+                      "horizon_min": 60, "nowcast_accum_in": 0.1,
+                      "persist_accum_in": 0.2,
+                      "forecast_complete": True,    # complete
+                      "pilot_algorithm": E.ALGORITHM_CURRENT}) + "\n"
+    )
+    monkeypatch.setattr(E, "RESULTS_LOG", p)
+    rows = E._load_pilot_results()
+    assert len(rows) == 1
+    assert rows[0]["station_id"] == "b"
+
+
+def test_require_complete_false_lets_incomplete_through(tmp_path, monkeypatch):
+    """Audit mode: can inspect incomplete rows if explicitly requested."""
+    import backtest.nexrad_evaluator as E
+    import json as _json
+    p = tmp_path / "results.jsonl"
+    p.write_text(_json.dumps({
+        "issuance_utc": "x", "station_id": "a",
+        "horizon_min": 60, "nowcast_accum_in": 0.1,
+        "persist_accum_in": 0.2,
+        "forecast_complete": False,
+        "pilot_algorithm": E.ALGORITHM_CURRENT,
+    }) + "\n")
+    monkeypatch.setattr(E, "RESULTS_LOG", p)
+    assert len(E._load_pilot_results(require_complete_forecast=False)) == 1
 
 
 def test_hrrr_only_summary_empty():

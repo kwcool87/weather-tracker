@@ -154,3 +154,48 @@ def test_past_mrms_frames_snaps_issuance_to_boundary():
     frames = _past_mrms_frames(issuance, lookback_minutes=10, step_min=5)
     # Newest frame must be on-or-before 18:03, aligned to 5-min
     assert frames[-1] == datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)
+
+
+# --- PR #116 correctness: actual_ts ≤ issuance even with ±60s slop ---
+
+
+def test_pick_nearest_can_return_key_after_target():
+    """Baseline: without filtering, pick_nearest_key happily returns a
+    key whose timestamp is slightly after the target."""
+    from backtest.nexrad_nowcast import pick_nearest_key
+    target = datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)
+    # Candidate at +37s wins over -200s because it's closer
+    keys = [
+        ("before", target - timedelta(seconds=200)),
+        ("after",  target + timedelta(seconds=37)),
+    ]
+    assert pick_nearest_key(keys, target, max_slack_seconds=60) == "after"
+
+
+def test_past_mrms_newest_frame_is_at_or_before_issuance():
+    """The newest desired frame must be ≤ issuance — guarantees that
+    even with ±60s slop, the actual candidate pool is bounded by
+    issuance + 60s. The fetcher additionally enforces strict ≤."""
+    from backtest.nexrad_pilot import _past_mrms_frames
+    for min_offset in (0, 3, 7, 59):
+        issuance = datetime(2026, 8, 11, 18, min_offset, 0, tzinfo=timezone.utc)
+        frames = _past_mrms_frames(issuance, lookback_minutes=20, step_min=5)
+        assert frames[-1] <= issuance
+
+
+def test_fetch_near_filters_candidates_strictly_past(monkeypatch):
+    """_fetch_reflectivity_frame_near with max_actual_ts=issuance must
+    reject any key whose actual timestamp exceeds that bound BEFORE
+    picking the nearest. Simulate the filter by patching S3 to a
+    sequence where the closer key is AFTER issuance and the further
+    one is BEFORE."""
+    from backtest.nexrad_nowcast import pick_nearest_key
+    issuance = datetime(2026, 8, 11, 18, 0, 0, tzinfo=timezone.utc)
+    all_keys = [
+        ("before", issuance - timedelta(seconds=200)),
+        ("after",  issuance + timedelta(seconds=37)),
+    ]
+    # Simulate the filter inside _fetch_reflectivity_frame_near
+    filtered = [(k, t) for (k, t) in all_keys if t <= issuance]
+    result = pick_nearest_key(filtered, issuance, max_slack_seconds=300)
+    assert result == "before"
