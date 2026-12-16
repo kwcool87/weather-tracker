@@ -177,12 +177,22 @@ def _gauge_accum_in_window(obs_by_hour: dict[datetime, float],
     return total
 
 
-ALGORITHM_CURRENT = "integrated_v2_cap53dBZ"
+ALGORITHM_CURRENT = "integrated_v3_completeness"
+# Algorithms we accept for scoring (most-recent first). Earlier
+# algorithms shipped correctness bugs now documented; they are kept in
+# the pilot log for audit but excluded from active evaluation.
+ACCEPTED_ALGORITHMS = (ALGORITHM_CURRENT,)
 
 
-def _load_pilot_results(algorithm: str | None = ALGORITHM_CURRENT) -> list[dict]:
+def _load_pilot_results(algorithm: str | None = ALGORITHM_CURRENT,
+                         require_complete_forecast: bool = True) -> list[dict]:
     """Load pilot rows. When algorithm is set, filter to only that
     algorithm version — this supersedes earlier (buggy) runs.
+
+    When require_complete_forecast is True (the default), rows with
+    forecast_complete == False (nowcast had <80% valid-coverage steps)
+    are EXCLUDED — this is directive #3's requirement that incomplete
+    forecast periods not be compared against complete observed periods.
 
     Pre-PR #108 rows carry no `pilot_algorithm` key; those used the
     final-frame-rate × duration formula and are EXCLUDED when
@@ -199,6 +209,8 @@ def _load_pilot_results(algorithm: str | None = ALGORITHM_CURRENT) -> list[dict]
         if "nowcast_accum_in" not in r:
             continue
         if algorithm is not None and r.get("pilot_algorithm") != algorithm:
+            continue
+        if require_complete_forecast and r.get("forecast_complete") is False:
             continue
         rows.append(r)
     return rows
