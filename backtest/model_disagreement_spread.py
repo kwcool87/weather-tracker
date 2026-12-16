@@ -54,15 +54,33 @@ def _pearson(xs: list[float], ys: list[float]) -> float:
     return num / math.sqrt(dx2 * dy2)
 
 
+def _mid_ranks(vals: list[float]) -> list[float]:
+    """Return mid-ranks (average rank for tied values)."""
+    n = len(vals)
+    sorted_idx = sorted(range(n), key=lambda i: vals[i])
+    ranks = [0.0] * n
+    i = 0
+    while i < n:
+        j = i
+        # Find end of tie group
+        while j + 1 < n and vals[sorted_idx[j + 1]] == vals[sorted_idx[i]]:
+            j += 1
+        # Average rank for the tie block (positions i..j, 1-indexed: i+1..j+1)
+        avg_rank = (i + j) / 2.0 + 1.0
+        for k in range(i, j + 1):
+            ranks[sorted_idx[k]] = avg_rank
+        i = j + 1
+    return ranks
+
+
 def _spearman(xs: list[float], ys: list[float]) -> float:
-    """Spearman rank correlation."""
-    def _ranks(vals):
-        sorted_idx = sorted(range(len(vals)), key=lambda i: vals[i])
-        ranks = [0.0] * len(vals)
-        for rank, idx in enumerate(sorted_idx):
-            ranks[idx] = rank
-        return ranks
-    return _pearson(_ranks(xs), _ranks(ys))
+    """Spearman rank correlation with proper mid-rank handling for ties.
+    See _mid_ranks — the previous implementation assigned sequential
+    ranks to tied values, which artificially inflated the rank
+    correlation when many days shared zero disagreement + zero error
+    (dry-day cluster). Classical statistics texts specify mid-ranks.
+    """
+    return _pearson(_mid_ranks(xs), _mid_ranks(ys))
 
 
 def _lead_zero(daily_by_init: dict, station: str) -> dict[str, float]:
@@ -121,20 +139,52 @@ def run():
 
         # Compute wet-only correlations
         wet_idx = [i for i, w in enumerate(actual_wet) if w == 1.0]
+        dry_idx = [i for i, w in enumerate(actual_wet) if w == 0.0]
         wet_d = [disagreements[i] for i in wet_idx]
         wet_e = [abs_errors[i]    for i in wet_idx]
+        dry_d = [disagreements[i] for i in dry_idx]
+        dry_e = [abs_errors[i]    for i in dry_idx]
+
+        # Partial correlation: control for wet/dry by regressing both
+        # variables on actual_wet (binary indicator), then correlate
+        # the residuals. This isolates "within-regime" signal.
+        def _residuals(xs, zs):
+            # Residuals from regressing xs on zs (simple linear)
+            mz = sum(zs) / len(zs)
+            mx = sum(xs) / len(xs)
+            num = sum((x - mx) * (z - mz) for x, z in zip(xs, zs))
+            den = sum((z - mz) ** 2 for z in zs)
+            if den == 0:
+                return [x - mx for x in xs]
+            slope = num / den
+            intercept = mx - slope * mz
+            return [x - (intercept + slope * z) for x, z in zip(xs, zs)]
+
+        resid_d = _residuals(disagreements, actual_wet)
+        resid_e = _residuals(abs_errors,    actual_wet)
 
         per_station[station] = {
             "n":           len(common),
             "n_wet":       len(wet_idx),
+            "n_dry":       len(dry_idx),
             "mean_disagreement_in": round(mean(disagreements), 4),
             "mean_abs_error_in":    round(mean(abs_errors), 4),
+            # Pooled correlations (include dry/wet confound)
             "pearson_pooled":       round(_pearson(disagreements, abs_errors), 3),
             "spearman_pooled":      round(_spearman(disagreements, abs_errors), 3),
+            # Partial correlation (residualise out wet-dry indicator)
+            "pearson_partial_wetdry":  round(_pearson(resid_d, resid_e), 3),
+            "spearman_partial_wetdry": round(_spearman(resid_d, resid_e), 3),
+            # Wet-only
             "pearson_wet_only":     (round(_pearson(wet_d, wet_e), 3)
                                        if len(wet_idx) >= 10 else None),
             "spearman_wet_only":    (round(_spearman(wet_d, wet_e), 3)
                                        if len(wet_idx) >= 10 else None),
+            # Dry-only
+            "pearson_dry_only":     (round(_pearson(dry_d, dry_e), 3)
+                                       if len(dry_idx) >= 10 else None),
+            "spearman_dry_only":    (round(_spearman(dry_d, dry_e), 3)
+                                       if len(dry_idx) >= 10 else None),
         }
 
     with open(ROWS_LOG, "w") as fp:
@@ -146,19 +196,26 @@ def run():
     }, indent=2))
 
     print("\n=== Does model disagreement predict precip forecast error? ===\n")
-    print(f"{'Station':<8} {'N':>4} {'Nwet':>5} {'MeanDis':>8} {'MeanErr':>8} "
-          f"{'Pearson':>9} {'Spearman':>9} {'r_wet':>8} {'rho_wet':>9}")
-    print("-" * 85)
+    print("Statistics:")
+    print("  pooled          : raw correlation (includes wet/dry confound)")
+    print("  partial_wetdry  : residualised against wet/dry indicator")
+    print("  wet_only        : within rainy days (N_wet, independent signal)")
+    print("  dry_only        : within dry days (N_dry)\n")
+    print(f"{'Station':<8} {'N':>4} {'Nw':>3} {'Nd':>3}  "
+          f"{'r_pool':>7} {'rho_pool':>8}  "
+          f"{'r_part':>7} {'rho_part':>8}  "
+          f"{'r_wet':>7} {'rho_wet':>7}  "
+          f"{'r_dry':>7} {'rho_dry':>7}")
+    print("-" * 110)
     for st in sorted(per_station.keys()):
         r = per_station[st]
-        pw = r["pearson_wet_only"]
-        sw = r["spearman_wet_only"]
-        pw_s = f"{pw:>+8.3f}" if pw is not None else f"{'n/a':>8}"
-        sw_s = f"{sw:>+9.3f}" if sw is not None else f"{'n/a':>9}"
-        print(f"{st:<8} {r['n']:>4} {r['n_wet']:>5} "
-              f"{r['mean_disagreement_in']:>8.4f} {r['mean_abs_error_in']:>8.4f} "
-              f"{r['pearson_pooled']:>+9.3f} {r['spearman_pooled']:>+9.3f} "
-              f"{pw_s} {sw_s}")
+        def _fmt(v, w=7):
+            return (f"{v:>+{w}.3f}") if v is not None else f"{'n/a':>{w}}"
+        print(f"{st:<8} {r['n']:>4} {r['n_wet']:>3} {r['n_dry']:>3}  "
+              f"{_fmt(r['pearson_pooled']):>7} {_fmt(r['spearman_pooled'], 8):>8}  "
+              f"{_fmt(r['pearson_partial_wetdry']):>7} {_fmt(r['spearman_partial_wetdry'], 8):>8}  "
+              f"{_fmt(r['pearson_wet_only']):>7} {_fmt(r['spearman_wet_only']):>7}  "
+              f"{_fmt(r['pearson_dry_only']):>7} {_fmt(r['spearman_dry_only']):>7}")
 
 
 if __name__ == "__main__":
