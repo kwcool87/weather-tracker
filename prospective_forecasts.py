@@ -276,10 +276,31 @@ MODEL_REQUIRED_WHEN_HORIZON_HOURS_WITHIN = {
     "gefs_mean": 240,  # require everywhere
 }
 
+# Native accumulation window per model, in hours. A model MUST NOT
+# represent precipitation over a period shorter than its native window
+# — doing so would require unjustified intra-window interpolation (the
+# most recent directive explicitly bans this). For a horizon whose
+# valid_period is shorter than the window, that model is reported as
+# missing with reason `coarser_than_horizon`.
+MODEL_NATIVE_ACCUMULATION_WINDOW_H = {
+    "hrrr":      1,    # cumulative-since-init → true 1h per-hour diffs
+    "gfs":       6,    # 6h windowed cumulative
+    "gefs_mean": 6,    # 3h for fxx<=240 historically, but 6h shards
+                        # populate the primary series; conservative 6h
+}
+
 
 def _is_model_required_for_horizon(model: str, horizon_hours: float) -> bool:
     """True when the model must be present to issue a COMPLETE forecast."""
     return horizon_hours <= MODEL_REQUIRED_WHEN_HORIZON_HOURS_WITHIN[model]
+
+
+def _is_model_too_coarse_for_period(model: str, valid_period_hours: float
+                                      ) -> bool:
+    """True when the forecast period is shorter than the model's native
+    accumulation window — the model cannot contribute without
+    interpolation that the directive forbids."""
+    return valid_period_hours < MODEL_NATIVE_ACCUMULATION_WINDOW_H[model]
 
 
 def issue_prospective_forecasts(now_utc: datetime, stations: list[str]) -> list[dict]:
@@ -301,22 +322,33 @@ def issue_prospective_forecasts(now_utc: datetime, stations: list[str]) -> list[
     records: list[dict] = []
     for h in horizons:
         horizon_h = h.hours_future_from(now_utc)
+        valid_period_h = h.period_hours()
         for station in stations:
             per_model: dict[str, dict] = {}
             model_amounts: dict[str, float] = {}
             missing_models = []
+            missing_reasons: dict[str, str] = {}
             for m in BLEND_MODELS:
+                # Directive #1 safeguard: do NOT represent coarse-window
+                # models over sub-window horizons via interpolation.
+                if _is_model_too_coarse_for_period(m, valid_period_h):
+                    missing_models.append(m)
+                    missing_reasons[m] = "coarser_than_horizon"
+                    continue
                 cycle = latest_cycle_covering(m, h.valid_end, now_utc)
                 if cycle is None:
                     missing_models.append(m)
+                    missing_reasons[m] = "no_covering_cycle"
                     continue
                 series = _extract_hourly_series(m, cycle, station)
                 if not series:
                     missing_models.append(m)
+                    missing_reasons[m] = "no_data_on_disk"
                     continue
                 spans_start = any(v > h.valid_start for v in series.keys())
                 if not spans_start:
                     missing_models.append(m)
+                    missing_reasons[m] = "series_does_not_span_valid_start"
                     continue
                 amount = accumulate_over_period(series, h.valid_start, h.valid_end)
                 model_amounts[m] = round(amount, 4)
@@ -342,8 +374,11 @@ def issue_prospective_forecasts(now_utc: datetime, stations: list[str]) -> list[
                 "model_inits":           {m: per_model[m]["init_iso"] for m in per_model},
                 "model_cycle_ages_h":    {m: per_model[m]["age_hours"] for m in per_model},
                 "model_forecast_in":     model_amounts,
+                "model_native_window_h": {m: MODEL_NATIVE_ACCUMULATION_WINDOW_H[m]
+                                            for m in model_amounts},
                 "available_models":      available_models,
                 "missing_models":        missing_models,
+                "missing_reasons":       missing_reasons,
                 "missing_required":      required_missing,
                 "family":                "independent",
                 "experimental":          True,
