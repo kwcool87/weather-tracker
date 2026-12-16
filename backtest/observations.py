@@ -56,6 +56,11 @@ PLAUSIBLE = {
     "min_dwpf": (-80.0, 100.0),
     "max_dwpf": (-80.0, 100.0),
     "sknt_max": (0.0, 200.0),
+    # Snowfall and snow depth, added for directive #6 historical
+    # snowfall research. ASOS `snow` is daily snowfall in inches,
+    # `snowd` is snow depth at observation time.
+    "snow_in":  (0.0, 60.0),
+    "snowd_in": (0.0, 100.0),
 }
 
 
@@ -135,7 +140,8 @@ def fetch_station_day(station: dict, iso_date: str, timeout: int = 20) -> dict |
     for field, iem_key in (("high", "max_tmpf"), ("low", "min_tmpf"),
                            ("precip_in", "pday"),
                            ("min_dwpf", "min_dwpf"), ("max_dwpf", "max_dwpf"),
-                           ("sknt_max", "max_sknt")):
+                           ("sknt_max", "max_sknt"),
+                           ("snow_in", "snow"), ("snowd_in", "snowd")):
         raw = row.get(iem_key)
         out[field] = round(float(raw), 2) if _plausible(field, raw) else None
 
@@ -176,7 +182,8 @@ def write_records(station_id: str, records: list[dict]) -> int:
 
 def acquire(start: str, end: str, stations: list[dict] | None = None,
             sleep_between: float = 0.05,
-            require_precip: bool = True) -> dict:
+            require_precip: bool = True,
+            require_snow_field: bool = False) -> dict:
     """
     Pull daily observations for every station over [start, end].
 
@@ -185,6 +192,10 @@ def acquire(start: str, end: str, stations: list[dict] | None = None,
     When require_precip is True (default), days whose stored record is
     missing precip_in are re-fetched — this lets the MRMS fallback fill
     them in without re-fetching dates that already have complete data.
+
+    When require_snow_field is True, days whose stored record lacks the
+    snow_in key entirely are re-fetched — useful for backfilling the
+    snowfall-observation columns added for directive #6.
     """
     stations = stations or [s for s in backtest_stations() if s.get("network")]
     counts: dict[str, int] = {}
@@ -192,7 +203,16 @@ def acquire(start: str, end: str, stations: list[dict] | None = None,
     missing: list[str] = []
     t0 = time.time()
     for s in stations:
-        req = ("precip_in",) if require_precip else ()
+        req_fields = []
+        if require_precip:
+            req_fields.append("precip_in")
+        if require_snow_field:
+            # Treat 0 and >0 both as "present"; we only want to refill
+            # rows where the key itself was never stored. existing_dates
+            # treats any None as missing, so passing snow_in here will
+            # exclude dates that don't have a stored snow_in value.
+            req_fields.append("snow_in")
+        req = tuple(req_fields)
         already = existing_dates(s["id"], require_fields=req)
         records: list[dict] = []
         d = date.fromisoformat(start)
@@ -388,6 +408,9 @@ def main():
                     help="station IDs (default: all backtest_stations with a network)")
     ap.add_argument("--hourly", action="store_true",
                     help="pull hourly MRMS QPE instead of daily summaries")
+    ap.add_argument("--require-snow", action="store_true",
+                    help="re-fetch days whose stored record lacks snow_in "
+                         "(for backfilling directive-#6 snowfall columns)")
     args = ap.parse_args()
     stations = None
     if args.stations:
@@ -396,7 +419,8 @@ def main():
     if args.hourly:
         acquire_hourly(args.start, args.end, stations=stations)
     else:
-        acquire(args.start, args.end, stations=stations)
+        acquire(args.start, args.end, stations=stations,
+                require_snow_field=args.require_snow)
 
 
 if __name__ == "__main__":
