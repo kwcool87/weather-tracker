@@ -1,0 +1,53 @@
+name: NEXRAD Radar Nowcasting Pilot
+
+# Dispatchable workflow that installs pysteps + heavy dependencies and
+# runs backtest/nexrad_pilot.py. Each run attempts one issuance based
+# on the current UTC time; MRMS retention on AWS Open Data limits
+# how far back we can go.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system GRIB2 library
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes-dev libgdal-dev gdal-bin
+
+      - name: Install Python packages
+        run: |
+          pip install numpy xarray cfgrib boto3 pyproj pysteps opencv-python-headless
+
+      - name: Run NEXRAD pilot
+        continue-on-error: true
+        run: python -m backtest.nexrad_pilot
+
+      - name: Commit pilot results
+        run: |
+          git config --local user.email "weather-bot@users.noreply.github.com"
+          git config --local user.name "Weather Bot"
+          git add backtest/nexrad_pilot_results.jsonl || true
+          if git diff --staged --quiet; then
+            echo "No pilot results to commit."
+          else
+            git commit -m "🛰 NEXRAD nowcast pilot: $(date -u +%Y-%m-%dT%H:%MZ)"
+            for attempt in 1 2 3 4 5; do
+              git pull --rebase origin main && git push && break
+              sleep $((attempt * 5))
+            done
+          fi
