@@ -208,6 +208,11 @@ def acquire_hourly_mrms(start: datetime, end: datetime,
             hour_vals = fetch_mrms_hour(cur, need_this_hour)
             if "_error" in hour_vals:
                 errors.append({"hour": hour_iso, "error": hour_vals["_error"]})
+            elif "_missing_key" in hour_vals:
+                # S3 object doesn't exist for this hour — common for
+                # the most recent hour (Pass2 lag) or data retention.
+                errors.append({"hour": hour_iso,
+                                 "missing_key": hour_vals["_missing_key"]})
             else:
                 for sid, vals in hour_vals.items():
                     rec = {
