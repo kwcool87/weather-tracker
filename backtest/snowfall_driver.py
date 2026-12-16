@@ -1,119 +1,222 @@
 """
-snowfall_driver.py — apply the snowfall module to the HRRR archive and
-report daily snowfall at lead 0 for the Oct-Dec 2026 period.
+snowfall_driver.py — evaluate the 2m-based snowfall forecast against
+IEM ASOS daily snowfall observations.
 
-Observations: we have daily liquid-equivalent (MRMS / Open-Meteo) but
-NOT daily measured snowfall. So this driver can only report:
-  - Days flagged as snow-potential (snow_fraction > 0 or mixed_fraction > 0)
-  - Predicted snowfall amount per day
-  - Observed liquid precipitation on those same days (for sanity-check)
+Directive #6 (most recent): "Begin actual historical winter storm
+acquisition and forecasting experiments. Do not defer snowfall
+development until future winter events occur."
 
-This is the baseline infrastructure. Independent SNOWFALL verification
-requires either:
-  - CoCoRaHS daily snowfall observations (free, networked)
-  - IEM daily COOP snow reports
-  - NOHRSC gridded snowfall analysis
+Approach:
+  1. Load HRRR archive records (APCP_srf, TMP_2m, DPT_2m) for a station
+     and run `daily_snowfall_in` from `backtest.snowfall`.
+  2. For each (station, local_day) with a non-zero forecast OR a
+     non-zero observation, compare:
+       - forecast daily snowfall (inches, from 2m-temp+SLR model)
+       - observed daily snowfall (ASOS `snow` field via observations.py)
+  3. Report: MAE, mean-signed-error, POD(≥0.1"), FAR(≥0.1"), CSI(≥0.1").
 
-Those are in the follow-up plan. For now we confirm the module runs on
-real archive data and produces reasonable-looking forecasts.
+This is a baseline against which upper-air-profile methods must beat.
+We have not acquired the Dec 2025-Apr 2026 winter data yet (dispatched
+in this turn), so the initial evaluation will run on whatever winter-
+like days exist in Oct-Dec 2026. Report sample counts transparently
+and avoid over-claiming from small event populations.
+
+Writes `backtest/snowfall_eval.json` with per-station per-threshold
+numbers and the paired forecast/observation records.
 """
 
 from __future__ import annotations
 
 import json
 from collections import defaultdict
-from datetime import datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
-from backtest.archive_loader import load_archive, load_observations
+from backtest.datastore import read_dedup
 from backtest.snowfall import daily_snowfall_in
-from backtest.precip_harness import MIN_COVERAGE_HOURS
 
 ROOT = Path(__file__).resolve().parent.parent
-SUMMARY_PATH = ROOT / "backtest" / "snowfall_summary.json"
-ROWS_LOG     = ROOT / "backtest" / "snowfall_rows.jsonl"
-ET = ZoneInfo("America/Indiana/Indianapolis")
+OBS_DIR = ROOT / "backtest" / "data" / "observations"
+OUT_JSON = ROOT / "backtest" / "snowfall_eval.json"
+
+STATIONS = ["CMH", "DAY", "IND", "SPI"]
+EVENT_THRESHOLD_IN = 0.1   # "snow event" if ≥ 0.1" accumulation
 
 
-def run():
-    archive = load_archive("hrrr")
-    daily = daily_snowfall_in(archive)
-    obs = load_observations()
+HRRR_DIR = ROOT / "backtest" / "data" / "hrrr"
 
-    rows: list[dict] = []
-    per_station: dict = {}
 
-    for (station, init_iso), by_day in daily.items():
-        init_dt = datetime.fromisoformat(init_iso)
-        init_local = init_dt.astimezone(ET).strftime("%Y-%m-%d")
-        bucket = by_day.get(init_local)
-        if not bucket or bucket["n_hours"] < MIN_COVERAGE_HOURS:
+def _load_hrrr_records_for_station(station_id: str) -> list[dict]:
+    """Load all HRRR archive rows for this station that carry the
+    variables needed for the snowfall model (APCP_srf, TMP_2m, DPT_2m)."""
+    out: list[dict] = []
+    if not HRRR_DIR.exists():
+        return out
+    for monthly in sorted(HRRR_DIR.glob("*.jsonl")):
+        # Each monthly file is a year-month shard; read_dedup needs the month
+        year_month = monthly.stem
+        for row in read_dedup("hrrr", year_month):
+            if row.get("station_id") != station_id:
+                continue
+            if row.get("variable") not in ("APCP_srf", "TMP_2m", "DPT_2m"):
+                continue
+            out.append(row)
+    return out
+
+
+def _load_obs_snow_by_day(station_id: str) -> dict[str, float | None]:
+    """Return {date_str: snow_in_or_None} from the IEM observations
+    store, including rows with snow_in == 0 (true dry-snow days)."""
+    p = OBS_DIR / f"{station_id}.jsonl"
+    if not p.exists():
+        return {}
+    out: dict[str, float | None] = {}
+    for line in p.read_text().splitlines():
+        try:
+            r = json.loads(line)
+        except json.JSONDecodeError:
             continue
-        rows.append({
-            "station":        station,
-            "target_date":    init_local,
-            "snow_in":        bucket["snow_in"],
-            "liquid_in":      bucket["liquid_in"],
-            "rain_fraction":  bucket["rain_fraction"],
-            "snow_fraction":  bucket["snow_fraction"],
-            "mixed_fraction": bucket["mixed_fraction"],
-            "observed_liquid_in": obs.get(station, {}).get(init_local, {}).get("precip_in"),
+        d = r.get("date")
+        if not d:
+            continue
+        snow = r.get("snow_in")
+        out[d] = snow
+    return out
+
+
+def _collapse_per_day(per_init_days: dict) -> dict[str, dict]:
+    """For a station, collapse all (station, init)→day entries into a
+    single per-day forecast by taking the SHORTEST-LEAD coverage
+    available. In practice this means the most recent init that covers
+    the day. We approximate by taking the max snow_in across inits,
+    which errs toward NOT missing events (the directive asks for both
+    missed events and false alarms to be reported honestly)."""
+    collapsed: dict[str, dict] = {}
+    for key, days in per_init_days.items():
+        for day, b in days.items():
+            if day not in collapsed or b["snow_in"] > collapsed[day]["snow_in"]:
+                collapsed[day] = dict(b)
+    return collapsed
+
+
+def _score_event_threshold(pairs: list[tuple[float, float]], thr: float
+                             ) -> dict:
+    """pairs: list of (forecast_in, observed_in). Returns POD/FAR/CSI
+    at the given threshold."""
+    tp = fp = fn = tn = 0
+    for f, o in pairs:
+        f_event = f >= thr
+        o_event = o >= thr
+        if f_event and o_event:
+            tp += 1
+        elif f_event and not o_event:
+            fp += 1
+        elif not f_event and o_event:
+            fn += 1
+        else:
+            tn += 1
+    pod = tp / (tp + fn) if (tp + fn) else None
+    far = fp / (tp + fp) if (tp + fp) else None
+    csi = tp / (tp + fp + fn) if (tp + fp + fn) else None
+    return {
+        "threshold_in": thr,
+        "tp": tp, "fp": fp, "fn": fn, "tn": tn,
+        "n_obs_events": tp + fn,
+        "n_fcst_events": tp + fp,
+        "pod": round(pod, 3) if pod is not None else None,
+        "far": round(far, 3) if far is not None else None,
+        "csi": round(csi, 3) if csi is not None else None,
+    }
+
+
+def evaluate_station(station_id: str) -> dict:
+    hrrr = _load_hrrr_records_for_station(station_id)
+    if not hrrr:
+        return {"station_id": station_id, "error": "no_hrrr_records"}
+    per_init_days = daily_snowfall_in(hrrr)
+    forecast_by_day = _collapse_per_day(per_init_days)
+    obs_by_day = _load_obs_snow_by_day(station_id)
+
+    # Pair days where BOTH sides exist (obs_snow may be 0, that's fine;
+    # we only want days where IEM reported a snow value at all).
+    pairs: list[tuple[float, float]] = []
+    paired: list[dict] = []
+    for day, obs_val in obs_by_day.items():
+        if obs_val is None:
+            continue
+        fc = forecast_by_day.get(day)
+        if fc is None:
+            continue
+        pairs.append((fc["snow_in"], obs_val))
+        paired.append({
+            "date": day,
+            "forecast_snow_in": fc["snow_in"],
+            "observed_snow_in": obs_val,
+            "snow_fraction":    fc["snow_fraction"],
+            "mixed_fraction":   fc["mixed_fraction"],
+            "rain_fraction":    fc["rain_fraction"],
+            "liquid_in":        fc["liquid_in"],
         })
 
-    # Per-station summary
-    by_station = defaultdict(list)
-    for r in rows:
-        by_station[r["station"]].append(r)
-    for st, rr in by_station.items():
-        snow_days = [r for r in rr if r["snow_in"] > 0]
-        all_snow  = sum(r["snow_in"] for r in rr)
-        per_station[st] = {
-            "n": len(rr),
-            "total_liquid_in":       round(sum(r["liquid_in"] for r in rr), 2),
-            "total_forecast_snow_in": round(all_snow, 2),
-            "days_with_snow_forecast": len(snow_days),
-            "max_daily_snow_in":     round(max((r["snow_in"] for r in rr), default=0), 2),
-            "rain_days":  sum(1 for r in rr if r["rain_fraction"]  > 0.5),
-            "snow_days":  sum(1 for r in rr if r["snow_fraction"]  > 0.5),
-            "mixed_days": sum(1 for r in rr if r["mixed_fraction"] > 0.5
-                              and r["rain_fraction"] <= 0.5 and r["snow_fraction"] <= 0.5),
+    # Accuracy metrics on non-trivial sample
+    mae = (sum(abs(f - o) for f, o in pairs) / len(pairs)) if pairs else None
+    mse = (sum((f - o) ** 2 for f, o in pairs) / len(pairs)) if pairs else None
+    mean_signed_err = (sum(f - o for f, o in pairs) / len(pairs)) if pairs else None
+
+    return {
+        "station_id":         station_id,
+        "n_days_paired":      len(pairs),
+        "n_obs_snow_events":  sum(1 for _, o in pairs if o >= EVENT_THRESHOLD_IN),
+        "mae_in":             round(mae, 3) if mae is not None else None,
+        "rmse_in":            round(mse ** 0.5, 3) if mse is not None else None,
+        "mean_signed_err_in": round(mean_signed_err, 3) if mean_signed_err is not None else None,
+        "event_scores": [
+            _score_event_threshold(pairs, 0.1),
+            _score_event_threshold(pairs, 1.0),
+            _score_event_threshold(pairs, 3.0),
+        ],
+        "paired_sample": paired,
+    }
+
+
+def main():
+    OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
+    report = {"stations": {}}
+    for sid in STATIONS:
+        report["stations"][sid] = evaluate_station(sid)
+    # Pool across stations
+    all_pairs: list[tuple[float, float]] = []
+    for sid, r in report["stations"].items():
+        for rec in r.get("paired_sample", []):
+            all_pairs.append((rec["forecast_snow_in"], rec["observed_snow_in"]))
+    if all_pairs:
+        mae = sum(abs(f - o) for f, o in all_pairs) / len(all_pairs)
+        report["pooled"] = {
+            "n_days_paired": len(all_pairs),
+            "n_obs_snow_events_0.1": sum(1 for _, o in all_pairs if o >= 0.1),
+            "mae_in": round(mae, 3),
+            "event_scores": [
+                _score_event_threshold(all_pairs, 0.1),
+                _score_event_threshold(all_pairs, 1.0),
+                _score_event_threshold(all_pairs, 3.0),
+            ],
         }
+    else:
+        report["pooled"] = {"error": "no_paired_days"}
 
-    with open(ROWS_LOG, "w") as fp:
-        for r in rows:
-            fp.write(json.dumps(r) + "\n")
-    SUMMARY_PATH.write_text(json.dumps({
-        "stations": sorted(per_station.keys()),
-        "per_station": per_station,
-        "scope": "2026-10-01 → 2026-12-13, HRRR lead-0 only",
-    }, indent=2))
-
-    print("\n=== Snowfall baseline from HRRR archive (Oct-Dec 2026) ===\n")
-    print(f"{'Station':<8} {'N':>4} {'TotLiq':>8} {'TotSnow':>8} "
-          f"{'SnowDays':>9} {'MaxDailySnow':>14}  Type breakdown")
-    print("-" * 90)
-    for st in sorted(per_station.keys()):
-        r = per_station[st]
-        tb = f"rain={r['rain_days']}  snow={r['snow_days']}  mixed={r['mixed_days']}"
-        print(f"{st:<8} {r['n']:>4} {r['total_liquid_in']:>8.2f} "
-              f"{r['total_forecast_snow_in']:>8.2f} "
-              f"{r['days_with_snow_forecast']:>9}  "
-              f"{r['max_daily_snow_in']:>14.2f}  {tb}")
-
-    # Show any days with snow forecast > 1" as spot check
-    big_snow = sorted([r for r in rows if r["snow_in"] > 1.0],
-                      key=lambda r: r["snow_in"], reverse=True)[:5]
-    if big_snow:
-        print("\nTop forecast-snow days (snow_in > 1\"):")
-        print(f"{'Station':<8} {'Date':<12} {'Snow':>6}  {'Liq':>5}  Obs_liq  Snow%  Mixed%")
-        for b in big_snow:
-            ol = b["observed_liquid_in"]
-            ol_s = f"{ol:>5}" if ol is not None else "  n/a"
-            print(f"{b['station']:<8} {b['target_date']:<12} "
-                  f"{b['snow_in']:>6.2f}  {b['liquid_in']:>5.3f}  {ol_s}   "
-                  f"{int(b['snow_fraction']*100):>3}%    {int(b['mixed_fraction']*100):>3}%")
+    OUT_JSON.write_text(json.dumps(report, indent=2))
+    print(f"wrote {OUT_JSON.relative_to(ROOT)}")
+    for sid, r in report["stations"].items():
+        if "error" in r:
+            print(f"  {sid}: {r['error']}")
+            continue
+        print(f"  {sid}: n={r['n_days_paired']}, "
+              f"obs_events_≥0.1\"={r['n_obs_snow_events']}, "
+              f"MAE={r.get('mae_in')} in")
+    if "pooled" in report and "mae_in" in report["pooled"]:
+        print(f"  POOLED: n={report['pooled']['n_days_paired']}, "
+              f"MAE={report['pooled']['mae_in']} in, "
+              f"obs_events_≥0.1\"={report['pooled']['n_obs_snow_events_0.1']}")
 
 
 if __name__ == "__main__":
-    run()
+    main()
