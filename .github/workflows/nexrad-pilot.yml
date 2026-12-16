@@ -33,6 +33,10 @@ jobs:
         run: |
           pip install numpy xarray cfgrib boto3 pyproj pysteps opencv-python-headless
 
+      - name: Probe MRMS S3 structure
+        continue-on-error: true
+        run: python -m backtest.mrms_probe
+
       - name: Run NEXRAD pilot
         continue-on-error: true
         run: python -m backtest.nexrad_pilot
@@ -41,7 +45,8 @@ jobs:
         run: |
           git config --local user.email "weather-bot@users.noreply.github.com"
           git config --local user.name "Weather Bot"
-          git add backtest/nexrad_pilot_results.jsonl || true
+          git add backtest/nexrad_pilot_results.jsonl \
+                  backtest/mrms_s3_listing.jsonl || true
           if git diff --staged --quiet; then
             echo "No pilot results to commit."
           else
