@@ -1,0 +1,160 @@
+{
+  "n_samples_total": 890,
+  "features": [
+    "log_ens_mean",
+    "sqrt_ens_spread"
+  ],
+  "coefs": {
+    "stage1_b": 1.549656913579489,
+    "stage2_b": -0.3761990496669969,
+    "stage2_res_std": 1.5159019516870609,
+    "n_train": 245,
+    "n_wet_train": 92
+  },
+  "stage1_w": [
+    0.44314588208615907,
+    0.11131174603423372
+  ],
+  "stage2_w": [
+    0.34270196070968206,
+    -1.3282679436533458
+  ],
+  "thresholds": {
+    "0.1": {
+      "by_partition": {
+        "DEV_fall2026": {
+          "n": 294,
+          "brier_raw_ens": 0.12075,
+          "brier_two_stage": 0.10658,
+          "absolute_delta": 0.01417,
+          "relative_pct_improvement": 11.74,
+          "ci_lo": -0.00299,
+          "ci_hi": 0.03345,
+          "ci_excludes_zero": false
+        },
+        "VAL": {
+          "n": 351,
+          "brier_raw_ens": 0.18816,
+          "brier_two_stage": 0.16737,
+          "absolute_delta": 0.02078,
+          "relative_pct_improvement": 11.04,
+          "ci_lo": 0.00305,
+          "ci_hi": 0.03952,
+          "ci_excludes_zero": true
+        },
+        "TRAIN": {
+          "n": 245,
+          "brier_raw_ens": 0.15091,
+          "brier_two_stage": 0.13511,
+          "absolute_delta": 0.0158,
+          "relative_pct_improvement": 10.47,
+          "ci_lo": -0.00154,
+          "ci_hi": 0.03601,
+          "ci_excludes_zero": false
+        }
+      }
+    },
+    "0.25": {
+      "by_partition": {
+        "DEV_fall2026": {
+          "n": 294,
+          "brier_raw_ens": 0.09375,
+          "brier_two_stage": 0.07965,
+          "absolute_delta": 0.0141,
+          "relative_pct_improvement": 15.04,
+          "ci_lo": 0.0014,
+          "ci_hi": 0.02785,
+          "ci_excludes_zero": true
+        },
+        "VAL": {
+          "n": 351,
+          "brier_raw_ens": 0.13657,
+          "brier_two_stage": 0.13118,
+          "absolute_delta": 0.0054,
+          "relative_pct_improvement": 3.95,
+          "ci_lo": -0.00949,
+          "ci_hi": 0.01998,
+          "ci_excludes_zero": false
+        },
+        "TRAIN": {
+          "n": 245,
+          "brier_raw_ens": 0.13308,
+          "brier_two_stage": 0.11198,
+          "absolute_delta": 0.0211,
+          "relative_pct_improvement": 15.86,
+          "ci_lo": 0.00404,
+          "ci_hi": 0.03877,
+          "ci_excludes_zero": true
+        }
+      }
+    },
+    "0.5": {
+      "by_partition": {
+        "DEV_fall2026": {
+          "n": 294,
+          "brier_raw_ens": 0.05438,
+          "brier_two_stage": 0.04728,
+          "absolute_delta": 0.0071,
+          "relative_pct_improvement": 13.05,
+          "ci_lo": -0.00206,
+          "ci_hi": 0.01952,
+          "ci_excludes_zero": false
+        },
+        "VAL": {
+          "n": 351,
+          "brier_raw_ens": 0.08049,
+          "brier_two_stage": 0.07536,
+          "absolute_delta": 0.00513,
+          "relative_pct_improvement": 6.37,
+          "ci_lo": -0.00371,
+          "ci_hi": 0.01443,
+          "ci_excludes_zero": false
+        },
+        "TRAIN": {
+          "n": 245,
+          "brier_raw_ens": 0.09175,
+          "brier_two_stage": 0.08117,
+          "absolute_delta": 0.01059,
+          "relative_pct_improvement": 11.54,
+          "ci_lo": 0.00272,
+          "ci_hi": 0.01959,
+          "ci_excludes_zero": true
+        }
+      }
+    },
+    "1.0": {
+      "by_partition": {
+        "DEV_fall2026": {
+          "n": 294,
+          "brier_raw_ens": 0.01281,
+          "brier_two_stage": 0.01184,
+          "absolute_delta": 0.00097,
+          "relative_pct_improvement": 7.6,
+          "ci_lo": -0.0015,
+          "ci_hi": 0.00501,
+          "ci_excludes_zero": false
+        },
+        "VAL": {
+          "n": 351,
+          "brier_raw_ens": 0.0362,
+          "brier_two_stage": 0.03331,
+          "absolute_delta": 0.00289,
+          "relative_pct_improvement": 7.97,
+          "ci_lo": -0.00048,
+          "ci_hi": 0.00761,
+          "ci_excludes_zero": false
+        },
+        "TRAIN": {
+          "n": 245,
+          "brier_raw_ens": 0.05211,
+          "brier_two_stage": 0.04758,
+          "absolute_delta": 0.00453,
+          "relative_pct_improvement": 8.69,
+          "ci_lo": 0.00026,
+          "ci_hi": 0.01044,
+          "ci_excludes_zero": true
+        }
+      }
+    }
+  }
+}
