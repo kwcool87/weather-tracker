@@ -1,0 +1,171 @@
+name: Neighborhood Precipitation Pilot
+
+# Dispatchable workflow for spatial-neighborhood pilots. Uses
+# fetch_neighborhood_values to pull every HRRR grid cell within
+# radius_km of a verification station for a handful of historical
+# 06Z cycles. Commits backtest/neighborhood_pilot_results.jsonl.
+
+on:
+  workflow_dispatch:
+    inputs:
+      station:
+        description: 'station id (CMH / DAY / IND / SPI / FTCY)'
+        required: false
+        default: 'CMH'
+      n_days:
+        description: 'number of historical days to pilot'
+        required: false
+        default: '10'
+      start_date:
+        description: 'first init date YYYY-MM-DD (06Z cycle)'
+        required: false
+        default: '2026-10-15'
+      radii:
+        description: 'comma-separated neighborhood radii in km'
+        required: false
+        default: '15,30,50,100'
+
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install system GRIB2 library
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes-dev
+
+      - name: Install Python packages
+        run: |
+          pip install 'numpy<2' 'xarray<2024' cfgrib boto3
+
+      - name: Run neighborhood pilot
+        continue-on-error: true
+        env:
+          STATION:    ${{ inputs.station }}
+          N_DAYS:     ${{ inputs.n_days }}
+          START_DATE: ${{ inputs.start_date }}
+          RADII:      ${{ inputs.radii }}
+        run: |
+          python - <<'PY'
+          import json, os
+          from datetime import datetime, timedelta, timezone
+          from pathlib import Path
+          from statistics import mean
+          from backtest.neighborhood_probability import (
+              _load_iem_hourly, _accumulate_gauge, STATION_LATLON,
+          )
+          from backtest.archive_fetch import fetch_neighborhood_values
+
+          MM_TO_IN = 0.0393700787
+          station = os.environ["STATION"]
+          n_days = int(os.environ["N_DAYS"])
+          start = datetime.fromisoformat(os.environ["START_DATE"] + "T06:00:00+00:00")
+          radii = [int(r) for r in os.environ["RADII"].split(",")]
+          from zoneinfo import ZoneInfo
+          ET = ZoneInfo("America/Indiana/Indianapolis")
+
+          obs = _load_iem_hourly(station)
+          if not obs:
+              print(f"[pilot] no IEM gauge for {station}")
+              exit(0)
+          lat, lon = STATION_LATLON[station]
+
+          OUT = Path("backtest/neighborhood_pilot_results.jsonl")
+          OUT.parent.mkdir(parents=True, exist_ok=True)
+          with open(OUT, "a") as fp:
+              for i in range(n_days):
+                  init_utc = start + timedelta(days=i)
+                  init_local = init_utc.astimezone(ET).strftime("%Y-%m-%d")
+                  day_start = (init_utc.astimezone(ET)
+                                .replace(hour=0, minute=0, second=0)
+                                .astimezone(timezone.utc))
+                  day_end = day_start + timedelta(days=1)
+                  obs_sum, have, expected = _accumulate_gauge(obs, day_start, day_end)
+                  print(f"\n== {init_utc.isoformat()} == obs={obs_sum} ({have}/{expected} hours)")
+                  if obs_sum is None:
+                      continue
+                  for R in radii:
+                      try:
+                          res = fetch_neighborhood_values(
+                              model="hrrr",
+                              run_date=init_utc.strftime("%Y-%m-%d"),
+                              cycle=init_utc.hour,
+                              fxx=24, var="APCP", level="surface",
+                              lat=lat, lon=lon, radius_km=R,
+                          )
+                      except Exception as e:
+                          print(f"  R={R}km: fetch error: {e}")
+                          continue
+                      cells_in = [p["value"] * MM_TO_IN for p in res["points"]]
+                      row = {
+                          "station":      station,
+                          "init_utc":     init_utc.isoformat(),
+                          "target_date":  init_local,
+                          "radius_km":    R,
+                          "n_cells":      res["n_points"],
+                          "observed_in":  obs_sum,
+                          "nearest_in":   round(cells_in[0], 4) if cells_in else None,
+                          "mean_in":      round(mean(cells_in), 4) if cells_in else None,
+                          "max_in":       round(max(cells_in), 4) if cells_in else None,
+                          "p_above_0_10": round(sum(1 for v in cells_in if v >= 0.10)/len(cells_in), 4) if cells_in else None,
+                          "p_above_0_25": round(sum(1 for v in cells_in if v >= 0.25)/len(cells_in), 4) if cells_in else None,
+                          "p_above_0_50": round(sum(1 for v in cells_in if v >= 0.50)/len(cells_in), 4) if cells_in else None,
+                          "p_above_1_00": round(sum(1 for v in cells_in if v >= 1.00)/len(cells_in), 4) if cells_in else None,
+                      }
+                      fp.write(json.dumps(row) + "\n")
+                      print(f"  R={R:3}km: n={res['n_points']}  "
+                            f"nearest={row['nearest_in']}  "
+                            f"mean={row['mean_in']}  "
+                            f"max={row['max_in']}  "
+                            f"P>=.10={row['p_above_0_10']}")
+          PY
+
+      - name: Commit pilot results
+        run: |
+          git config --local user.email "weather-bot@users.noreply.github.com"
+          git config --local user.name "Weather Bot"
+          # Robust race recovery (same pattern as other workflows)
+          STAGE=/tmp/neigh_stage
+          rm -rf "$STAGE" && mkdir -p "$STAGE/backtest"
+          [ -f backtest/neighborhood_pilot_results.jsonl ] \
+            && cp backtest/neighborhood_pilot_results.jsonl "$STAGE/"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin main
+            git reset --hard origin/main
+            [ -f "$STAGE/neighborhood_pilot_results.jsonl" ] && {
+              if [ -f backtest/neighborhood_pilot_results.jsonl ]; then
+                cat backtest/neighborhood_pilot_results.jsonl \
+                    "$STAGE/neighborhood_pilot_results.jsonl" \
+                  | awk '!seen[$0]++' > backtest/neighborhood_pilot_results.jsonl.new
+                mv backtest/neighborhood_pilot_results.jsonl.new \
+                   backtest/neighborhood_pilot_results.jsonl
+              else
+                cp "$STAGE/neighborhood_pilot_results.jsonl" \
+                   backtest/neighborhood_pilot_results.jsonl
+              fi
+            }
+            git add backtest/neighborhood_pilot_results.jsonl || true
+            if git diff --staged --quiet; then
+              echo "No pilot results to commit."
+              exit 0
+            fi
+            git commit -m "🗺 Neighborhood pilot: ${{ inputs.station }} ${{ inputs.n_days }}d from ${{ inputs.start_date }}"
+            if git push; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "FATAL: 5 push attempts lost; pilot results not committed."
+          exit 1
