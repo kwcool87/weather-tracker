@@ -1,0 +1,88 @@
+name: MRMS Daily Acquisition
+
+# Daily MRMS MultiSensor_QPE_01H_Pass2 acquisition for the 5 stations.
+# Addresses directive #1 (operational radar): MRMS gives us gauge-
+# adjusted hourly QPE on ~1 km CONUS grid, released ~2h after the hour
+# it measures. Point values extracted at station lat/lons and written
+# to backtest/data/observations/mrms_hourly/*.jsonl.
+
+on:
+  schedule:
+    # 05:00 UTC daily — captures previous day completely (Pass2 fully
+    # released by ~02:00 UTC next day).
+    - cron: '0 5 * * *'
+  workflow_dispatch:
+    inputs:
+      start:
+        description: 'first observation date (YYYY-MM-DD). Blank → yesterday.'
+        required: false
+        default: ''
+      end:
+        description: 'last observation date inclusive (YYYY-MM-DD). Blank → yesterday.'
+        required: false
+        default: ''
+
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes-dev
+          pip install -r requirements.txt
+
+      - name: Determine dates
+        id: date
+        run: |
+          S='${{ inputs.start }}'
+          E='${{ inputs.end }}'
+          if [ -z "$S" ]; then S=$(date -u -d 'yesterday' +%Y-%m-%d); fi
+          if [ -z "$E" ]; then E=$(date -u -d 'yesterday' +%Y-%m-%d); fi
+          echo "start=$S" >> $GITHUB_OUTPUT
+          echo "end=$E" >> $GITHUB_OUTPUT
+          echo "Using $S → $E"
+
+      - name: Acquire MRMS hourly QPE
+        run: |
+          python -c "
+          from datetime import datetime, timezone
+          from backtest.mrms_hourly import acquire_hourly_mrms
+          import json
+          start_d = datetime.strptime('${{ steps.date.outputs.start }}', '%Y-%m-%d').replace(
+              hour=0, tzinfo=timezone.utc)
+          end_d   = datetime.strptime('${{ steps.date.outputs.end }}',   '%Y-%m-%d').replace(
+              hour=23, tzinfo=timezone.utc)
+          summary = acquire_hourly_mrms(start_d, end_d)
+          print(json.dumps(summary, indent=2))
+          "
+
+      - name: Commit and push
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain backtest/data/observations/mrms_hourly)" ]; then
+            git add backtest/data/observations/mrms_hourly
+            MSG="MRMS daily acquisition: ${{ steps.date.outputs.start }} → ${{ steps.date.outputs.end }}"
+            git commit -m "$MSG"
+            for i in 1 2 3 4; do
+              git pull --rebase origin main && git push origin main && exit 0
+              sleep 5
+            done
+            exit 1
+          else
+            echo "no new MRMS data"
+          fi
