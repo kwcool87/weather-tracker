@@ -91,3 +91,109 @@ def test_benchmark_family_covers_all_sources():
 def test_hrrr_live_marked_as_numerical_direct():
     """The live-tracker HRRR is a direct numerical input (not wrapped)."""
     assert BENCHMARK_FAMILY["hrrr"] == "numerical_direct"
+
+
+# ────────── eligibility + missing-benchmark tests ──────────
+
+from datetime import datetime, timedelta, timezone
+
+import prospective_scorecard as ps
+
+
+
+def _row(variant: str, station: str, status: str,
+          valid_end: datetime, valid_period_h: float,
+          valid_start: datetime | None = None,
+          forecast_in: float | None = 0.1) -> dict:
+    vs = (valid_start or (valid_end - timedelta(hours=valid_period_h))).isoformat()
+    return {
+        "variant_id": variant,
+        "station_id": station,
+        "status": status,
+        "valid_end_utc": valid_end.isoformat(),
+        "valid_start_utc": vs,
+        "valid_period_hours": valid_period_h,
+        "horizon_name": "tomorrow",
+        "forecast_in": forecast_in,
+        "model_inits": {"hrrr": vs},
+    }
+
+
+def test_eligibility_pending_future_valid_end():
+    now = datetime(2026, 12, 17, 0, 0, tzinfo=timezone.utc)
+    future = now + timedelta(hours=10)
+    rows = [_row("v1", "FTCY", "complete", future, 24.0)]
+    r = ps._verification_eligibility(now, rows, actuals={})
+    assert r["by_bucket"]["pending_verification"] == 1
+
+
+def test_eligibility_sub_daily_not_scored():
+    now = datetime(2026, 12, 17, 0, 0, tzinfo=timezone.utc)
+    past = now - timedelta(hours=2)
+    rows = [_row("v1", "FTCY", "complete", past, 3.0)]  # 3h horizon
+    r = ps._verification_eligibility(now, rows, actuals={})
+    assert r["by_bucket"]["sub_daily_not_scored"] == 1
+
+
+def test_eligibility_no_station_actuals_for_non_ftcy():
+    now = datetime(2026, 12, 17, 0, 0, tzinfo=timezone.utc)
+    past = now - timedelta(hours=2)
+    rows = [_row("v1", "CMH", "complete", past, 24.0)]
+    r = ps._verification_eligibility(now, rows, actuals={})
+    assert r["by_bucket"]["no_station_actuals"] == 1
+
+
+def test_eligibility_scored_daily_counts():
+    """A daily FTCY forecast whose target date has actuals should count as scored_daily."""
+    now = datetime(2026, 12, 17, 0, 0, tzinfo=timezone.utc)
+    past = now - timedelta(hours=2)
+    valid_start = past - timedelta(hours=22)  # 22h period
+    rows = [_row("v1", "FTCY", "complete", past, 22.0, valid_start=valid_start)]
+    target_date = ps._target_date_from_valid_period(
+        valid_start.isoformat(), past.isoformat())
+    actuals = {target_date: {"precip_amount": 0.05}}
+    r = ps._verification_eligibility(now, rows, actuals=actuals)
+    assert r["by_bucket"]["scored_daily"] == 1
+
+
+def test_eligibility_eligible_unscored_missing_actual():
+    now = datetime(2026, 12, 17, 0, 0, tzinfo=timezone.utc)
+    past = now - timedelta(hours=2)
+    valid_start = past - timedelta(hours=22)
+    rows = [_row("v1", "FTCY", "complete", past, 22.0, valid_start=valid_start)]
+    r = ps._verification_eligibility(now, rows, actuals={})
+    assert r["by_bucket"]["eligible_unscored_no_actual"] == 1
+
+
+def test_eligibility_bad_record_handled():
+    now = datetime(2026, 12, 17, 0, 0, tzinfo=timezone.utc)
+    bad = {"variant_id": "v1", "status": "complete"}  # no valid_end_utc
+    r = ps._verification_eligibility(now, [bad], actuals={})
+    assert r["by_bucket"]["bad_record"] == 1
+
+
+def test_missing_benchmarks_reports_nbm_absent_when_not_in_live():
+    live = [{"source": "om_gfs"}, {"source": "bam"}, {"source": "nws"}]
+    r = ps._missing_benchmarks([], live)
+    assert "nbm" not in r["live_benchmark_sources_present"]
+    assert r["nbm_in_live_benchmarks"] is False
+    # NBM isn't in required_benchmarks at runtime, but notes flag it
+    assert any("NBM" in n for n in r["notes"])
+
+
+def test_missing_benchmarks_lists_absent_required_sources():
+    """Required-but-absent sources appear in live_benchmark_sources_missing."""
+    live = [{"source": "om_gfs"}]
+    r = ps._missing_benchmarks([], live)
+    missing = set(r["live_benchmark_sources_missing"])
+    assert "bam" in missing
+    assert "nws" in missing
+    assert "om_ecmwf" in missing
+
+
+def test_missing_benchmarks_nbm_in_prospective_inputs_flag():
+    """nbm_in_prospective_inputs is True iff any row's model_inits has nbm."""
+    pros = [{"model_inits": {"hrrr": "x", "gfs": "x"}},
+             {"model_inits": {"hrrr": "x", "gfs": "x", "nbm": "x"}}]
+    r = ps._missing_benchmarks(pros, [])
+    assert r["nbm_in_prospective_inputs"] is True

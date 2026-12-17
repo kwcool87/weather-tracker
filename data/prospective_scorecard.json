@@ -1,16 +1,82 @@
 {
-  "generated_at": "2026-12-16T19:15:23.669531+00:00",
+  "generated_at": "2026-12-17T02:11:37.538125+00:00",
   "scope": "prospective_only",
   "separation_from_backtest": "This scorecard reads only data/prospective_forecasts.jsonl, which contains forecasts whose valid_start_utc > issuance_utc. It never pulls backtest/data/*/*.jsonl. For historical backtests see backtest/precip_scorecard.py.",
   "prospective_archive_audit": {
-    "total": 280,
-    "complete": 180,
-    "incomplete": 100,
+    "total": 885,
+    "complete": 740,
+    "incomplete": 145,
     "by_complete_variant": {
-      "prospective_equal_blend": 60,
-      "prospective_gefs_mean": 60,
-      "prospective_ensemble_range": 60
+      "prospective_equal_blend": 255,
+      "prospective_gefs_mean": 230,
+      "prospective_ensemble_range": 255
     }
+  },
+  "verification_eligibility": {
+    "as_of": "2026-12-17T02:11:37.538125+00:00",
+    "by_bucket": {
+      "sub_daily_not_scored": 30,
+      "no_station_actuals": 120,
+      "pending_verification": 590
+    },
+    "by_variant_bucket": {
+      "prospective_equal_blend": {
+        "sub_daily_not_scored": 11,
+        "no_station_actuals": 44,
+        "pending_verification": 200
+      },
+      "prospective_gefs_mean": {
+        "sub_daily_not_scored": 8,
+        "no_station_actuals": 32,
+        "pending_verification": 190
+      },
+      "prospective_ensemble_range": {
+        "sub_daily_not_scored": 11,
+        "no_station_actuals": 44,
+        "pending_verification": 200
+      }
+    },
+    "pending_by_horizon": {
+      "remaining_today": 70,
+      "next_12h": 60,
+      "overnight": 30,
+      "tomorrow": 30,
+      "day_plus_2": 45,
+      "day_plus_3": 45,
+      "day_plus_4": 45,
+      "day_plus_5": 45,
+      "day_plus_6": 45,
+      "day_plus_7": 45,
+      "day_plus_8": 45,
+      "day_plus_9": 45,
+      "next_6h": 30,
+      "next_3h": 10
+    }
+  },
+  "missing_benchmark_data": {
+    "live_benchmark_sources_present": [
+      "bam",
+      "hrrr",
+      "nws",
+      "om_ecmwf",
+      "om_gfs",
+      "om_icon"
+    ],
+    "live_benchmark_sources_missing": [],
+    "required_benchmark_sources": [
+      "bam",
+      "hrrr",
+      "nws",
+      "om_ecmwf",
+      "om_gfs",
+      "om_icon"
+    ],
+    "nbm_in_prospective_inputs": false,
+    "nbm_in_live_benchmarks": false,
+    "notes": [
+      "NBM is a directive-mandated benchmark not yet in the live tracker. Until live NBM data is captured, operational comparisons against NBM are not available.",
+      "Prospective archive input `gefs_mean` is used inside our independent blends; it is NOT scored here as an external benchmark (that would double-count)."
+    ]
   },
   "independent_variants": {
     "variants": {},
