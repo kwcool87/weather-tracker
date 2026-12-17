@@ -1,0 +1,33 @@
+{
+  "n_total": 1300,
+  "prospective_status": {
+    "strictly_prospective": 1300
+  },
+  "update_novelty": {
+    "no_previous": 855,
+    "fresh_cycle": 400,
+    "same_cycle_as_previous": 45
+  },
+  "input_age_buckets": {
+    "6-9h": 655,
+    "9-12h": 495,
+    "0-3h": 110
+  },
+  "variants": {
+    "prospective_equal_blend": 395,
+    "prospective_gefs_mean": 345,
+    "prospective_ensemble_range": 395,
+    "prospective_incomplete": 165
+  },
+  "paths": {
+    "archive": "data/prospective_forecasts.jsonl",
+    "classified": "data/experimental_archive_classified.jsonl",
+    "summary": "backtest/archive_prospective_audit_summary.json"
+  },
+  "notes": [
+    "strictly_prospective: valid_start > issuance",
+    "in_period:            issuance inside [valid_start, valid_end]",
+    "historical_replay:    valid_end <= issuance (not prospective)",
+    "update_novelty computed over sorted-by-issuance stream per (variant, station, horizon)"
+  ]
+}

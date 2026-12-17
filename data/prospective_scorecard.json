@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T16:18:35.436775+00:00",
+  "generated_at": "2026-12-17T17:59:45.908694+00:00",
   "scope": "prospective_only",
   "separation_from_backtest": "This scorecard reads only data/prospective_forecasts.jsonl, which contains forecasts whose valid_start_utc > issuance_utc. It never pulls backtest/data/*/*.jsonl. For historical backtests see backtest/precip_scorecard.py.",
   "prospective_archive_audit": {
@@ -13,27 +13,27 @@
     }
   },
   "verification_eligibility": {
-    "as_of": "2026-12-17T16:18:35.436775+00:00",
+    "as_of": "2026-12-17T17:59:45.908694+00:00",
     "by_bucket": {
-      "sub_daily_not_scored": 89,
-      "no_station_actuals": 356,
-      "pending_verification": 690
+      "sub_daily_not_scored": 92,
+      "no_station_actuals": 368,
+      "pending_verification": 675
     },
     "by_variant_bucket": {
       "prospective_equal_blend": {
-        "sub_daily_not_scored": 33,
-        "no_station_actuals": 132,
-        "pending_verification": 230
+        "sub_daily_not_scored": 34,
+        "no_station_actuals": 136,
+        "pending_verification": 225
       },
       "prospective_gefs_mean": {
-        "sub_daily_not_scored": 23,
-        "no_station_actuals": 92,
-        "pending_verification": 230
+        "sub_daily_not_scored": 24,
+        "no_station_actuals": 96,
+        "pending_verification": 225
       },
       "prospective_ensemble_range": {
-        "sub_daily_not_scored": 33,
-        "no_station_actuals": 132,
-        "pending_verification": 230
+        "sub_daily_not_scored": 34,
+        "no_station_actuals": 136,
+        "pending_verification": 225
       }
     },
     "pending_by_horizon": {
@@ -46,7 +46,6 @@
       "day_plus_7": 75,
       "day_plus_8": 75,
       "day_plus_9": 60,
-      "next_6h": 15,
       "next_12h": 15,
       "remaining_today": 15
     }
@@ -75,6 +74,19 @@
       "NBM is a directive-mandated benchmark not yet in the live tracker. Until live NBM data is captured, operational comparisons against NBM are not available.",
       "Prospective archive input `gefs_mean` is used inside our independent blends; it is NOT scored here as an external benchmark (that would double-count)."
     ]
+  },
+  "prospective_audit": {
+    "available": true,
+    "by_prospective_status": {
+      "strictly_prospective": 1300
+    },
+    "by_update_novelty": {
+      "no_previous": 855,
+      "fresh_cycle": 400,
+      "same_cycle_as_previous": 45
+    },
+    "stale_input_records": 495,
+    "stale_definition": "input_age_hours >= 9"
   },
   "independent_variants": {
     "variants": {},

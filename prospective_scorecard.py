@@ -264,6 +264,29 @@ def score_benchmarks_by_horizon() -> dict:
     return out
 
 
+def _load_classified() -> dict[tuple, dict]:
+    """Load backtest's prospective audit classifications if present.
+    Keys by (issuance_utc, variant_id, station_id, horizon_name) so each
+    record's audit tag is retrievable.
+    """
+    path = ROOT / "data" / "experimental_archive_classified.jsonl"
+    if not path.exists():
+        return {}
+    out: dict[tuple, dict] = {}
+    with path.open() as f:
+        for line in f:
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            key = (r.get("issuance_utc"), r.get("variant_id"),
+                    r.get("station_id"), r.get("horizon_name"))
+            out[key] = r.get("audit") or {}
+    return out
+
+
 def _verification_eligibility(now_utc: datetime, pros_rows: list[dict],
                                  actuals: dict) -> dict:
     """Classify every complete prospective forecast as:
@@ -366,6 +389,36 @@ def _missing_benchmarks(pros_rows: list[dict],
     }
 
 
+def _prospective_audit_summary(pros_rows: list[dict]) -> dict:
+    """Aggregate audit tags over the archive, if a classified companion
+    file is present."""
+    classified = _load_classified()
+    if not classified:
+        return {"available": False,
+                 "notes": "run backtest/archive_prospective_audit.py to generate"}
+    by_status = defaultdict(int)
+    by_novelty = defaultdict(int)
+    stale_input_count = 0
+    for r in pros_rows:
+        key = (r.get("issuance_utc"), r.get("variant_id"),
+                r.get("station_id"), r.get("horizon_name"))
+        audit = classified.get(key)
+        if not audit:
+            continue
+        by_status[audit.get("prospective_status", "unknown")] += 1
+        by_novelty[audit.get("update_novelty", "unknown")] += 1
+        iah = audit.get("input_age_hours")
+        if iah is not None and iah >= 9.0:
+            stale_input_count += 1
+    return {
+        "available":             True,
+        "by_prospective_status": dict(by_status),
+        "by_update_novelty":     dict(by_novelty),
+        "stale_input_records":   stale_input_count,
+        "stale_definition":      "input_age_hours >= 9",
+    }
+
+
 def build_scorecard() -> dict:
     now_dt = datetime.now(timezone.utc)
     now = now_dt.isoformat()
@@ -386,6 +439,7 @@ def build_scorecard() -> dict:
 
     verification_eligibility = _verification_eligibility(now_dt, pros_rows, actuals)
     missing = _missing_benchmarks(pros_rows, live_rows)
+    prospective_audit = _prospective_audit_summary(pros_rows)
 
     return {
         "generated_at": now,
@@ -404,6 +458,7 @@ def build_scorecard() -> dict:
         },
         "verification_eligibility": verification_eligibility,
         "missing_benchmark_data":   missing,
+        "prospective_audit":        prospective_audit,
         "independent_variants":   prospective_scores,
         "external_benchmarks":    benchmark_scores,
         "benchmark_family_tags":  BENCHMARK_FAMILY,
