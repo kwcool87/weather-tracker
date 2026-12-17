@@ -1,0 +1,109 @@
+{
+  "event_threshold_in": 0.1,
+  "min_events_for_csi_boot": 5,
+  "n_samples_total": 1361,
+  "partitions": {
+    "VAL": {
+      "n_samples": 480,
+      "event_count_01": 0,
+      "event_count_05": 0,
+      "event_count_10": 0,
+      "variants": {
+        "v1_drybulb_in": {
+          "mae_in": 0.0,
+          "csi_01": 0.0,
+          "csi_05": 0.0
+        },
+        "v2_wetbulb_in": {
+          "mae_in": 0.0,
+          "csi_01": 0.0,
+          "csi_05": 0.0
+        },
+        "climatology_zero": {
+          "mae_in": 0.0,
+          "csi_01": 0.0,
+          "csi_05": 0.0
+        }
+      },
+      "v2_vs_v1_csi01": {
+        "skip_reason": "only 0 obs events \u22650.1 (need \u22655)"
+      },
+      "v1_vs_v2_mae": {
+        "point_diff": 0.0,
+        "ci_lo": 0.0,
+        "ci_hi": 0.0,
+        "ci_excludes_zero": false
+      }
+    },
+    "DEV_fall2026": {
+      "n_samples": 881,
+      "event_count_01": 13,
+      "event_count_05": 7,
+      "event_count_10": 5,
+      "variants": {
+        "v1_drybulb_in": {
+          "mae_in": 0.0091,
+          "csi_01": 0.125,
+          "csi_05": 0.2857
+        },
+        "v2_wetbulb_in": {
+          "mae_in": 0.0094,
+          "csi_01": 0.1765,
+          "csi_05": 0.2857
+        },
+        "climatology_zero": {
+          "mae_in": 0.0103,
+          "csi_01": 0.0,
+          "csi_05": 0.0
+        }
+      },
+      "v2_vs_v1_csi01": {
+        "point_diff": 0.0515,
+        "ci_lo": -0.0222,
+        "ci_hi": 0.2222,
+        "ci_excludes_zero": false
+      },
+      "v1_vs_v2_mae": {
+        "point_diff": 0.00026,
+        "ci_lo": -0.0002,
+        "ci_hi": 0.00092,
+        "ci_excludes_zero": false
+      }
+    }
+  },
+  "pooled": {
+    "n_samples": 1361,
+    "event_count_01": 13,
+    "event_count_05": 7,
+    "event_count_10": 5,
+    "variants": {
+      "v1_drybulb_in": {
+        "mae_in": 0.0059,
+        "csi_01": 0.125,
+        "csi_05": 0.2857
+      },
+      "v2_wetbulb_in": {
+        "mae_in": 0.0061,
+        "csi_01": 0.1765,
+        "csi_05": 0.2857
+      },
+      "climatology_zero": {
+        "mae_in": 0.0067,
+        "csi_01": 0.0,
+        "csi_05": 0.0
+      }
+    },
+    "v2_vs_v1_csi01": {
+      "point_diff": 0.0515,
+      "ci_lo": -0.0238,
+      "ci_hi": 0.2143,
+      "ci_excludes_zero": false
+    },
+    "v1_vs_v2_mae": {
+      "point_diff": 0.00017,
+      "ci_lo": -0.00015,
+      "ci_hi": 0.00061,
+      "ci_excludes_zero": false
+    }
+  }
+}
