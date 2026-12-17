@@ -1,0 +1,39 @@
+{
+  "engine_version": "ipe_v1",
+  "component_versions": {
+    "spatial": "v2-pr146-corrections",
+    "csg_emos": "v2-pr154",
+    "two_stage": "v1-pr158"
+  },
+  "n_train_samples": 245,
+  "two_stage": {
+    "stage1_w": [
+      0.44314588208615907,
+      0.11131174603423372
+    ],
+    "stage1_b": 1.549656913579489,
+    "stage2_w": [
+      0.34270196070968206,
+      -1.3282679436533458
+    ],
+    "stage2_b": -0.3761990496669969,
+    "stage2_res_std": 1.5159019516870609,
+    "n_wet_train": 92,
+    "feature_names": [
+      "log_ens_mean",
+      "sqrt_ens_spread"
+    ]
+  },
+  "csg_emos_v2": {
+    "a0": -0.2,
+    "a1": 1.3000000000000003,
+    "b0": 0.3,
+    "b1": 1.5000000000000009,
+    "delta": 0.5,
+    "feature_names": [
+      "sqrt_ens_mean",
+      "ens_spread"
+    ]
+  },
+  "spatial_models_src": "backtest/frozen_rich_spatial_models.json"
+}
