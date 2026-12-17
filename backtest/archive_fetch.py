@@ -244,6 +244,70 @@ def extract_at_point(grib_bytes: bytes, lat: float, lon: float) -> tuple[float, 
             pass
 
 
+def extract_neighborhood(grib_bytes: bytes, lat: float, lon: float,
+                           radius_km: int) -> tuple[list[dict], dict]:
+    """Extract every grid point within radius_km of (lat, lon).
+
+    Returns (points, meta) where points is a list of
+      {grid_lat, grid_lon, distance_km, value}
+    sorted ascending by distance. meta holds the var_name and the
+    grid shape.
+
+    Spatial/neighborhood directive #3: numerical model grid cells
+    surrounding each verification location. For HRRR (3 km Lambert),
+    radius_km = 15 → ~5×5 = 25 cells. For GFS/GEFS (0.5° ≈ 55 km),
+    radius_km = 100 → ~3×3 = 9 cells.
+    """
+    import xarray as xr
+    import numpy as np
+    tmp = CACHE_DIR / f"__inflight_{os.getpid()}_{time.time_ns()}.grib2"
+    try:
+        tmp.write_bytes(grib_bytes)
+        ds = xr.open_dataset(tmp, engine="cfgrib",
+                              backend_kwargs={"indexpath": ""})
+        var_name = list(ds.data_vars)[0]
+        da = ds[var_name]
+        lats = np.asarray(da.latitude.values)
+        lons = np.asarray(da.longitude.values)
+        if lons.max() > 180:
+            lons = np.where(lons > 180, lons - 360, lons)
+        if lats.ndim == 1 and lons.ndim == 1:
+            lons2, lats2 = np.meshgrid(lons, lats)
+        else:
+            lats2, lons2 = lats, lons
+        # Great-circle distance (small-angle haversine approximation)
+        lat0_rad = np.radians(lat)
+        dlat = np.radians(lats2 - lat)
+        dlon = np.radians(lons2 - lon) * np.cos(lat0_rad)
+        dist_km = 6371.0 * np.sqrt(dlat ** 2 + dlon ** 2)
+        inside = dist_km <= radius_km
+        idxs = np.argwhere(inside)
+        values = np.asarray(da.values)
+        points = []
+        for (iy, ix) in idxs:
+            points.append({
+                "grid_lat":    float(lats2[iy, ix]),
+                "grid_lon":    float(lons2[iy, ix]),
+                "distance_km": float(dist_km[iy, ix]),
+                "value":       float(values[iy, ix]),
+            })
+        points.sort(key=lambda p: p["distance_km"])
+        meta = {
+            "var_name":    var_name,
+            "grid_shape":  list(da.shape),
+            "radius_km":   radius_km,
+            "n_points":    len(points),
+            "center_lat":  lat,
+            "center_lon":  lon,
+        }
+        return points, meta
+    finally:
+        try:
+            tmp.unlink()
+        except FileNotFoundError:
+            pass
+
+
 # ───── high-level API ───────────────────────────────────────────────────
 
 def fetch_point_value(
@@ -300,6 +364,57 @@ def fetch_point_value(
         "grid_lon":         meta["grid_lon"],
         "grid_shape":       meta["grid_shape"],
         "value":            value,
+        "retrieved_at":     datetime.now(timezone.utc).isoformat(),
+        "retrieval_seconds": round(time.time() - retrieval_start, 2),
+    }
+
+
+def fetch_neighborhood_values(
+    model: str, run_date: str, cycle: int, fxx: int,
+    var: str, level: str, lat: float, lon: float,
+    radius_km: int,
+) -> dict:
+    """Spatial-neighborhood counterpart to fetch_point_value — returns
+    every grid point within radius_km. Metadata mirrors the point fetch
+    so downstream consumers can treat it as "fetch_point_value with a
+    list of values instead of one scalar".
+
+    Note: reuses the SAME byte-range as fetch_point_value — the GRIB
+    message holds the full field; we're just extracting more points
+    from it. No extra S3 traffic."""
+    archive = MODELS[model]
+    yyyymmdd = run_date.replace("-", "")
+    retrieval_start = time.time()
+    msgs = fetch_idx(archive, yyyymmdd, cycle, fxx)
+    msg = find_message(msgs, var, level)
+    if not msg:
+        raise LookupError(
+            f"No message matches var={var!r} level={level!r} in "
+            f"{model} {run_date} {cycle:02d}Z f{fxx:03d}"
+        )
+    start = msg["offset"]
+    nxt = next((m for m in msgs if m["msg"] == msg["msg"] + 1), None)
+    end = (nxt["offset"] - 1) if nxt else None
+    grib = fetch_message_bytes(archive, yyyymmdd, cycle, fxx, start, end)
+    points, meta = extract_neighborhood(grib, lat, lon, radius_km)
+    return {
+        "model":            model,
+        "bucket":           archive.bucket,
+        "key":              archive.key_template.format(yyyymmdd=yyyymmdd, cycle=cycle, fxx=fxx),
+        "init_datetime":    f"{run_date}T{cycle:02d}:00:00+00:00",
+        "fxx":              fxx,
+        "valid_datetime":   (datetime.fromisoformat(f"{run_date}T{cycle:02d}:00:00+00:00")
+                              + timedelta(hours=fxx)).isoformat(),
+        "variable_idx":     msg["var"],
+        "level_idx":        msg["level"],
+        "forecast_window":  msg["window"],
+        "byte_range":       [start, end],
+        "idx_line":         msg["line"],
+        "requested_lat":    lat,
+        "requested_lon":    lon,
+        "radius_km":        radius_km,
+        "points":           points,
+        "n_points":         meta["n_points"],
         "retrieved_at":     datetime.now(timezone.utc).isoformat(),
         "retrieval_seconds": round(time.time() - retrieval_start, 2),
     }
