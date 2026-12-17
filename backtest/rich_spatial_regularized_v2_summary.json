@@ -1,0 +1,179 @@
+{
+  "radius_km": 50,
+  "l2": 0.1,
+  "n_train": 222,
+  "n_dev": 119,
+  "build_audit": {
+    "pilot_rows_at_radius_50": 344,
+    "dropped_missing_obs_hours": 3,
+    "dropped_missing_predictions": 0,
+    "dropped_recalc_disagrees": 0,
+    "kept": 341,
+    "recalc_pilot_diff_in": {
+      "max_abs": 0.61,
+      "mean_abs": 0.01084,
+      "n": 341
+    }
+  },
+  "integrity_corrections_applied": [
+    "obs recalculated over exact HRRR F+24 window",
+    "forecast coverage verified separately from obs coverage",
+    "source_availability_utc enforced",
+    "coherent exceedance probabilities enforced post-fit"
+  ],
+  "thresholds": {
+    "0.1": {
+      "point_only": {
+        "brier": 0.07239,
+        "n_dev": 119
+      },
+      "point_plus_fractions": {
+        "brier": 0.05795,
+        "n_dev": 119,
+        "vs_point_only": {
+          "baseline_brier": 0.07239,
+          "experimental_brier": 0.05795,
+          "absolute_delta": 0.01444,
+          "relative_pct_improvement": 19.95,
+          "ci_abs_delta_95_lo": 0.00434,
+          "ci_abs_delta_95_hi": 0.02701,
+          "ci_excludes_zero": true,
+          "bootstrap_point_diff": 0.01445
+        }
+      },
+      "point_plus_footprint": {
+        "brier": 0.05778,
+        "n_dev": 119,
+        "vs_point_only": {
+          "baseline_brier": 0.07239,
+          "experimental_brier": 0.05778,
+          "absolute_delta": 0.01461,
+          "relative_pct_improvement": 20.18,
+          "ci_abs_delta_95_lo": 0.00339,
+          "ci_abs_delta_95_hi": 0.02776,
+          "ci_excludes_zero": true,
+          "bootstrap_point_diff": 0.01461
+        }
+      }
+    },
+    "0.25": {
+      "point_only": {
+        "brier": 0.06431,
+        "n_dev": 119
+      },
+      "point_plus_fractions": {
+        "brier": 0.04483,
+        "n_dev": 119,
+        "vs_point_only": {
+          "baseline_brier": 0.06431,
+          "experimental_brier": 0.04483,
+          "absolute_delta": 0.01948,
+          "relative_pct_improvement": 30.29,
+          "ci_abs_delta_95_lo": 0.00625,
+          "ci_abs_delta_95_hi": 0.03578,
+          "ci_excludes_zero": true,
+          "bootstrap_point_diff": 0.01947
+        }
+      },
+      "point_plus_footprint": {
+        "brier": 0.0445,
+        "n_dev": 119,
+        "vs_point_only": {
+          "baseline_brier": 0.06431,
+          "experimental_brier": 0.0445,
+          "absolute_delta": 0.01981,
+          "relative_pct_improvement": 30.8,
+          "ci_abs_delta_95_lo": 0.0035,
+          "ci_abs_delta_95_hi": 0.03926,
+          "ci_excludes_zero": true,
+          "bootstrap_point_diff": 0.01981
+        }
+      }
+    },
+    "0.5": {
+      "point_only": {
+        "brier": 0.04392,
+        "n_dev": 119
+      },
+      "point_plus_fractions": {
+        "brier": 0.02791,
+        "n_dev": 119,
+        "vs_point_only": {
+          "baseline_brier": 0.04392,
+          "experimental_brier": 0.02791,
+          "absolute_delta": 0.01601,
+          "relative_pct_improvement": 36.45,
+          "ci_abs_delta_95_lo": 0.00069,
+          "ci_abs_delta_95_hi": 0.03426,
+          "ci_excludes_zero": true,
+          "bootstrap_point_diff": 0.01601
+        }
+      },
+      "point_plus_footprint": {
+        "brier": 0.02734,
+        "n_dev": 119,
+        "vs_point_only": {
+          "baseline_brier": 0.04392,
+          "experimental_brier": 0.02734,
+          "absolute_delta": 0.01658,
+          "relative_pct_improvement": 37.75,
+          "ci_abs_delta_95_lo": 0.00068,
+          "ci_abs_delta_95_hi": 0.03554,
+          "ci_excludes_zero": true,
+          "bootstrap_point_diff": 0.01658
+        }
+      }
+    },
+    "1.0": {
+      "point_only": {
+        "brier": 0.02758,
+        "n_dev": 119
+      },
+      "point_plus_fractions": {
+        "brier": 0.01917,
+        "n_dev": 119,
+        "vs_point_only": {
+          "baseline_brier": 0.02758,
+          "experimental_brier": 0.01917,
+          "absolute_delta": 0.00841,
+          "relative_pct_improvement": 30.49,
+          "ci_abs_delta_95_lo": -0.00186,
+          "ci_abs_delta_95_hi": 0.02316,
+          "ci_excludes_zero": false,
+          "bootstrap_point_diff": 0.00841
+        }
+      },
+      "point_plus_footprint": {
+        "brier": 0.02137,
+        "n_dev": 119,
+        "vs_point_only": {
+          "baseline_brier": 0.02758,
+          "experimental_brier": 0.02137,
+          "absolute_delta": 0.00621,
+          "relative_pct_improvement": 22.52,
+          "ci_abs_delta_95_lo": 0.00018,
+          "ci_abs_delta_95_hi": 0.014,
+          "ci_excludes_zero": true,
+          "bootstrap_point_diff": 0.00621
+        }
+      }
+    }
+  },
+  "coherence": {
+    "point_only": {
+      "dev_violations_pre_isotonic": 0,
+      "dev_violations_post_isotonic": 0,
+      "n_dev": 119
+    },
+    "point_plus_fractions": {
+      "dev_violations_pre_isotonic": 3,
+      "dev_violations_post_isotonic": 0,
+      "n_dev": 119
+    },
+    "point_plus_footprint": {
+      "dev_violations_pre_isotonic": 0,
+      "dev_violations_post_isotonic": 0,
+      "n_dev": 119
+    }
+  }
+}
