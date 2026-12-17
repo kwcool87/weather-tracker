@@ -1,0 +1,233 @@
+{
+  "displacement_tolerances_h": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "n_samples_total": 1040,
+  "partitions": {
+    "DEV_fall2026": {
+      "n_samples": 302,
+      "structural_miss": {
+        "missed_events_on_0fcst_days": 88,
+        "false_alarm_events_on_0obs_days": 96,
+        "interpretation": "On days HRRR issued ZERO forecast events while obs had events, every obs event is a miss REGARDLESS of matching logic. Similarly for days with forecast events but no obs."
+      },
+      "by_displacement_tolerance": {
+        "1h": {
+          "matched": 18,
+          "missed": 152,
+          "false_alarms": 161,
+          "n_forecast": 179,
+          "n_observed": 170,
+          "missed_rate": 0.8941,
+          "false_alarm_rate": 0.8994,
+          "onset_mae_h": 0.611,
+          "onset_signed_bias_h": 0.278,
+          "ending_mae_h": 2,
+          "duration_mae_h": 1.944,
+          "boot_bias_ci_lo": -0.6,
+          "boot_bias_ci_hi": 0.5,
+          "boot_bias_excludes_0": false
+        },
+        "2h": {
+          "matched": 24,
+          "missed": 146,
+          "false_alarms": 155,
+          "n_forecast": 179,
+          "n_observed": 170,
+          "missed_rate": 0.8588,
+          "false_alarm_rate": 0.8659,
+          "onset_mae_h": 1.042,
+          "onset_signed_bias_h": -0.042,
+          "ending_mae_h": 2.5,
+          "duration_mae_h": 2.375,
+          "boot_bias_ci_lo": -0.4167,
+          "boot_bias_ci_hi": 0.6842,
+          "boot_bias_excludes_0": false
+        },
+        "3h": {
+          "matched": 28,
+          "missed": 142,
+          "false_alarms": 151,
+          "n_forecast": 179,
+          "n_observed": 170,
+          "missed_rate": 0.8353,
+          "false_alarm_rate": 0.8436,
+          "onset_mae_h": 1.429,
+          "onset_signed_bias_h": 0.071,
+          "ending_mae_h": 3,
+          "duration_mae_h": 2.857,
+          "boot_bias_ci_lo": -0.8333,
+          "boot_bias_ci_hi": 0.3333,
+          "boot_bias_excludes_0": false
+        },
+        "4h": {
+          "matched": 33,
+          "missed": 137,
+          "false_alarms": 146,
+          "n_forecast": 179,
+          "n_observed": 170,
+          "missed_rate": 0.8059,
+          "false_alarm_rate": 0.8156,
+          "onset_mae_h": 2.061,
+          "onset_signed_bias_h": -0.121,
+          "ending_mae_h": 3.273,
+          "duration_mae_h": 2.667,
+          "boot_bias_ci_lo": -0.5833,
+          "boot_bias_ci_hi": 0.6604,
+          "boot_bias_excludes_0": false
+        }
+      }
+    },
+    "TRAIN": {
+      "n_samples": 387,
+      "structural_miss": {
+        "missed_events_on_0fcst_days": 30,
+        "false_alarm_events_on_0obs_days": 29,
+        "interpretation": "On days HRRR issued ZERO forecast events while obs had events, every obs event is a miss REGARDLESS of matching logic. Similarly for days with forecast events but no obs."
+      },
+      "by_displacement_tolerance": {
+        "1h": {
+          "matched": 20,
+          "missed": 166,
+          "false_alarms": 172,
+          "n_forecast": 192,
+          "n_observed": 186,
+          "missed_rate": 0.8925,
+          "false_alarm_rate": 0.8958,
+          "onset_mae_h": 0.8,
+          "onset_signed_bias_h": 0.1,
+          "ending_mae_h": 1.15,
+          "duration_mae_h": 1.35,
+          "boot_bias_ci_lo": -0.5,
+          "boot_bias_ci_hi": 0.2941,
+          "boot_bias_excludes_0": false
+        },
+        "2h": {
+          "matched": 36,
+          "missed": 150,
+          "false_alarms": 156,
+          "n_forecast": 192,
+          "n_observed": 186,
+          "missed_rate": 0.8065,
+          "false_alarm_rate": 0.8125,
+          "onset_mae_h": 1.333,
+          "onset_signed_bias_h": 0.389,
+          "ending_mae_h": 1.389,
+          "duration_mae_h": 1.222,
+          "boot_bias_ci_lo": -1.0,
+          "boot_bias_ci_hi": 0.0571,
+          "boot_bias_excludes_0": false
+        },
+        "3h": {
+          "matched": 46,
+          "missed": 140,
+          "false_alarms": 146,
+          "n_forecast": 192,
+          "n_observed": 186,
+          "missed_rate": 0.7527,
+          "false_alarm_rate": 0.7604,
+          "onset_mae_h": 1.696,
+          "onset_signed_bias_h": 0.435,
+          "ending_mae_h": 1.804,
+          "duration_mae_h": 1.239,
+          "boot_bias_ci_lo": -1.25,
+          "boot_bias_ci_hi": 0.1667,
+          "boot_bias_excludes_0": false
+        },
+        "4h": {
+          "matched": 58,
+          "missed": 128,
+          "false_alarms": 134,
+          "n_forecast": 192,
+          "n_observed": 186,
+          "missed_rate": 0.6882,
+          "false_alarm_rate": 0.6979,
+          "onset_mae_h": 2.293,
+          "onset_signed_bias_h": 0.603,
+          "ending_mae_h": 2.431,
+          "duration_mae_h": 1.034,
+          "boot_bias_ci_lo": -1.413,
+          "boot_bias_ci_hi": -0.0175,
+          "boot_bias_excludes_0": true
+        }
+      }
+    },
+    "VAL": {
+      "n_samples": 351,
+      "structural_miss": {
+        "missed_events_on_0fcst_days": 50,
+        "false_alarm_events_on_0obs_days": 46,
+        "interpretation": "On days HRRR issued ZERO forecast events while obs had events, every obs event is a miss REGARDLESS of matching logic. Similarly for days with forecast events but no obs."
+      },
+      "by_displacement_tolerance": {
+        "1h": {
+          "matched": 28,
+          "missed": 177,
+          "false_alarms": 176,
+          "n_forecast": 204,
+          "n_observed": 205,
+          "missed_rate": 0.8634,
+          "false_alarm_rate": 0.8627,
+          "onset_mae_h": 0.571,
+          "onset_signed_bias_h": 0.143,
+          "ending_mae_h": 1.179,
+          "duration_mae_h": 1.036,
+          "boot_bias_ci_lo": -0.4,
+          "boot_bias_ci_hi": 0.0938,
+          "boot_bias_excludes_0": false
+        },
+        "2h": {
+          "matched": 37,
+          "missed": 168,
+          "false_alarms": 167,
+          "n_forecast": 204,
+          "n_observed": 205,
+          "missed_rate": 0.8195,
+          "false_alarm_rate": 0.8186,
+          "onset_mae_h": 1,
+          "onset_signed_bias_h": -0.081,
+          "ending_mae_h": 1.649,
+          "duration_mae_h": 1.135,
+          "boot_bias_ci_lo": -0.2581,
+          "boot_bias_ci_hi": 0.4167,
+          "boot_bias_excludes_0": false
+        },
+        "3h": {
+          "matched": 48,
+          "missed": 157,
+          "false_alarms": 156,
+          "n_forecast": 204,
+          "n_observed": 205,
+          "missed_rate": 0.7659,
+          "false_alarm_rate": 0.7647,
+          "onset_mae_h": 1.458,
+          "onset_signed_bias_h": 0.25,
+          "ending_mae_h": 1.938,
+          "duration_mae_h": 1.312,
+          "boot_bias_ci_lo": -0.6667,
+          "boot_bias_ci_hi": 0.1818,
+          "boot_bias_excludes_0": false
+        },
+        "4h": {
+          "matched": 65,
+          "missed": 140,
+          "false_alarms": 139,
+          "n_forecast": 204,
+          "n_observed": 205,
+          "missed_rate": 0.6829,
+          "false_alarm_rate": 0.6814,
+          "onset_mae_h": 2.2,
+          "onset_signed_bias_h": 0.569,
+          "ending_mae_h": 2.215,
+          "duration_mae_h": 1.338,
+          "boot_bias_ci_lo": -1.1296,
+          "boot_bias_ci_hi": -0.0625,
+          "boot_bias_excludes_0": true
+        }
+      }
+    }
+  }
+}
