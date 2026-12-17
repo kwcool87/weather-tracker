@@ -1,0 +1,64 @@
+name: Rich Spatial Prospective Issuance
+
+# Scheduled issuance of frozen rich-spatial precipitation probability
+# forecasts. Uses backtest/frozen_rich_spatial_models.json to produce
+# coherent-exceedance probabilities at 50 km neighborhood radius for
+# each station, from the latest-published HRRR cycle whose F+24 valid
+# window is still in the future.
+#
+# Records appended to data/prospective_forecasts.jsonl (immutable).
+
+on:
+  schedule:
+    # Each HRRR cycle publishes ~55 min post-init. Schedule 10 minutes
+    # after that so cycles are consistently available. HRRR runs hourly;
+    # we fire 4 times per day to limit record volume.
+    - cron: '10 5 * * *'
+    - cron: '10 11 * * *'
+    - cron: '10 17 * * *'
+    - cron: '10 23 * * *'
+  workflow_dispatch:
+
+jobs:
+  issue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes-dev
+          pip install -r requirements.txt
+
+      - name: Issue frozen rich-spatial forecasts
+        run: python prospective_rich_spatial.py
+
+      - name: Commit and push
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain data/prospective_forecasts.jsonl)" ]; then
+            git add data/prospective_forecasts.jsonl
+            MSG="rich-spatial issuance: $(date -u +%Y-%m-%dT%H:%MZ)"
+            git commit -m "$MSG"
+            for i in 1 2 3 4; do
+              git pull --rebase origin main && git push origin main && exit 0
+              sleep 5
+            done
+            echo "push failed after retries"
+            exit 1
+          else
+            echo "no changes to commit"
+          fi
