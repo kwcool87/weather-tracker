@@ -239,13 +239,118 @@ def score_benchmarks_by_horizon() -> dict:
     return out
 
 
+def _verification_eligibility(now_utc: datetime, pros_rows: list[dict],
+                                 actuals: dict) -> dict:
+    """Classify every complete prospective forecast as:
+       pending_verification : valid_end_utc > now
+       eligible_unscored    : valid_end > elapsed, but no actuals/daily match
+       scored_daily         : scored via daily actuals (20-26h window)
+       sub_daily_not_scored : horizon shorter than daily
+       no_station_actuals   : station_id not in actuals (eg not FTCY)
+    """
+    by_bucket: dict[str, int] = defaultdict(int)
+    by_variant_bucket: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    pending_horizons: dict[str, int] = defaultdict(int)
+    for r in pros_rows:
+        if r.get("status") != "complete":
+            continue
+        variant = r.get("variant_id") or "unknown"
+        try:
+            ve = datetime.fromisoformat(r["valid_end_utc"])
+        except (KeyError, ValueError):
+            by_bucket["bad_record"] += 1
+            by_variant_bucket[variant]["bad_record"] += 1
+            continue
+        if ve.tzinfo is None:
+            ve = ve.replace(tzinfo=timezone.utc)
+        if ve > now_utc:
+            by_bucket["pending_verification"] += 1
+            by_variant_bucket[variant]["pending_verification"] += 1
+            pending_horizons[r.get("horizon_name", "?")] += 1
+            continue
+        station = r.get("station_id")
+        if station != "FTCY":
+            by_bucket["no_station_actuals"] += 1
+            by_variant_bucket[variant]["no_station_actuals"] += 1
+            continue
+        period_h = r.get("valid_period_hours") or 0
+        if not (20 <= period_h <= 26):
+            by_bucket["sub_daily_not_scored"] += 1
+            by_variant_bucket[variant]["sub_daily_not_scored"] += 1
+            continue
+        target = _target_date_from_valid_period(
+            r.get("valid_start_utc", ""), r.get("valid_end_utc", ""))
+        if target is None or target not in actuals:
+            by_bucket["eligible_unscored_no_actual"] += 1
+            by_variant_bucket[variant]["eligible_unscored_no_actual"] += 1
+            continue
+        obs = actuals[target].get("precip_amount")
+        fcst = r.get("forecast_in")
+        if obs is None or fcst is None:
+            by_bucket["eligible_unscored_missing_value"] += 1
+            by_variant_bucket[variant]["eligible_unscored_missing_value"] += 1
+            continue
+        by_bucket["scored_daily"] += 1
+        by_variant_bucket[variant]["scored_daily"] += 1
+    return {
+        "as_of":   now_utc.isoformat(),
+        "by_bucket":          dict(by_bucket),
+        "by_variant_bucket":  {k: dict(v) for k, v in by_variant_bucket.items()},
+        "pending_by_horizon": dict(pending_horizons),
+    }
+
+
+def _missing_benchmarks(pros_rows: list[dict],
+                         live_forecasts: list[dict]) -> dict:
+    """Which models are we claiming to compare against but haven't got data for?"""
+    model_inits_seen = set()
+    for r in pros_rows:
+        model_inits_seen.update((r.get("model_inits") or {}).keys())
+    live_sources = set(r.get("source") for r in live_forecasts if r.get("source"))
+
+    # Directive explicitly asks we track NBM separately; raise if missing.
+    required_benchmarks = {
+        "bam":       "external_commercial",
+        "nws":       "external_authoritative",
+        "om_gfs":    "wrapped_numerical",
+        "om_ecmwf":  "wrapped_numerical",
+        "om_icon":   "wrapped_numerical",
+        "hrrr":      "numerical_direct",
+    }
+    # NBM is a directive-mandated benchmark that is NOT in the live tracker today.
+    nbm_in_prospective_inputs = "nbm" in model_inits_seen
+    nbm_in_live_benchmarks = "nbm" in live_sources
+    missing = sorted(
+        name for name in required_benchmarks
+        if name not in live_sources
+    )
+    return {
+        "live_benchmark_sources_present":  sorted(live_sources),
+        "live_benchmark_sources_missing":  missing,
+        "required_benchmark_sources":      sorted(required_benchmarks),
+        "nbm_in_prospective_inputs":       nbm_in_prospective_inputs,
+        "nbm_in_live_benchmarks":          nbm_in_live_benchmarks,
+        "notes": [
+            "NBM is a directive-mandated benchmark not yet in the live "
+            "tracker. Until live NBM data is captured, operational "
+            "comparisons against NBM are not available.",
+            "Prospective archive input `gefs_mean` is used inside our "
+            "independent blends; it is NOT scored here as an external "
+            "benchmark (that would double-count).",
+        ],
+    }
+
+
 def build_scorecard() -> dict:
-    now = datetime.now(timezone.utc).isoformat()
+    now_dt = datetime.now(timezone.utc)
+    now = now_dt.isoformat()
     prospective_scores = score_prospective_by_variant()
     benchmark_scores = score_benchmarks_by_horizon()
 
     # Audit: how much of prospective_forecasts.jsonl is usable
     pros_rows = _load_prospective()
+    live_rows = _load_live_forecasts()
+    actuals = _load_actuals()
     total = len(pros_rows)
     complete = sum(1 for r in pros_rows if r.get("status") == "complete")
     incomplete = total - complete
@@ -253,6 +358,9 @@ def build_scorecard() -> dict:
     for r in pros_rows:
         if r.get("status") == "complete":
             by_variant_count[r.get("variant_id")] += 1
+
+    verification_eligibility = _verification_eligibility(now_dt, pros_rows, actuals)
+    missing = _missing_benchmarks(pros_rows, live_rows)
 
     return {
         "generated_at": now,
@@ -269,6 +377,8 @@ def build_scorecard() -> dict:
             "incomplete":  incomplete,
             "by_complete_variant": dict(by_variant_count),
         },
+        "verification_eligibility": verification_eligibility,
+        "missing_benchmark_data":   missing,
         "independent_variants":   prospective_scores,
         "external_benchmarks":    benchmark_scores,
         "benchmark_family_tags":  BENCHMARK_FAMILY,
@@ -293,12 +403,27 @@ def main():
     print(f"\nProspective archive: {audit['total']} rows "
           f"({audit['complete']} complete, {audit['incomplete']} incomplete)")
     print(f"By complete variant: {audit['by_complete_variant']}")
+    ve = sc["verification_eligibility"]
+    print(f"\n### VERIFICATION ELIGIBILITY (as of {ve['as_of']}) ###")
+    for bucket, n in sorted(ve["by_bucket"].items()):
+        print(f"  {bucket}: {n}")
+    mb = sc["missing_benchmark_data"]
+    if mb["live_benchmark_sources_missing"]:
+        print(f"\n### MISSING BENCHMARK DATA ###")
+        print(f"  Present: {mb['live_benchmark_sources_present']}")
+        print(f"  Missing (directive-required): {mb['live_benchmark_sources_missing']}")
+        if not mb["nbm_in_live_benchmarks"]:
+            print(f"  NBM: NOT yet in live benchmarks; comparisons unavailable.")
     print(f"\n### INDEPENDENT VARIANTS ###")
-    for v, by_h in sc["independent_variants"]["variants"].items():
-        print(f"  {v}:")
-        for h, s in by_h.items():
-            print(f"    {h}: n={s['n']}, MAE={s.get('mae_in')} in, "
-                  f"bias={s.get('bias_in')} in")
+    if sc["independent_variants"]["variants"]:
+        for v, by_h in sc["independent_variants"]["variants"].items():
+            print(f"  {v}:")
+            for h, s in by_h.items():
+                print(f"    {h}: n={s['n']}, MAE={s.get('mae_in')} in, "
+                      f"bias={s.get('bias_in')} in")
+    else:
+        print("  (no prospective forecasts have been eligible AND had "
+              "matching daily actuals yet)")
     print(f"\n### EXTERNAL BENCHMARKS (live tracker) ###")
     for src, by_lead in sc["external_benchmarks"].items():
         fam = BENCHMARK_FAMILY.get(src, "?")
