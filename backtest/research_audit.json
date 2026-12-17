@@ -1,0 +1,922 @@
+{
+  "n_files": 47,
+  "counts_by_status": {
+    "TEMPERATURE_ONLY": 6,
+    "LEGACY_PRE_FRAMEWORK": 37,
+    "FRAMEWORK_ADOPTED": 2,
+    "FULLY_REPLACED": 1,
+    "PARTIAL_FRAMEWORK": 1
+  },
+  "counts_by_topic_status": {
+    "atmo_uncert|LEGACY_PRE_FRAMEWORK": 2,
+    "coverage|LEGACY_PRE_FRAMEWORK": 1,
+    "disagreement|LEGACY_PRE_FRAMEWORK": 1,
+    "ensemble_cal|FRAMEWORK_ADOPTED": 1,
+    "ensemble_cal|LEGACY_PRE_FRAMEWORK": 8,
+    "heavy_precip|LEGACY_PRE_FRAMEWORK": 2,
+    "iem_qc|LEGACY_PRE_FRAMEWORK": 1,
+    "model_select|FRAMEWORK_ADOPTED": 1,
+    "model_select|FULLY_REPLACED": 1,
+    "model_select|LEGACY_PRE_FRAMEWORK": 5,
+    "other|LEGACY_PRE_FRAMEWORK": 12,
+    "snowfall|LEGACY_PRE_FRAMEWORK": 1,
+    "temperature|TEMPERATURE_ONLY": 6,
+    "timing|LEGACY_PRE_FRAMEWORK": 4,
+    "timing|PARTIAL_FRAMEWORK": 1
+  },
+  "files": [
+    {
+      "file": "conditional_bias_temp_summary.json",
+      "topic": "temperature",
+      "status": "TEMPERATURE_ONLY",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "covariance_blend_summary.json",
+      "topic": "model_select",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "dry_window_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": true,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "ensemble_18m_summary.json",
+      "topic": "ensemble_cal",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "ensemble_31m_subsets_summary.json",
+      "topic": "ensemble_cal",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": "PR #119 random-subset variance mis-interpreted as significance test; retracted by PR #129\u2192#134",
+      "fully_replaced_by": null
+    },
+    {
+      "file": "ensemble_31m_summary.json",
+      "topic": "ensemble_cal",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "ensemble_size_bootstrap_summary.json",
+      "topic": "ensemble_cal",
+      "status": "FRAMEWORK_ADOPTED",
+      "signals": {
+        "has_integrity_report": true,
+        "has_ci_lo_hi": true,
+        "has_bootstrap_frac_a_better": true,
+        "has_p_a_better_legacy": false,
+        "has_block_days": true,
+        "has_block_len_rows": false,
+        "has_n_days": true,
+        "has_n_samples": true,
+        "has_point_diff": true,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": "PR #129 claims (row-block bootstrap) retracted by PR #134",
+      "fully_replaced_by": null
+    },
+    {
+      "file": "ensemble_vs_csg_summary.json",
+      "topic": "ensemble_cal",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "gefs_mean_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "gefs_members_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "gefs_multilead_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "heavy_precip_summary.json",
+      "topic": "heavy_precip",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "heavy_precip_v2_summary.json",
+      "topic": "heavy_precip",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": true,
+        "has_n_samples": false,
+        "has_point_diff": true,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "hrrr_enhanced_gefs_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "hrrr_weight_sweep_summary.json",
+      "topic": "model_select",
+      "status": "FULLY_REPLACED",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": true,
+        "has_bootstrap_frac_a_better": true,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": true,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": "PR #131 50% weight claim retracted by PR #133 (v2)",
+      "fully_replaced_by": "hrrr_weight_sweep_v2_summary.json (PR #133)"
+    },
+    {
+      "file": "hrrr_weight_sweep_v2_summary.json",
+      "topic": "model_select",
+      "status": "FRAMEWORK_ADOPTED",
+      "signals": {
+        "has_integrity_report": true,
+        "has_ci_lo_hi": true,
+        "has_bootstrap_frac_a_better": true,
+        "has_p_a_better_legacy": false,
+        "has_block_days": true,
+        "has_block_len_rows": false,
+        "has_n_days": true,
+        "has_n_samples": true,
+        "has_point_diff": true,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "iem_vs_openmeteo_summary.json",
+      "topic": "iem_qc",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "isotonic_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "lead_aware_blend_summary.json",
+      "topic": "model_select",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "matched_temp_nbm_summary.json",
+      "topic": "temperature",
+      "status": "TEMPERATURE_ONLY",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": true,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "model_disagreement_summary.json",
+      "topic": "disagreement",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "multilead_precip_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "multimodel_precip_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "multistation_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "nbm_pop_summary.json",
+      "topic": "ensemble_cal",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "nbm_temperature_summary.json",
+      "topic": "temperature",
+      "status": "TEMPERATURE_ONLY",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "persistence_nowcast_summary.json",
+      "topic": "timing",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "pooled_two_stage_summary.json",
+      "topic": "ensemble_cal",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "precip_atmo_summary.json",
+      "topic": "atmo_uncert",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "precip_confidence_summary.json",
+      "topic": "atmo_uncert",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "precip_event_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "precip_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "radar_hrrr_blend_summary.json",
+      "topic": "timing",
+      "status": "PARTIAL_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": true,
+        "has_bootstrap_frac_a_better": true,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": true,
+        "has_n_samples": false,
+        "has_point_diff": true,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": "PR #130 blend-vs-HRRR 180min significance retracted by PR #134",
+      "fully_replaced_by": null
+    },
+    {
+      "file": "regime_selector_summary.json",
+      "topic": "model_select",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "seasonal_bias_summary.json",
+      "topic": "temperature",
+      "status": "TEMPERATURE_ONLY",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "significant_events_summary.json",
+      "topic": "coverage",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "snowfall_summary.json",
+      "topic": "snowfall",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "stage1_nbm_blend_summary.json",
+      "topic": "ensemble_cal",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "storm_type_summary.json",
+      "topic": "other",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "temp_lead_dependence_summary.json",
+      "topic": "temperature",
+      "status": "TEMPERATURE_ONLY",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "timing_bias_summary.json",
+      "topic": "timing",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "timing_correction_iem_summary.json",
+      "topic": "timing",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "timing_vs_atmo_summary.json",
+      "topic": "timing",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "two_stage_summary.json",
+      "topic": "ensemble_cal",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "v4b_regime_summary.json",
+      "topic": "model_select",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "v4d_rigor_summary.json",
+      "topic": "temperature",
+      "status": "TEMPERATURE_ONLY",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": true,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    },
+    {
+      "file": "weighting_predictors_summary.json",
+      "topic": "model_select",
+      "status": "LEGACY_PRE_FRAMEWORK",
+      "signals": {
+        "has_integrity_report": false,
+        "has_ci_lo_hi": false,
+        "has_bootstrap_frac_a_better": false,
+        "has_p_a_better_legacy": false,
+        "has_block_days": false,
+        "has_block_len_rows": false,
+        "has_n_days": false,
+        "has_n_samples": false,
+        "has_point_diff": false,
+        "has_source_inits": false
+      },
+      "retracted_prior_claim": null,
+      "fully_replaced_by": null
+    }
+  ]
+}
