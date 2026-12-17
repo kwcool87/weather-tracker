@@ -1,0 +1,97 @@
+{
+  "horizons_h": [
+    1,
+    2,
+    4,
+    6,
+    8,
+    12
+  ],
+  "algorithm_version": "op_win_hrrr_cal_v1",
+  "dry_threshold_in": 0.01,
+  "features": [
+    "p_dry_hrrr",
+    "log_hrrr_precip"
+  ],
+  "trained_from": "backtest/operating_windows_v2.py build_samples() TRAIN partition",
+  "per_horizon": {
+    "1h": {
+      "n_train": 382,
+      "feature_names": [
+        "p_dry_hrrr",
+        "log_hrrr_precip"
+      ],
+      "weights": [
+        0.08630254952119588,
+        -0.4545614678038106
+      ],
+      "bias": 0.18381112957337736,
+      "notes": "HRRR_cal (PR #152): calibrated P(dry over next N hours)"
+    },
+    "2h": {
+      "n_train": 382,
+      "feature_names": [
+        "p_dry_hrrr",
+        "log_hrrr_precip"
+      ],
+      "weights": [
+        0.053866274050970143,
+        -0.4272321056977414
+      ],
+      "bias": 0.05386579893679451,
+      "notes": "HRRR_cal (PR #152): calibrated P(dry over next N hours)"
+    },
+    "4h": {
+      "n_train": 380,
+      "feature_names": [
+        "p_dry_hrrr",
+        "log_hrrr_precip"
+      ],
+      "weights": [
+        0.06518468035826304,
+        -0.46586895782633886
+      ],
+      "bias": -0.30501298768063534,
+      "notes": "HRRR_cal (PR #152): calibrated P(dry over next N hours)"
+    },
+    "6h": {
+      "n_train": 378,
+      "feature_names": [
+        "p_dry_hrrr",
+        "log_hrrr_precip"
+      ],
+      "weights": [
+        0.02545844664405745,
+        -0.43174383034125574
+      ],
+      "bias": -0.40724349744917876,
+      "notes": "HRRR_cal (PR #152): calibrated P(dry over next N hours)"
+    },
+    "8h": {
+      "n_train": 378,
+      "feature_names": [
+        "p_dry_hrrr",
+        "log_hrrr_precip"
+      ],
+      "weights": [
+        0.06870026588714949,
+        -0.4192245036771932
+      ],
+      "bias": -0.5683886653537645,
+      "notes": "HRRR_cal (PR #152): calibrated P(dry over next N hours)"
+    },
+    "12h": {
+      "n_train": 373,
+      "feature_names": [
+        "p_dry_hrrr",
+        "log_hrrr_precip"
+      ],
+      "weights": [
+        0.09293582860430605,
+        -0.4718900849809392
+      ],
+      "bias": -1.005051946828392,
+      "notes": "HRRR_cal (PR #152): calibrated P(dry over next N hours)"
+    }
+  }
+}
