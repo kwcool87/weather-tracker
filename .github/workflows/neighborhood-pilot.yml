@@ -59,10 +59,10 @@ jobs:
           RADII:      ${{ inputs.radii }}
         run: |
           python - <<'PY'
-          import json, os
+          import json, os, math
           from datetime import datetime, timedelta, timezone
           from pathlib import Path
-          from statistics import mean
+          from statistics import mean, median, pstdev
           from backtest.neighborhood_probability import (
               _load_iem_hourly, _accumulate_gauge, STATION_LATLON,
           )
@@ -76,11 +76,63 @@ jobs:
           from zoneinfo import ZoneInfo
           ET = ZoneInfo("America/Indiana/Indianapolis")
 
+          # Significant-precip threshold (inches/day) used for the
+          # "distance to nearest significant cell" and storm-displacement
+          # features. 0.10" is the operational "measurable light rain"
+          # cutoff; 0.50" the heavy threshold.
+          SIG_THR_IN = 0.10
+          HEAVY_THR_IN = 0.50
+
           obs = _load_iem_hourly(station)
           if not obs:
               print(f"[pilot] no IEM gauge for {station}")
               exit(0)
           lat, lon = STATION_LATLON[station]
+
+          def _dist_to_nearest_above(cells_with_coords, threshold):
+              """Haversine-approx great-circle distance (km) from station
+              to nearest grid cell whose value >= threshold. None if no
+              cell exceeds."""
+              best = None
+              for c in cells_with_coords:
+                  if c["value_in"] < threshold: continue
+                  d = c["distance_km"]
+                  if best is None or d < best:
+                      best = d
+              return best
+
+          def _bearing_deg(cells_with_coords, threshold):
+              """Mean bearing (°, 0=N) to cells >= threshold, weighted by
+              their value. None if no cell exceeds."""
+              xs, ys, total_w = 0.0, 0.0, 0.0
+              lat_r = math.radians(lat)
+              for c in cells_with_coords:
+                  if c["value_in"] < threshold: continue
+                  dlat = math.radians(c["grid_lat"] - lat)
+                  dlon = math.radians(c["grid_lon"] - lon) * math.cos(lat_r)
+                  w = c["value_in"]
+                  # convert (dlat, dlon) → bearing angle
+                  theta = math.atan2(dlon, dlat)   # 0 = N, +pi/2 = E
+                  xs += w * math.sin(theta)
+                  ys += w * math.cos(theta)
+                  total_w += w
+              if total_w == 0: return None
+              bearing_r = math.atan2(xs, ys)
+              return round((math.degrees(bearing_r) + 360) % 360, 1)
+
+          def _footprint_frac(cells, threshold):
+              """Fraction of cells in neighborhood exceeding threshold."""
+              if not cells: return 0.0
+              return sum(1 for v in cells if v >= threshold) / len(cells)
+
+          def _distance_weighted_mean(cells_with_coords, decay_km=10):
+              """Inverse-exp-distance-weighted mean, favouring nearby cells."""
+              total_w = 0.0; wsum = 0.0
+              for c in cells_with_coords:
+                  w = math.exp(-c["distance_km"] / decay_km)
+                  wsum += w * c["value_in"]
+                  total_w += w
+              return wsum / total_w if total_w else 0.0
 
           OUT = Path("backtest/neighborhood_pilot_results.jsonl")
           OUT.parent.mkdir(parents=True, exist_ok=True)
@@ -108,7 +160,13 @@ jobs:
                       except Exception as e:
                           print(f"  R={R}km: fetch error: {e}")
                           continue
-                      cells_in = [p["value"] * MM_TO_IN for p in res["points"]]
+                      cells_with_coords = [
+                          {"grid_lat": p["grid_lat"], "grid_lon": p["grid_lon"],
+                            "distance_km": p["distance_km"],
+                            "value_in": p["value"] * MM_TO_IN}
+                          for p in res["points"]
+                      ]
+                      cells_in = [c["value_in"] for c in cells_with_coords]
                       row = {
                           "station":      station,
                           "init_utc":     init_utc.isoformat(),
@@ -118,17 +176,25 @@ jobs:
                           "observed_in":  obs_sum,
                           "nearest_in":   round(cells_in[0], 4) if cells_in else None,
                           "mean_in":      round(mean(cells_in), 4) if cells_in else None,
+                          "median_in":    round(median(cells_in), 4) if cells_in else None,
                           "max_in":       round(max(cells_in), 4) if cells_in else None,
-                          "p_above_0_10": round(sum(1 for v in cells_in if v >= 0.10)/len(cells_in), 4) if cells_in else None,
-                          "p_above_0_25": round(sum(1 for v in cells_in if v >= 0.25)/len(cells_in), 4) if cells_in else None,
-                          "p_above_0_50": round(sum(1 for v in cells_in if v >= 0.50)/len(cells_in), 4) if cells_in else None,
-                          "p_above_1_00": round(sum(1 for v in cells_in if v >= 1.00)/len(cells_in), 4) if cells_in else None,
+                          "stdev_in":     round(pstdev(cells_in), 4) if len(cells_in) > 1 else 0.0,
+                          "distwt_mean_in": round(_distance_weighted_mean(cells_with_coords), 4) if cells_with_coords else None,
+                          "dist_to_sig_km": _dist_to_nearest_above(cells_with_coords, SIG_THR_IN),
+                          "dist_to_heavy_km": _dist_to_nearest_above(cells_with_coords, HEAVY_THR_IN),
+                          "bearing_to_sig_deg": _bearing_deg(cells_with_coords, SIG_THR_IN),
+                          "footprint_frac_0_10": round(_footprint_frac(cells_in, 0.10), 4),
+                          "footprint_frac_0_50": round(_footprint_frac(cells_in, 0.50), 4),
+                          "p_above_0_10": round(_footprint_frac(cells_in, 0.10), 4),
+                          "p_above_0_25": round(_footprint_frac(cells_in, 0.25), 4),
+                          "p_above_0_50": round(_footprint_frac(cells_in, 0.50), 4),
+                          "p_above_1_00": round(_footprint_frac(cells_in, 1.00), 4),
                       }
                       fp.write(json.dumps(row) + "\n")
-                      print(f"  R={R:3}km: n={res['n_points']}  "
-                            f"nearest={row['nearest_in']}  "
-                            f"mean={row['mean_in']}  "
-                            f"max={row['max_in']}  "
+                      print(f"  R={R:3}km n={res['n_points']:4}  nearest={row['nearest_in']}  "
+                            f"mean={row['mean_in']}  max={row['max_in']}  "
+                            f"stdev={row['stdev_in']}  dist_sig={row['dist_to_sig_km']}  "
+                            f"bearing={row['bearing_to_sig_deg']}  "
                             f"P>=.10={row['p_above_0_10']}")
           PY
 
