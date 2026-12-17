@@ -138,13 +138,36 @@ def _event_detection(pairs: list[tuple[float, float]], thr: float) -> dict:
     }
 
 
+WET_EVENT_THRESHOLD_IN = 0.01  # observed >= 0.01 counts as wet event
+
+
 def _score_pairs(pairs: list[tuple[float, float]]) -> dict:
+    """Score forecast/obs pairs with overall AND wet-vs-dry split.
+
+    Directive #6: "Report wet-event and dry-event performance separately."
+    Wet-event = obs >= WET_EVENT_THRESHOLD_IN; dry-event = obs < threshold.
+    """
     valid = [(f, o) for f, o in pairs if f is not None and o is not None]
     if not valid:
         return {"n": 0}
     mae = mean(abs(f - o) for f, o in valid)
     mse = mean((f - o) ** 2 for f, o in valid)
     bias = mean(f - o for f, o in valid)
+
+    wet_pairs = [(f, o) for f, o in valid if o >= WET_EVENT_THRESHOLD_IN]
+    dry_pairs = [(f, o) for f, o in valid if o < WET_EVENT_THRESHOLD_IN]
+
+    def _subset_metrics(subset):
+        if not subset:
+            return {"n": 0}
+        return {
+            "n":      len(subset),
+            "mae_in": round(mean(abs(f - o) for f, o in subset), 4),
+            "bias_in": round(mean(f - o for f, o in subset), 4),
+            "mean_obs_in": round(mean(o for _, o in subset), 4),
+            "mean_fcst_in": round(mean(f for f, _ in subset), 4),
+        }
+
     return {
         "n": len(valid),
         "mae_in": round(mae, 3),
@@ -152,6 +175,8 @@ def _score_pairs(pairs: list[tuple[float, float]]) -> dict:
         "bias_in": round(bias, 3),
         "event_scores": [_event_detection(valid, t)
                           for t in EVENT_THRESHOLDS_IN],
+        "wet_events":   _subset_metrics(wet_pairs),
+        "dry_events":   _subset_metrics(dry_pairs),
     }
 
 
@@ -425,11 +450,19 @@ def main():
         print("  (no prospective forecasts have been eligible AND had "
               "matching daily actuals yet)")
     print(f"\n### EXTERNAL BENCHMARKS (live tracker) ###")
+    print(f"    (wet = obs >= {WET_EVENT_THRESHOLD_IN} in; dry = obs < threshold)")
     for src, by_lead in sc["external_benchmarks"].items():
         fam = BENCHMARK_FAMILY.get(src, "?")
         print(f"  {src} ({fam}):")
         for lead, s in sorted(by_lead.items()):
-            print(f"    {lead}: n={s['n']}, MAE={s.get('mae_in')} in")
+            w = s.get("wet_events", {})
+            d = s.get("dry_events", {})
+            line = f"    {lead}: n={s['n']}, MAE={s.get('mae_in')}"
+            if w.get("n"):
+                line += f"  wet(n={w['n']} MAE={w.get('mae_in')})"
+            if d.get("n"):
+                line += f"  dry(n={d['n']} MAE={d.get('mae_in')})"
+            print(line)
 
 
 if __name__ == "__main__":
