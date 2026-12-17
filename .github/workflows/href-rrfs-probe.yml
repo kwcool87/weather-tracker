@@ -1,0 +1,48 @@
+name: HREF / RRFS S3 Probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install
+        run: pip install boto3
+      - name: Probe buckets
+        continue-on-error: true
+        run: python -m backtest.href_rrfs_probe
+      - name: Commit probe
+        run: |
+          git config --local user.email "weather-bot@users.noreply.github.com"
+          git config --local user.name "Weather Bot"
+          # Stage the probe file BEFORE any git reset so we can restore
+          cp backtest/href_rrfs_probe.json /tmp/probe.json 2>/dev/null || true
+          for attempt in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            mkdir -p backtest
+            if [ -f /tmp/probe.json ]; then
+              cp /tmp/probe.json backtest/href_rrfs_probe.json
+            fi
+            git add backtest/href_rrfs_probe.json || true
+            if git diff --staged --quiet; then
+              echo "No probe to commit."
+              exit 0
+            fi
+            git commit -m "🔎 HREF/RRFS S3 probe"
+            if git push; then
+              exit 0
+            fi
+            sleep $((attempt * 5))
+          done
+          echo "FATAL: probe not committed."
+          exit 1
