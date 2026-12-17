@@ -1,0 +1,272 @@
+{
+  "radius_km": 50,
+  "l2": 0.1,
+  "n_train": 225,
+  "n_dev": 119,
+  "thresholds": {
+    "0.1": {
+      "point_only": {
+        "baseline_brier": 0.08108,
+        "experimental_brier": 0.08108,
+        "absolute_delta": 0.0,
+        "relative_pct_improvement": 0.0,
+        "ci_abs_delta_95_lo": null,
+        "ci_abs_delta_95_hi": null,
+        "ci_excludes_zero": false
+      },
+      "point_plus_fractions": {
+        "baseline_brier": 0.08108,
+        "experimental_brier": 0.06675,
+        "absolute_delta": 0.01433,
+        "relative_pct_improvement": 17.68,
+        "ci_abs_delta_95_lo": 0.00209,
+        "ci_abs_delta_95_hi": 0.02784,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.01433,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_distance": {
+        "baseline_brier": 0.08108,
+        "experimental_brier": 0.07912,
+        "absolute_delta": 0.00197,
+        "relative_pct_improvement": 2.42,
+        "ci_abs_delta_95_lo": -0.00848,
+        "ci_abs_delta_95_hi": 0.01059,
+        "ci_excludes_zero": false,
+        "bootstrap_point_diff": 0.00197,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_variability": {
+        "baseline_brier": 0.08108,
+        "experimental_brier": 0.09135,
+        "absolute_delta": -0.01027,
+        "relative_pct_improvement": -12.67,
+        "ci_abs_delta_95_lo": -0.01989,
+        "ci_abs_delta_95_hi": -0.00258,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": -0.01027,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_footprint": {
+        "baseline_brier": 0.08108,
+        "experimental_brier": 0.06762,
+        "absolute_delta": 0.01346,
+        "relative_pct_improvement": 16.6,
+        "ci_abs_delta_95_lo": 0.00135,
+        "ci_abs_delta_95_hi": 0.02599,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.01346,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "combined": {
+        "baseline_brier": 0.08108,
+        "experimental_brier": 0.06978,
+        "absolute_delta": 0.0113,
+        "relative_pct_improvement": 13.94,
+        "ci_abs_delta_95_lo": -0.0034,
+        "ci_abs_delta_95_hi": 0.02419,
+        "ci_excludes_zero": false,
+        "bootstrap_point_diff": 0.0113,
+        "bootstrap_frac_a_lower": 0.0
+      }
+    },
+    "0.25": {
+      "point_only": {
+        "baseline_brier": 0.06567,
+        "experimental_brier": 0.06567,
+        "absolute_delta": 0.0,
+        "relative_pct_improvement": 0.0,
+        "ci_abs_delta_95_lo": null,
+        "ci_abs_delta_95_hi": null,
+        "ci_excludes_zero": false
+      },
+      "point_plus_fractions": {
+        "baseline_brier": 0.06567,
+        "experimental_brier": 0.04853,
+        "absolute_delta": 0.01714,
+        "relative_pct_improvement": 26.1,
+        "ci_abs_delta_95_lo": 0.00501,
+        "ci_abs_delta_95_hi": 0.03108,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.01714,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_distance": {
+        "baseline_brier": 0.06567,
+        "experimental_brier": 0.05721,
+        "absolute_delta": 0.00845,
+        "relative_pct_improvement": 12.88,
+        "ci_abs_delta_95_lo": 0.0022,
+        "ci_abs_delta_95_hi": 0.01514,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.00845,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_variability": {
+        "baseline_brier": 0.06567,
+        "experimental_brier": 0.07449,
+        "absolute_delta": -0.00882,
+        "relative_pct_improvement": -13.43,
+        "ci_abs_delta_95_lo": -0.02083,
+        "ci_abs_delta_95_hi": -0.00025,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": -0.00882,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_footprint": {
+        "baseline_brier": 0.06567,
+        "experimental_brier": 0.04682,
+        "absolute_delta": 0.01885,
+        "relative_pct_improvement": 28.7,
+        "ci_abs_delta_95_lo": 0.00566,
+        "ci_abs_delta_95_hi": 0.03689,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.01885,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "combined": {
+        "baseline_brier": 0.06567,
+        "experimental_brier": 0.0499,
+        "absolute_delta": 0.01577,
+        "relative_pct_improvement": 24.01,
+        "ci_abs_delta_95_lo": 0.00386,
+        "ci_abs_delta_95_hi": 0.03093,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.01577,
+        "bootstrap_frac_a_lower": 0.0
+      }
+    },
+    "0.5": {
+      "point_only": {
+        "baseline_brier": 0.03908,
+        "experimental_brier": 0.03908,
+        "absolute_delta": 0.0,
+        "relative_pct_improvement": 0.0,
+        "ci_abs_delta_95_lo": null,
+        "ci_abs_delta_95_hi": null,
+        "ci_excludes_zero": false
+      },
+      "point_plus_fractions": {
+        "baseline_brier": 0.03908,
+        "experimental_brier": 0.01965,
+        "absolute_delta": 0.01943,
+        "relative_pct_improvement": 49.71,
+        "ci_abs_delta_95_lo": 0.00139,
+        "ci_abs_delta_95_hi": 0.04306,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.01943,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_distance": {
+        "baseline_brier": 0.03908,
+        "experimental_brier": 0.0318,
+        "absolute_delta": 0.00728,
+        "relative_pct_improvement": 18.62,
+        "ci_abs_delta_95_lo": 0.00167,
+        "ci_abs_delta_95_hi": 0.01496,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.00728,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_variability": {
+        "baseline_brier": 0.03908,
+        "experimental_brier": 0.04937,
+        "absolute_delta": -0.01029,
+        "relative_pct_improvement": -26.33,
+        "ci_abs_delta_95_lo": -0.02714,
+        "ci_abs_delta_95_hi": 0.0016,
+        "ci_excludes_zero": false,
+        "bootstrap_point_diff": -0.01029,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_footprint": {
+        "baseline_brier": 0.03908,
+        "experimental_brier": 0.01959,
+        "absolute_delta": 0.01949,
+        "relative_pct_improvement": 49.87,
+        "ci_abs_delta_95_lo": 0.00123,
+        "ci_abs_delta_95_hi": 0.04411,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.01949,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "combined": {
+        "baseline_brier": 0.03908,
+        "experimental_brier": 0.0238,
+        "absolute_delta": 0.01528,
+        "relative_pct_improvement": 39.09,
+        "ci_abs_delta_95_lo": 0.00272,
+        "ci_abs_delta_95_hi": 0.03267,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.01528,
+        "bootstrap_frac_a_lower": 0.0
+      }
+    },
+    "1.0": {
+      "point_only": {
+        "baseline_brier": 0.02889,
+        "experimental_brier": 0.02889,
+        "absolute_delta": 0.0,
+        "relative_pct_improvement": 0.0,
+        "ci_abs_delta_95_lo": null,
+        "ci_abs_delta_95_hi": null,
+        "ci_excludes_zero": false
+      },
+      "point_plus_fractions": {
+        "baseline_brier": 0.02889,
+        "experimental_brier": 0.01805,
+        "absolute_delta": 0.01084,
+        "relative_pct_improvement": 37.53,
+        "ci_abs_delta_95_lo": -0.00171,
+        "ci_abs_delta_95_hi": 0.03114,
+        "ci_excludes_zero": false,
+        "bootstrap_point_diff": 0.01084,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_distance": {
+        "baseline_brier": 0.02889,
+        "experimental_brier": 0.02747,
+        "absolute_delta": 0.00142,
+        "relative_pct_improvement": 4.91,
+        "ci_abs_delta_95_lo": 0.00015,
+        "ci_abs_delta_95_hi": 0.00305,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.00142,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_variability": {
+        "baseline_brier": 0.02889,
+        "experimental_brier": 0.0313,
+        "absolute_delta": -0.00241,
+        "relative_pct_improvement": -8.34,
+        "ci_abs_delta_95_lo": -0.00602,
+        "ci_abs_delta_95_hi": 0.00017,
+        "ci_excludes_zero": false,
+        "bootstrap_point_diff": -0.00241,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "point_plus_footprint": {
+        "baseline_brier": 0.02889,
+        "experimental_brier": 0.02299,
+        "absolute_delta": 0.0059,
+        "relative_pct_improvement": 20.41,
+        "ci_abs_delta_95_lo": 0.00016,
+        "ci_abs_delta_95_hi": 0.01356,
+        "ci_excludes_zero": true,
+        "bootstrap_point_diff": 0.0059,
+        "bootstrap_frac_a_lower": 0.0
+      },
+      "combined": {
+        "baseline_brier": 0.02889,
+        "experimental_brier": 0.01851,
+        "absolute_delta": 0.01038,
+        "relative_pct_improvement": 35.94,
+        "ci_abs_delta_95_lo": -0.00202,
+        "ci_abs_delta_95_hi": 0.02842,
+        "ci_excludes_zero": false,
+        "bootstrap_point_diff": 0.01038,
+        "bootstrap_frac_a_lower": 0.0
+      }
+    }
+  }
+}
