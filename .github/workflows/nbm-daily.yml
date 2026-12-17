@@ -1,0 +1,75 @@
+name: NBM Daily Acquisition
+
+# Daily NBM precipitation acquisition. Writes backtest/data/nbm/*.jsonl.
+# Addresses directive #2 (live NBM benchmark).
+#
+# Cadence: NBM publishes hourly; the 12Z cycle is usually the "reference"
+# daily issue. Run this 06:00 UTC daily to grab the previous day's 12Z
+# cycle (so run-date lag = 1 day; cycle fully published).
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+    inputs:
+      run_date:
+        description: 'NBM run date (YYYY-MM-DD). Blank → yesterday.'
+        required: false
+        default: ''
+
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libeccodes-dev
+          pip install -r requirements.txt
+
+      - name: Determine run date
+        id: date
+        run: |
+          D='${{ inputs.run_date }}'
+          if [ -z "$D" ]; then D=$(date -u -d 'yesterday' +%Y-%m-%d); fi
+          echo "run_date=$D" >> $GITHUB_OUTPUT
+          echo "Using run_date=$D"
+
+      - name: Acquire NBM precipitation
+        run: |
+          python -m backtest.acquire \
+            --start ${{ steps.date.outputs.run_date }} \
+            --end   ${{ steps.date.outputs.run_date }} \
+            --models nbm \
+            --cycles 12 \
+            --vars APCP_srf
+
+      - name: Commit and push
+        if: success()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain backtest/data/nbm)" ]; then
+            git add backtest/data/nbm
+            MSG="NBM daily acquisition: ${{ steps.date.outputs.run_date }}"
+            git commit -m "$MSG"
+            for i in 1 2 3 4; do
+              git pull --rebase origin main && git push origin main && exit 0
+              sleep 5
+            done
+            exit 1
+          else
+            echo "no new NBM data"
+          fi

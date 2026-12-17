@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-17T17:59:45.908694+00:00",
+  "generated_at": "2026-12-17T18:20:18.765590+00:00",
   "scope": "prospective_only",
   "separation_from_backtest": "This scorecard reads only data/prospective_forecasts.jsonl, which contains forecasts whose valid_start_utc > issuance_utc. It never pulls backtest/data/*/*.jsonl. For historical backtests see backtest/precip_scorecard.py.",
   "prospective_archive_audit": {
@@ -13,7 +13,7 @@
     }
   },
   "verification_eligibility": {
-    "as_of": "2026-12-17T17:59:45.908694+00:00",
+    "as_of": "2026-12-17T18:20:18.765590+00:00",
     "by_bucket": {
       "sub_daily_not_scored": 92,
       "no_station_actuals": 368,
@@ -3702,6 +3702,172 @@
           "mean_fcst_in": 0.0093
         }
       }
+    },
+    "nbm": {
+      "lead_1": {
+        "n": 72,
+        "mae_in": 0.261,
+        "rmse_in": 0.755,
+        "bias_in": 0.19,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 8,
+            "fp": 5,
+            "fn": 11,
+            "tn": 48,
+            "n_events": 19,
+            "n_predicted": 13,
+            "pod": 0.421,
+            "far": 0.385,
+            "csi": 0.333
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 7,
+            "fp": 6,
+            "fn": 6,
+            "tn": 53,
+            "n_events": 13,
+            "n_predicted": 13,
+            "pod": 0.538,
+            "far": 0.462,
+            "csi": 0.368
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 5,
+            "fp": 5,
+            "fn": 4,
+            "tn": 58,
+            "n_events": 9,
+            "n_predicted": 10,
+            "pod": 0.556,
+            "far": 0.5,
+            "csi": 0.357
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 5,
+            "fp": 3,
+            "fn": 3,
+            "tn": 61,
+            "n_events": 8,
+            "n_predicted": 8,
+            "pod": 0.625,
+            "far": 0.375,
+            "csi": 0.455
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 2,
+            "fp": 4,
+            "fn": 0,
+            "tn": 66,
+            "n_events": 2,
+            "n_predicted": 6,
+            "pod": 1.0,
+            "far": 0.667,
+            "csi": 0.333
+          }
+        ],
+        "wet_events": {
+          "n": 19,
+          "mae_in": 0.8365,
+          "bias_in": 0.5683,
+          "mean_obs_in": 0.3932,
+          "mean_fcst_in": 0.9615
+        },
+        "dry_events": {
+          "n": 53,
+          "mae_in": 0.055,
+          "bias_in": 0.055,
+          "mean_obs_in": 0.0,
+          "mean_fcst_in": 0.055
+        }
+      },
+      "lead_0": {
+        "n": 72,
+        "mae_in": 0.194,
+        "rmse_in": 0.502,
+        "bias_in": 0.142,
+        "event_scores": [
+          {
+            "threshold_in": 0.01,
+            "tp": 14,
+            "fp": 23,
+            "fn": 4,
+            "tn": 31,
+            "n_events": 18,
+            "n_predicted": 37,
+            "pod": 0.778,
+            "far": 0.622,
+            "csi": 0.341
+          },
+          {
+            "threshold_in": 0.1,
+            "tp": 8,
+            "fp": 13,
+            "fn": 4,
+            "tn": 47,
+            "n_events": 12,
+            "n_predicted": 21,
+            "pod": 0.667,
+            "far": 0.619,
+            "csi": 0.32
+          },
+          {
+            "threshold_in": 0.25,
+            "tp": 6,
+            "fp": 8,
+            "fn": 2,
+            "tn": 56,
+            "n_events": 8,
+            "n_predicted": 14,
+            "pod": 0.75,
+            "far": 0.571,
+            "csi": 0.375
+          },
+          {
+            "threshold_in": 0.5,
+            "tp": 4,
+            "fp": 3,
+            "fn": 3,
+            "tn": 62,
+            "n_events": 7,
+            "n_predicted": 7,
+            "pod": 0.571,
+            "far": 0.429,
+            "csi": 0.4
+          },
+          {
+            "threshold_in": 1.0,
+            "tp": 2,
+            "fp": 4,
+            "fn": 0,
+            "tn": 66,
+            "n_events": 2,
+            "n_predicted": 6,
+            "pod": 1.0,
+            "far": 0.667,
+            "csi": 0.333
+          }
+        ],
+        "wet_events": {
+          "n": 18,
+          "mae_in": 0.5555,
+          "bias_in": 0.3512,
+          "mean_obs_in": 0.375,
+          "mean_fcst_in": 0.7262
+        },
+        "dry_events": {
+          "n": 54,
+          "mae_in": 0.0729,
+          "bias_in": 0.0729,
+          "mean_obs_in": 0.0,
+          "mean_fcst_in": 0.0729
+        }
+      }
     }
   },
   "benchmark_family_tags": {
@@ -3710,7 +3876,8 @@
     "om_gfs": "wrapped_numerical",
     "om_ecmwf": "wrapped_numerical",
     "om_icon": "wrapped_numerical",
-    "hrrr": "numerical_direct"
+    "hrrr": "numerical_direct",
+    "nbm": "external_authoritative"
   },
   "notes": [
     "Only FTCY has live daily actuals cross-referenced here.",

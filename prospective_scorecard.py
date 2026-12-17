@@ -36,7 +36,7 @@ from __future__ import annotations
 
 import json
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from statistics import mean
 from zoneinfo import ZoneInfo
@@ -53,7 +53,7 @@ OUT_JSON            = ROOT / "data" / "prospective_scorecard.json"
 EVENT_THRESHOLDS_IN = (0.01, 0.10, 0.25, 0.50, 1.00)
 
 # Live benchmarks to compare against
-BENCHMARK_SOURCES = ("bam", "nws", "om_gfs", "om_ecmwf", "om_icon", "hrrr")
+BENCHMARK_SOURCES = ("bam", "nws", "om_gfs", "om_ecmwf", "om_icon", "hrrr", "nbm")
 # Classify each benchmark (our independent HRRR is a numerical input,
 # but its live-fetched version is a benchmark)
 BENCHMARK_FAMILY = {
@@ -63,6 +63,7 @@ BENCHMARK_FAMILY = {
     "om_ecmwf": "wrapped_numerical",
     "om_icon": "wrapped_numerical",
     "hrrr":    "numerical_direct",
+    "nbm":     "external_authoritative",
 }
 
 
@@ -261,7 +262,65 @@ def score_benchmarks_by_horizon() -> dict:
         scored = _score_pairs(pairs)
         if scored["n"] > 0:
             out.setdefault(src, {})[f"lead_{lead}"] = scored
+
+    # NBM is not in data/forecasts.json — pull from the backtest archive
+    # (populated daily by .github/workflows/nbm-daily.yml).
+    nbm_pairs = _nbm_pairs_by_lead(actuals)
+    for lead, pairs in nbm_pairs.items():
+        scored = _score_pairs(pairs)
+        if scored["n"] > 0:
+            out.setdefault("nbm", {})[f"lead_{lead}"] = scored
     return out
+
+
+def _nbm_pairs_by_lead(actuals: dict) -> dict:
+    """Return {lead_days: [(fcst_in, obs_in), ...]} from the NBM backtest
+    archive. NBM APCP cumulative at (init, fxx=24*(lead+1)) is the lead-
+    day total; we use FTCY station (same as the rest of the scorecard
+    for cross-reference against actuals.json).
+    """
+    nbm_dir = ROOT / "backtest" / "data" / "nbm"
+    if not nbm_dir.exists():
+        return {}
+    MM_TO_IN = 0.0393700787
+    by_lead: dict[int, list[tuple]] = defaultdict(list)
+    for p in nbm_dir.glob("*.jsonl"):
+        for line in p.read_text().splitlines():
+            if not line.strip():
+                continue
+            try:
+                r = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if r.get("variable") != "APCP_srf":
+                continue
+            if r.get("station_id") != "FTCY":
+                continue
+            init_iso = r.get("init_datetime")
+            fxx = r.get("fxx")
+            val = r.get("value")
+            if init_iso is None or fxx is None or val is None:
+                continue
+            fxx = int(fxx)
+            # Daily buckets of 24h: lead 0 ~ fxx in (0,24], lead 1 ~ (24,48]
+            if fxx % 24 != 0 or fxx == 0:
+                continue
+            lead = fxx // 24 - 1
+            # Target date = init_date + lead_days (local day)
+            try:
+                init_dt = datetime.fromisoformat(init_iso)
+            except ValueError:
+                continue
+            target = (init_dt.date() + timedelta(days=lead)).isoformat()
+            if target not in actuals:
+                continue
+            obs = actuals[target].get("precip_amount") if isinstance(
+                actuals.get(target), dict) else None
+            if obs is None:
+                continue
+            fcst_in = max(0.0, float(val)) * MM_TO_IN
+            by_lead[lead].append((fcst_in, float(obs)))
+    return by_lead
 
 
 def _load_classified() -> dict[tuple, dict]:

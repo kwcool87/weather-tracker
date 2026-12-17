@@ -22,6 +22,13 @@ def test_bam_is_external_benchmark_never_input():
     assert BENCHMARK_FAMILY["bam"] == "external_commercial"
 
 
+def test_nbm_is_a_benchmark():
+    """NBM was added as an external authoritative benchmark (PR adding
+    live NBM daily acquisition)."""
+    assert "nbm" in BENCHMARK_SOURCES
+    assert "authoritative" in BENCHMARK_FAMILY["nbm"]
+
+
 def test_nws_separated_from_independent():
     """NWS is tracked as benchmark only (directive: enhanced family
     not yet implemented in prospective_forecasts.jsonl)."""
