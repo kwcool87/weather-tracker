@@ -1,0 +1,553 @@
+{
+  "n_samples": 233,
+  "integrity": {
+    "ok": true,
+    "issues": []
+  },
+  "thresholds": {
+    "0.1": {
+      "VAL": {
+        "n": 113,
+        "calibration_coef": {
+          "a": 1.0148,
+          "b": 0.7059
+        },
+        "briers": {
+          "nearest": 0.18834,
+          "cal_hrrr_0_10": 0.10573,
+          "p_above_0_10": 0.08218,
+          "gefs_p_0_10": 0.09883
+        },
+        "bootstraps": {
+          "neigh_vs_cal_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.08218,
+            "metric_b": 0.10573,
+            "point_diff": 0.02355,
+            "ci_lo": 0.00218,
+            "ci_hi": 0.04677,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.987
+          },
+          "cal_point_vs_raw_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.10573,
+            "metric_b": 0.18834,
+            "point_diff": 0.08261,
+            "ci_lo": 0.04082,
+            "ci_hi": 0.12621,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 1.0
+          },
+          "gefs_vs_cal_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.09883,
+            "metric_b": 0.10573,
+            "point_diff": 0.0069,
+            "ci_lo": -0.0378,
+            "ci_hi": 0.05158,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.61
+          },
+          "neigh_vs_gefs": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.08218,
+            "metric_b": 0.09883,
+            "point_diff": 0.01665,
+            "ci_lo": -0.02582,
+            "ci_hi": 0.05814,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.796
+          }
+        }
+      },
+      "POOLED": {
+        "n": 233,
+        "calibration_coef": {
+          "a": 1.0148,
+          "b": 0.7059
+        },
+        "briers": {
+          "nearest": 0.13195,
+          "cal_hrrr_0_10": 0.07762,
+          "p_above_0_10": 0.06171,
+          "gefs_p_0_10": 0.06671
+        },
+        "bootstraps": {
+          "neigh_vs_cal_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.06171,
+            "metric_b": 0.07762,
+            "point_diff": 0.01591,
+            "ci_lo": 0.00176,
+            "ci_hi": 0.03159,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.981
+          },
+          "cal_point_vs_raw_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.07762,
+            "metric_b": 0.13195,
+            "point_diff": 0.05433,
+            "ci_lo": 0.03181,
+            "ci_hi": 0.07979,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 1.0
+          },
+          "gefs_vs_cal_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.06671,
+            "metric_b": 0.07762,
+            "point_diff": 0.0109,
+            "ci_lo": -0.0132,
+            "ci_hi": 0.03518,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.806
+          },
+          "neigh_vs_gefs": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.06171,
+            "metric_b": 0.06671,
+            "point_diff": 0.005,
+            "ci_lo": -0.01931,
+            "ci_hi": 0.02933,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.674
+          }
+        }
+      }
+    },
+    "0.25": {
+      "VAL": {
+        "n": 113,
+        "calibration_coef": {
+          "a": 0.7079,
+          "b": 0.719
+        },
+        "briers": {
+          "nearest": 0.12955,
+          "cal_hrrr_0_25": 0.08594,
+          "p_above_0_25": 0.09911,
+          "gefs_p_0_25": 0.07301
+        },
+        "bootstraps": {
+          "neigh_vs_cal_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.09911,
+            "metric_b": 0.08594,
+            "point_diff": -0.01318,
+            "ci_lo": -0.04259,
+            "ci_hi": 0.01074,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.158
+          },
+          "cal_point_vs_raw_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.08594,
+            "metric_b": 0.12955,
+            "point_diff": 0.04362,
+            "ci_lo": 0.01343,
+            "ci_hi": 0.0805,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.999
+          },
+          "gefs_vs_cal_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.07301,
+            "metric_b": 0.08594,
+            "point_diff": 0.01293,
+            "ci_lo": -0.01816,
+            "ci_hi": 0.0461,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.783
+          },
+          "neigh_vs_gefs": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.09911,
+            "metric_b": 0.07301,
+            "point_diff": -0.02611,
+            "ci_lo": -0.06996,
+            "ci_hi": 0.00895,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.083
+          }
+        }
+      },
+      "POOLED": {
+        "n": 233,
+        "calibration_coef": {
+          "a": 0.7079,
+          "b": 0.719
+        },
+        "briers": {
+          "nearest": 0.09333,
+          "cal_hrrr_0_25": 0.06513,
+          "p_above_0_25": 0.07806,
+          "gefs_p_0_25": 0.05933
+        },
+        "bootstraps": {
+          "neigh_vs_cal_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.07806,
+            "metric_b": 0.06513,
+            "point_diff": -0.01292,
+            "ci_lo": -0.03247,
+            "ci_hi": 0.00257,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.059
+          },
+          "cal_point_vs_raw_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.06513,
+            "metric_b": 0.09333,
+            "point_diff": 0.0282,
+            "ci_lo": 0.0114,
+            "ci_hi": 0.04897,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.999
+          },
+          "gefs_vs_cal_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.05933,
+            "metric_b": 0.06513,
+            "point_diff": 0.0058,
+            "ci_lo": -0.01136,
+            "ci_hi": 0.02282,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.749
+          },
+          "neigh_vs_gefs": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.07806,
+            "metric_b": 0.05933,
+            "point_diff": -0.01873,
+            "ci_lo": -0.04339,
+            "ci_hi": 0.00021,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.026
+          }
+        }
+      }
+    },
+    "0.5": {
+      "VAL": {
+        "n": 113,
+        "calibration_coef": {
+          "a": 0.0799,
+          "b": 0.8784
+        },
+        "briers": {
+          "nearest": 0.09319,
+          "cal_hrrr_0_50": 0.06621,
+          "p_above_0_50": 0.06867,
+          "gefs_p_0_50": 0.06082
+        },
+        "bootstraps": {
+          "neigh_vs_cal_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.06867,
+            "metric_b": 0.06621,
+            "point_diff": -0.00247,
+            "ci_lo": -0.01815,
+            "ci_hi": 0.01376,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.362
+          },
+          "cal_point_vs_raw_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.06621,
+            "metric_b": 0.09319,
+            "point_diff": 0.02699,
+            "ci_lo": -0.00651,
+            "ci_hi": 0.07752,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.928
+          },
+          "gefs_vs_cal_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.06082,
+            "metric_b": 0.06621,
+            "point_diff": 0.00538,
+            "ci_lo": -0.01625,
+            "ci_hi": 0.02695,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.702
+          },
+          "neigh_vs_gefs": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.06867,
+            "metric_b": 0.06082,
+            "point_diff": -0.00785,
+            "ci_lo": -0.03742,
+            "ci_hi": 0.01624,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.318
+          }
+        }
+      },
+      "POOLED": {
+        "n": 233,
+        "calibration_coef": {
+          "a": 0.0799,
+          "b": 0.8784
+        },
+        "briers": {
+          "nearest": 0.05761,
+          "cal_hrrr_0_50": 0.0446,
+          "p_above_0_50": 0.04479,
+          "gefs_p_0_50": 0.04049
+        },
+        "bootstraps": {
+          "neigh_vs_cal_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.04479,
+            "metric_b": 0.0446,
+            "point_diff": -0.00019,
+            "ci_lo": -0.00849,
+            "ci_hi": 0.00795,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.483
+          },
+          "cal_point_vs_raw_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.0446,
+            "metric_b": 0.05761,
+            "point_diff": 0.01302,
+            "ci_lo": -0.00205,
+            "ci_hi": 0.03612,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.945
+          },
+          "gefs_vs_cal_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.04049,
+            "metric_b": 0.0446,
+            "point_diff": 0.00411,
+            "ci_lo": -0.0077,
+            "ci_hi": 0.01545,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.758
+          },
+          "neigh_vs_gefs": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.04479,
+            "metric_b": 0.04049,
+            "point_diff": -0.0043,
+            "ci_lo": -0.01896,
+            "ci_hi": 0.00839,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.277
+          }
+        }
+      }
+    },
+    "1.0": {
+      "VAL": {
+        "n": 113,
+        "calibration_coef": {
+          "a": -0.4924,
+          "b": 1.3781
+        },
+        "briers": {
+          "nearest": 0.06352,
+          "cal_hrrr_1_00": 0.03886,
+          "p_above_1_00": 0.04199,
+          "gefs_p_1_00": 0.07884
+        },
+        "bootstraps": {
+          "neigh_vs_cal_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.04199,
+            "metric_b": 0.03886,
+            "point_diff": -0.00312,
+            "ci_lo": -0.01245,
+            "ci_hi": 0.00537,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.269
+          },
+          "cal_point_vs_raw_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.03886,
+            "metric_b": 0.06352,
+            "point_diff": 0.02466,
+            "ci_lo": -0.00482,
+            "ci_hi": 0.07269,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.931
+          },
+          "gefs_vs_cal_point": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.07884,
+            "metric_b": 0.03886,
+            "point_diff": -0.03998,
+            "ci_lo": -0.07925,
+            "ci_hi": -0.00851,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.004
+          },
+          "neigh_vs_gefs": {
+            "n_samples": 113,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.04199,
+            "metric_b": 0.07884,
+            "point_diff": 0.03686,
+            "ci_lo": 0.00704,
+            "ci_hi": 0.07517,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 1.0
+          }
+        }
+      },
+      "POOLED": {
+        "n": 233,
+        "calibration_coef": {
+          "a": -0.4924,
+          "b": 1.3781
+        },
+        "briers": {
+          "nearest": 0.0334,
+          "cal_hrrr_1_00": 0.01915,
+          "p_above_1_00": 0.02039,
+          "gefs_p_1_00": 0.03831
+        },
+        "bootstraps": {
+          "neigh_vs_cal_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.02039,
+            "metric_b": 0.01915,
+            "point_diff": -0.00123,
+            "ci_lo": -0.00579,
+            "ci_hi": 0.003,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.314
+          },
+          "cal_point_vs_raw_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.01915,
+            "metric_b": 0.0334,
+            "point_diff": 0.01425,
+            "ci_lo": 0.00029,
+            "ci_hi": 0.03603,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.979
+          },
+          "gefs_vs_cal_point": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.03831,
+            "metric_b": 0.01915,
+            "point_diff": -0.01916,
+            "ci_lo": -0.04064,
+            "ci_hi": -0.00407,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.0
+          },
+          "neigh_vs_gefs": {
+            "n_samples": 233,
+            "n_days": 60,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.02039,
+            "metric_b": 0.03831,
+            "point_diff": 0.01792,
+            "ci_lo": 0.00407,
+            "ci_hi": 0.03864,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 1.0
+          }
+        }
+      }
+    }
+  }
+}
