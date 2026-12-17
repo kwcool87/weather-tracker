@@ -67,6 +67,26 @@ def test_score_pairs_mae_and_bias():
     assert abs(s["bias_in"] - 0.167) < 1e-3
 
 
+def test_score_pairs_wet_dry_split():
+    """Observed 0.0 and 0.1 → one dry event, one wet event."""
+    pairs = [(0.05, 0.0), (0.05, 0.1)]
+    s = _score_pairs(pairs)
+    assert s["wet_events"]["n"] == 1
+    assert s["dry_events"]["n"] == 1
+    # wet MAE = |0.05 - 0.1| = 0.05
+    assert abs(s["wet_events"]["mae_in"] - 0.05) < 1e-6
+    # dry MAE = |0.05 - 0.0| = 0.05
+    assert abs(s["dry_events"]["mae_in"] - 0.05) < 1e-6
+
+
+def test_score_pairs_wet_dry_empty_subset():
+    """All observations dry → wet subset is empty (n=0)."""
+    pairs = [(0.001, 0.0), (0.005, 0.0)]
+    s = _score_pairs(pairs)
+    assert s["wet_events"]["n"] == 0
+    assert s["dry_events"]["n"] == 2
+
+
 def test_target_date_from_valid_period_tomorrow():
     """A valid window spanning tomorrow in ET should resolve to that
     local date."""
