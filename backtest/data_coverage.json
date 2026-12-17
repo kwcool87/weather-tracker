@@ -4916,7 +4916,23 @@
       "2026-12": 9
     }
   },
-  "mrms_hourly": {},
+  "mrms_hourly": {
+    "CMH": {
+      "2026-12": 168
+    },
+    "DAY": {
+      "2026-12": 168
+    },
+    "FTCY": {
+      "2026-12": 168
+    },
+    "IND": {
+      "2026-12": 168
+    },
+    "SPI": {
+      "2026-12": 168
+    }
+  },
   "gaps": {
     "precip_variable_missing_by_month": {
       "hrrr": [
@@ -4956,10 +4972,8 @@
         }
       ]
     },
-    "mrms_coverage": "none",
-    "notes": [
-      "MRMS hourly archive is EMPTY. Radar nowcasting (directive #4) requires MRMS or NEXRAD acquisition; otherwise the existing pysteps module runs only on reused forecasts rather than radar."
-    ],
+    "mrms_coverage": "partial",
+    "notes": [],
     "gefs_members_present": [
       "gefs_gec00",
       "gefs_gep01",
