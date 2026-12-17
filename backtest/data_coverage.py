@@ -125,12 +125,78 @@ def coverage_observations_subdir(subdir: str) -> dict:
     return out
 
 
+PRECIP_REQUIRED_VARIABLE = "APCP_srf"
+PRIMARY_MODELS = ("hrrr", "gfs", "gefs_mean")
+EXPECTED_STATIONS = ("CMH", "DAY", "FTCY", "IND", "SPI")
+MIN_IEM_HOURS_PER_MONTH = 600  # ≥ 25 days of ≥ 20 h/day
+
+
+def identify_gaps(models: dict, iem_hourly: dict, om_hourly: dict,
+                    mrms_hourly: dict) -> dict:
+    """Compare acquired coverage to what verification needs.
+
+    Flags (directive #5: "Verify that successful acquisition workflows
+    actually deliver complete, usable datasets. Report available
+    coverage by model, station, variable, forecast initialization,
+    forecast lead and calendar period.")
+    """
+    gaps: dict = {
+        "precip_variable_missing_by_month": {},
+        "stations_missing_by_model_month":  {},
+        "iem_month_sparse":                 {},
+        "mrms_coverage":                    "none" if not mrms_hourly else "partial",
+        "notes":                            [],
+    }
+
+    # 1) Which months are missing APCP_srf for a primary model?
+    for model in PRIMARY_MODELS:
+        model_data = models.get(model, {})
+        for month, info in sorted(model_data.items()):
+            vars_ = set(info.get("variables", []))
+            if PRECIP_REQUIRED_VARIABLE not in vars_:
+                gaps["precip_variable_missing_by_month"].setdefault(model, []).append(month)
+
+    # 2) Which (model, month) is missing a station?
+    for model in PRIMARY_MODELS:
+        model_data = models.get(model, {})
+        for month, info in sorted(model_data.items()):
+            stations_ = set(info.get("stations", []))
+            missing = [s for s in EXPECTED_STATIONS if s not in stations_]
+            if missing:
+                gaps["stations_missing_by_model_month"].setdefault(model, {})[month] = missing
+
+    # 3) Sparse IEM hourly months
+    for station, months in iem_hourly.items():
+        for month, n in months.items():
+            if n < MIN_IEM_HOURS_PER_MONTH:
+                gaps["iem_month_sparse"].setdefault(station, []).append(
+                    {"month": month, "hours": n,
+                      "expected_min": MIN_IEM_HOURS_PER_MONTH})
+
+    # 4) MRMS: directive calls out radar nowcasting dependency
+    if not mrms_hourly:
+        gaps["notes"].append(
+            "MRMS hourly archive is EMPTY. Radar nowcasting (directive #4) "
+            "requires MRMS or NEXRAD acquisition; otherwise the existing "
+            "pysteps module runs only on reused forecasts rather than radar.")
+    # 5) GEFS member coverage
+    gefs_members = sorted(k for k in models.keys()
+                            if k.startswith("gefs_") and k != "gefs_mean")
+    gaps["gefs_members_present"] = gefs_members
+    if len(gefs_members) < 31:
+        gaps["notes"].append(
+            f"GEFS ensemble has {len(gefs_members)} members (expect 31). "
+            "Directive #5: continue full 31-member GEFS acquisition.")
+    return gaps
+
+
 def run():
     models = coverage_models()
     obs_daily = coverage_observations_daily()
     iem_hourly = coverage_observations_subdir("iem_asos_hourly")
     om_hourly = coverage_observations_subdir("hourly")
     mrms_hourly = coverage_observations_subdir("mrms_hourly")
+    gaps = identify_gaps(models, iem_hourly, om_hourly, mrms_hourly)
 
     summary = {
         "models":        models,
@@ -138,6 +204,7 @@ def run():
         "iem_hourly":    iem_hourly,
         "openmeteo_hourly":  om_hourly,
         "mrms_hourly":   mrms_hourly,
+        "gaps":          gaps,
     }
     SUMMARY_PATH.write_text(json.dumps(summary, indent=2, default=list))
 
@@ -178,6 +245,35 @@ def run():
             print(f"  {station}: {s}")
     else:
         print("  (none)")
+
+    print("\n=== GAPS ===")
+    if gaps["precip_variable_missing_by_month"]:
+        print("Precip variable (APCP_srf) MISSING for primary model/month:")
+        for model, months in gaps["precip_variable_missing_by_month"].items():
+            print(f"  {model}: {', '.join(months)}")
+    else:
+        print("Primary models have APCP_srf in every covered month.")
+
+    if gaps["stations_missing_by_model_month"]:
+        print("\nStations missing from (model, month):")
+        for model, months in gaps["stations_missing_by_model_month"].items():
+            for month, missing in months.items():
+                print(f"  {model} {month}: missing {missing}")
+    else:
+        print("All primary (model, month) have all expected stations.")
+
+    if gaps["iem_month_sparse"]:
+        print(f"\nIEM hourly months below {MIN_IEM_HOURS_PER_MONTH}h:")
+        for station, items in gaps["iem_month_sparse"].items():
+            summary = ", ".join(f"{i['month']}={i['hours']}h" for i in items)
+            print(f"  {station}: {summary}")
+
+    print(f"\nGEFS members present ({len(gaps['gefs_members_present'])}/31): "
+           f"{', '.join(gaps['gefs_members_present'][:5])}...")
+    if gaps["notes"]:
+        print("\nNotes:")
+        for n in gaps["notes"]:
+            print(f"  - {n}")
 
 
 if __name__ == "__main__":
