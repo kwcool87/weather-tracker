@@ -61,8 +61,11 @@ BUCKET   = "noaa-mrms-pds"
 # Observed path convention from NOAA documentation:
 #   CONUS/MultiSensor_QPE_01H_Pass2/YYYYMMDD/
 #     MRMS_MultiSensor_QPE_01H_Pass2_00.00_YYYYMMDD-HHMMSS.grib2.gz
+# NOTE: the actual bucket path includes the "_00.00" (surface level
+# suffix) as part of the directory name, NOT just the filename.
+# Verified via mrms_probe listing against s3://noaa-mrms-pds.
 KEY_TEMPLATE = (
-    "CONUS/MultiSensor_QPE_01H_Pass2/{yyyymmdd}/"
+    "CONUS/MultiSensor_QPE_01H_Pass2_00.00/{yyyymmdd}/"
     "MRMS_MultiSensor_QPE_01H_Pass2_00.00_{yyyymmdd}-{hhmmss}.grib2.gz"
 )
 
