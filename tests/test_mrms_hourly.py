@@ -22,7 +22,7 @@ def test_s3_key_for_a_known_hour():
     k = mrms_s3_key(t)
     assert "20261101" in k
     assert "120000" in k
-    assert "CONUS/MultiSensor_QPE_01H_Pass2/" in k
+    assert "CONUS/MultiSensor_QPE_01H_Pass2_00.00/" in k
 
 
 def test_s3_key_always_top_of_hour_hhmmss():
