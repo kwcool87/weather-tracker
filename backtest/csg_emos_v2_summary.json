@@ -1,0 +1,156 @@
+{
+  "n_samples": 890,
+  "coefs": {
+    "a0": -0.2,
+    "a1": 1.3000000000000003,
+    "b0": 0.3,
+    "b1": 1.5000000000000009
+  },
+  "delta": 0.5,
+  "corrections_applied": [
+    "sqrt-transform ensemble mean",
+    "ensemble spread as sigma predictor"
+  ],
+  "deferred_corrections": [
+    "delta co-fit (held fixed at 0.5)",
+    "analytical CRPS (numerical integration retained)"
+  ],
+  "thresholds": {
+    "0.1": {
+      "by_partition": {
+        "DEV_fall2026": {
+          "n": 294,
+          "brier_raw_ens": 0.12075,
+          "brier_csg_v2": 0.10724,
+          "absolute_delta": 0.01352,
+          "relative_pct_improvement": 11.19,
+          "ci_abs_delta_95_lo": -0.00762,
+          "ci_abs_delta_95_hi": 0.03674,
+          "ci_excludes_zero": false
+        },
+        "VAL": {
+          "n": 351,
+          "brier_raw_ens": 0.18816,
+          "brier_csg_v2": 0.16235,
+          "absolute_delta": 0.0258,
+          "relative_pct_improvement": 13.71,
+          "ci_abs_delta_95_lo": 0.00544,
+          "ci_abs_delta_95_hi": 0.04876,
+          "ci_excludes_zero": true
+        },
+        "TRAIN": {
+          "n": 245,
+          "brier_raw_ens": 0.15091,
+          "brier_csg_v2": 0.13787,
+          "absolute_delta": 0.01303,
+          "relative_pct_improvement": 8.64,
+          "ci_abs_delta_95_lo": -0.00793,
+          "ci_abs_delta_95_hi": 0.03772,
+          "ci_excludes_zero": false
+        }
+      }
+    },
+    "0.25": {
+      "by_partition": {
+        "DEV_fall2026": {
+          "n": 294,
+          "brier_raw_ens": 0.09375,
+          "brier_csg_v2": 0.07809,
+          "absolute_delta": 0.01567,
+          "relative_pct_improvement": 16.71,
+          "ci_abs_delta_95_lo": -0.00024,
+          "ci_abs_delta_95_hi": 0.03359,
+          "ci_excludes_zero": false
+        },
+        "VAL": {
+          "n": 351,
+          "brier_raw_ens": 0.13657,
+          "brier_csg_v2": 0.12176,
+          "absolute_delta": 0.01482,
+          "relative_pct_improvement": 10.85,
+          "ci_abs_delta_95_lo": -0.00094,
+          "ci_abs_delta_95_hi": 0.03201,
+          "ci_excludes_zero": false
+        },
+        "TRAIN": {
+          "n": 245,
+          "brier_raw_ens": 0.13308,
+          "brier_csg_v2": 0.11496,
+          "absolute_delta": 0.01812,
+          "relative_pct_improvement": 13.62,
+          "ci_abs_delta_95_lo": -0.00295,
+          "ci_abs_delta_95_hi": 0.04183,
+          "ci_excludes_zero": false
+        }
+      }
+    },
+    "0.5": {
+      "by_partition": {
+        "DEV_fall2026": {
+          "n": 294,
+          "brier_raw_ens": 0.05438,
+          "brier_csg_v2": 0.04515,
+          "absolute_delta": 0.00923,
+          "relative_pct_improvement": 16.97,
+          "ci_abs_delta_95_lo": -0.00333,
+          "ci_abs_delta_95_hi": 0.02675,
+          "ci_excludes_zero": false
+        },
+        "VAL": {
+          "n": 351,
+          "brier_raw_ens": 0.08034,
+          "brier_csg_v2": 0.07049,
+          "absolute_delta": 0.00985,
+          "relative_pct_improvement": 12.26,
+          "ci_abs_delta_95_lo": 0.0008,
+          "ci_abs_delta_95_hi": 0.02165,
+          "ci_excludes_zero": true
+        },
+        "TRAIN": {
+          "n": 245,
+          "brier_raw_ens": 0.09175,
+          "brier_csg_v2": 0.08088,
+          "absolute_delta": 0.01088,
+          "relative_pct_improvement": 11.86,
+          "ci_abs_delta_95_lo": -0.00065,
+          "ci_abs_delta_95_hi": 0.02307,
+          "ci_excludes_zero": false
+        }
+      }
+    },
+    "1.0": {
+      "by_partition": {
+        "DEV_fall2026": {
+          "n": 294,
+          "brier_raw_ens": 0.01281,
+          "brier_csg_v2": 0.01085,
+          "absolute_delta": 0.00196,
+          "relative_pct_improvement": 15.31,
+          "ci_abs_delta_95_lo": -0.00133,
+          "ci_abs_delta_95_hi": 0.00755,
+          "ci_excludes_zero": false
+        },
+        "VAL": {
+          "n": 351,
+          "brier_raw_ens": 0.03627,
+          "brier_csg_v2": 0.03375,
+          "absolute_delta": 0.00251,
+          "relative_pct_improvement": 6.93,
+          "ci_abs_delta_95_lo": -0.0016,
+          "ci_abs_delta_95_hi": 0.00767,
+          "ci_excludes_zero": false
+        },
+        "TRAIN": {
+          "n": 245,
+          "brier_raw_ens": 0.05211,
+          "brier_csg_v2": 0.04718,
+          "absolute_delta": 0.00493,
+          "relative_pct_improvement": 9.46,
+          "ci_abs_delta_95_lo": -0.00028,
+          "ci_abs_delta_95_hi": 0.01219,
+          "ci_excludes_zero": false
+        }
+      }
+    }
+  }
+}
