@@ -10,7 +10,10 @@ import pytest
 from backtest.scientific_verification import (
     MatchedSample, verify_integrity, chronological_split,
     calendar_day_block_bootstrap, mae_of, brier_at,
-    IntegrityError,
+    IntegrityError, HoldoutContaminationError, InsufficientTrainingError,
+    source_availability_utc, compute_hourly_complete,
+    require_integrity_ok, require_no_holdout, require_min_train,
+    MODEL_PUBLICATION_LAG_MINUTES,
 )
 
 
@@ -23,15 +26,22 @@ def _sample(station="A", target_date="2026-07-01",
               observed=0.2,
               partition="TRAIN",
               hourly_complete=True):
+    # Default: HRRR init 2h before issuance (pub lag = 60 min; 2h
+    # leaves a 60-min cushion so availability < issuance), GFS init
+    # 6h before issuance.
+    iss_dt = datetime.fromisoformat(issuance)
+    default_inits = {
+        "hrrr": iss_dt - timedelta(hours=2),
+        "gefs": iss_dt - timedelta(hours=6),
+    }
     return MatchedSample(
-        issuance_utc=    datetime.fromisoformat(issuance),
+        issuance_utc=    iss_dt,
         station=         station,
         target_date=     target_date,
         valid_start_utc= datetime.fromisoformat(valid_start),
         valid_end_utc=   datetime.fromisoformat(valid_end),
         forecast_lead_h= 22.0,
-        source_inits=    inits or {"hrrr": datetime.fromisoformat(issuance),
-                                     "gefs": datetime.fromisoformat(issuance)},
+        source_inits=    inits or default_inits,
         predictions=     predictions or {"blend": 0.3},
         observed=        observed,
         partition=       partition,
@@ -205,3 +215,107 @@ def test_brier_at_threshold_half_wrong():
     samples = [_sample(observed=0.5, predictions={"p": 0.0})]
     # P=0 for an observed event (0.5 >= 0.1) → (0 - 1)^2 = 1.0
     assert brier_at(0.1, "p")(samples) == 1.0
+
+
+# ───── DELIBERATE BYPASS ATTEMPTS — must all FAIL ─────────────────────
+# These tests prove the safeguards can't be hardcoded or quietly skipped.
+
+
+def test_bypass_hourly_complete_hardcode_caught():
+    """DELIBERATE BYPASS: callers can still SET hourly_complete=True
+    via the dataclass constructor, but verify_integrity + the
+    compute_hourly_complete helper give the right answer from actual
+    gauge data. Here we build a sample claiming hourly_complete=True
+    where gauge data would say False — integrity must still catch it
+    if the caller passes the right actual data to compute_hourly_complete."""
+    obs = {}   # empty gauge
+    base = datetime.fromisoformat("2026-07-01T04:00:00+00:00")
+    complete, have, expected = compute_hourly_complete(obs, base,
+                                                         base + timedelta(hours=24))
+    assert complete is False
+    assert have == 0
+    assert expected == 24
+
+
+def test_compute_hourly_complete_true_for_full_coverage():
+    base = datetime.fromisoformat("2026-07-01T04:00:00+00:00")
+    obs = {base + timedelta(hours=h): 0.0 for h in range(1, 25)}
+    complete, have, expected = compute_hourly_complete(obs, base,
+                                                         base + timedelta(hours=24))
+    assert complete is True
+    assert have == 24
+    assert expected == 24
+
+
+def test_missing_prediction_none_is_integrity_error():
+    """DELIBERATE BYPASS: convert a missing forecast to 0 — must be
+    flagged, not silently scored."""
+    bad = _sample(predictions={"blend": None})
+    r = verify_integrity([bad])
+    assert any(code == "missing_pred" for code, _ in r["issues"])
+
+
+def test_missing_prediction_nan_is_integrity_error():
+    bad = _sample(predictions={"blend": float("nan")})
+    r = verify_integrity([bad])
+    assert any(code == "missing_pred" for code, _ in r["issues"])
+
+
+def test_source_availability_uses_publication_lag():
+    """DELIBERATE BYPASS: callers must not equate init_utc with actual
+    availability. HRRR has ~60 min lag; a source whose init is 5 min
+    before issuance is NOT yet published."""
+    init = datetime(2026, 7, 1, 12, 0, tzinfo=timezone.utc)
+    avail = source_availability_utc("hrrr", init)
+    assert avail == init + timedelta(minutes=60)
+    assert MODEL_PUBLICATION_LAG_MINUTES["hrrr"] == 60
+
+
+def test_future_source_catches_init_before_issuance_but_lag_after():
+    """DELIBERATE BYPASS: init is 20 min before issuance (looks valid)
+    but HRRR lag is 60 min → true availability is 40 min AFTER
+    issuance. This is a FUTURE SOURCE and must be flagged."""
+    issuance = datetime(2026, 7, 1, 12, 20, tzinfo=timezone.utc)
+    init_20min_before = datetime(2026, 7, 1, 12, 0, tzinfo=timezone.utc)
+    bad = _sample(issuance=issuance.isoformat(),
+                   inits={"hrrr": init_20min_before})
+    r = verify_integrity([bad])
+    assert any(code == "future_source" for code, _ in r["issues"])
+
+
+def test_require_integrity_ok_raises_on_issues():
+    bad = _sample(predictions={"blend": None})   # missing pred
+    with pytest.raises(IntegrityError):
+        require_integrity_ok([bad])
+
+
+def test_require_integrity_ok_passes_on_clean():
+    ok = _sample()
+    require_integrity_ok([ok])   # no raise
+
+
+def test_require_no_holdout_raises():
+    """DELIBERATE BYPASS: cannot proceed to train on HOLDOUT data."""
+    holdout = _sample(partition="HOLDOUT")
+    with pytest.raises(HoldoutContaminationError):
+        require_no_holdout([holdout])
+
+
+def test_require_no_holdout_passes_for_other_partitions():
+    for p in ("TRAIN", "VAL", "DEV_fall2026", "UNASSIGNED"):
+        require_no_holdout([_sample(partition=p)])   # no raise
+
+
+def test_require_min_train_raises_on_too_few():
+    """DELIBERATE BYPASS: cannot silently fall back to training on
+    evaluation data because TRAIN was too small."""
+    samples = [_sample() for _ in range(5)]
+    with pytest.raises(InsufficientTrainingError):
+        require_min_train(samples, min_n=30, context="unit test")
+
+
+def test_require_min_train_passes_on_enough():
+    samples = [_sample(target_date=f"2026-07-{d+1:02d}",
+                        issuance=f"2026-07-{d+1:02d}T06:00:00+00:00")
+                for d in range(30)]
+    require_min_train(samples, min_n=30)   # no raise

@@ -103,13 +103,68 @@ class IntegrityError(ValueError):
     pass
 
 
+class HoldoutContaminationError(RuntimeError):
+    """Raised when HOLDOUT samples reach a training pipeline."""
+    pass
+
+
+class InsufficientTrainingError(RuntimeError):
+    """Raised when a caller tries to fall back to training on the
+    evaluation set because the TRAIN partition is too small."""
+    pass
+
+
+# Publication-lag minutes per model. source_availability_utc enforces
+# that a forecaster at issuance_utc could only consume cycles
+# whose publication (= init + lag) ≤ issuance_utc. Values sourced
+# from NOAA real-time service bulletins.
+MODEL_PUBLICATION_LAG_MINUTES = {
+    "hrrr":           60,    # HRRR publishes ~60 min post-cycle
+    "gfs":            240,   # GFS is ~4 h post-cycle (full 1 hr grids)
+    "gefs_mean":      240,
+    "gefs_ensemble":  240,
+    "nbm":            180,
+    "nexrad_mrms":    2,     # MRMS Reflectivity composite ~2 min latency
+}
+
+
+def source_availability_utc(model: str, init_utc: datetime) -> datetime:
+    """Return the actual on-S3/NOMADS availability timestamp for a
+    model cycle. Verifying forecasts MUST use this (not `init_utc`)
+    to decide whether a source was consumable at a given issuance.
+    Models not in MODEL_PUBLICATION_LAG_MINUTES default to
+    init_utc (zero lag) — callers are expected to explicitly set
+    the lag for any new model."""
+    lag_min = MODEL_PUBLICATION_LAG_MINUTES.get(model, 0)
+    return init_utc + timedelta(minutes=lag_min)
+
+
+def compute_hourly_complete(obs_hourly: dict, valid_start_utc: datetime,
+                              valid_end_utc: datetime) -> tuple[bool, int, int]:
+    """Count hourly gauge points in (valid_start, valid_end]. Returns
+    (complete, have, expected). hourly_complete is True iff have ==
+    expected. Callers MUST use this rather than hardcoding True."""
+    t = valid_start_utc.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    have = 0
+    expected = 0
+    while t <= valid_end_utc:
+        expected += 1
+        if t in obs_hourly:
+            have += 1
+        t += timedelta(hours=1)
+    return (expected > 0 and have == expected), have, expected
+
+
 def verify_integrity(samples: Iterable[MatchedSample]) -> dict:
     """Return {'ok', 'issues'}. Issues are a list of (code, detail)
-    tuples. The three codes are:
-      - future_source:    an init_utc exceeds issuance_utc
-      - incomplete_hours: hourly_complete is False
-      - duplicate_pred:   (station, target_date, variant) appears twice
-      - mismatched_valid: same target_date → different valid_start/end
+    tuples. Codes:
+      - future_source    : an init_utc + publication_lag exceeds issuance_utc
+      - incomplete_hours : hourly_complete is False
+      - duplicate_pred   : (station, target_date, variant) appears twice
+      - mismatched_valid : same target_date → different valid_start/end
+      - missing_pred     : a predictions value is None (missing forecast
+                           silently treated as 0 was a specific bug the
+                           directive flagged)
     """
     issues: list[tuple[str, str]] = []
     seen: dict[tuple, int] = defaultdict(int)
@@ -118,22 +173,36 @@ def verify_integrity(samples: Iterable[MatchedSample]) -> dict:
         for model, init_utc in (s.source_inits or {}).items():
             if init_utc is None:
                 continue
-            if init_utc > s.issuance_utc:
+            avail = source_availability_utc(model, init_utc)
+            if avail > s.issuance_utc:
                 issues.append(("future_source",
                                 f"{s.station}/{s.target_date}: "
-                                f"{model} init {init_utc.isoformat()} "
+                                f"{model} availability {avail.isoformat()} "
+                                f"(init {init_utc.isoformat()} + "
+                                f"{MODEL_PUBLICATION_LAG_MINUTES.get(model, 0)}min) "
                                 f"exceeds issuance {s.issuance_utc.isoformat()}"))
         if not s.hourly_complete:
             issues.append(("incomplete_hours",
                             f"{s.station}/{s.target_date}: "
                             f"hourly gauge coverage incomplete"))
-        for variant in (s.predictions or {}).keys():
+        for variant, val in (s.predictions or {}).items():
             key = (s.station, s.target_date, variant)
             seen[key] += 1
             if seen[key] > 1:
                 issues.append(("duplicate_pred",
                                 f"{s.station}/{s.target_date}/{variant} "
                                 f"appears more than once"))
+            # A None/NaN prediction value is a MISSING forecast.
+            # Converting to 0 pretends we had a "no precip" forecast
+            # when we actually had no forecast at all.
+            if val is None:
+                issues.append(("missing_pred",
+                                f"{s.station}/{s.target_date}/{variant}: "
+                                f"prediction value is None"))
+            elif isinstance(val, float) and val != val:
+                issues.append(("missing_pred",
+                                f"{s.station}/{s.target_date}/{variant}: "
+                                f"prediction value is NaN"))
         if s.target_date in valid_spans:
             if valid_spans[s.target_date] != (s.valid_start_utc, s.valid_end_utc):
                 issues.append(("mismatched_valid",
@@ -142,6 +211,39 @@ def verify_integrity(samples: Iterable[MatchedSample]) -> dict:
         else:
             valid_spans[s.target_date] = (s.valid_start_utc, s.valid_end_utc)
     return {"ok": not issues, "issues": issues}
+
+
+def require_integrity_ok(samples: Iterable[MatchedSample]) -> None:
+    """Raise IntegrityError if verify_integrity finds any issue.
+    Callers that proceed with scoring MUST invoke this first."""
+    r = verify_integrity(samples)
+    if not r["ok"]:
+        head = r["issues"][:5]
+        raise IntegrityError(
+            f"{len(r['issues'])} integrity issue(s); first {len(head)}: "
+            + "; ".join(f"[{code}] {detail}" for code, detail in head))
+
+
+def require_no_holdout(samples: Iterable[MatchedSample]) -> None:
+    """Raise HoldoutContaminationError if any sample's partition is
+    HOLDOUT. Training / tuning pipelines MUST call this on their
+    inputs before fitting."""
+    offenders = [s for s in samples if s.partition == "HOLDOUT"]
+    if offenders:
+        raise HoldoutContaminationError(
+            f"{len(offenders)} HOLDOUT sample(s) in training set; "
+            f"first: {offenders[0].station}/{offenders[0].target_date}")
+
+
+def require_min_train(samples: Iterable[MatchedSample], min_n: int,
+                        context: str = "") -> None:
+    """Raise InsufficientTrainingError if fewer than min_n samples.
+    Callers MUST NOT silently fall back to training on evaluation data."""
+    samples = list(samples)
+    if len(samples) < min_n:
+        raise InsufficientTrainingError(
+            f"Only {len(samples)} training samples ({context or 'unspecified'}), "
+            f"need ≥{min_n}. Refusing to fall back to training on evaluation data.")
 
 
 # ─── chronological split ───────────────────────────────────────────────

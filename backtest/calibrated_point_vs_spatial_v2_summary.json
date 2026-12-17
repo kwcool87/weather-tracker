@@ -1,0 +1,353 @@
+{
+  "n_samples": 344,
+  "thresholds": {
+    "0.1": {
+      "n_total": 344,
+      "calibration": {
+        "a": 0.8222,
+        "b": 0.621,
+        "n_train": 225
+      },
+      "DEV_fall2026": {
+        "n": 119,
+        "briers": {
+          "raw_pt": 0.09967,
+          "cal_pt": 0.06812,
+          "neigh": 0.04898,
+          "gefs_pt": 0.03661
+        },
+        "paired": {
+          "cal_pt_vs_raw_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.06812,
+            "metric_b": 0.09967,
+            "point_diff": 0.03155,
+            "ci_lo": 0.00636,
+            "ci_hi": 0.0621,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.994,
+            "baseline_brier": 0.09967,
+            "experimental_brier": 0.06812,
+            "absolute_delta": 0.03155,
+            "relative_pct_improvement": 31.65
+          },
+          "neigh_vs_cal_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.04898,
+            "metric_b": 0.06812,
+            "point_diff": 0.01914,
+            "ci_lo": -0.00812,
+            "ci_hi": 0.04686,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.91,
+            "baseline_brier": 0.06812,
+            "experimental_brier": 0.04898,
+            "absolute_delta": 0.01914,
+            "relative_pct_improvement": 28.1
+          },
+          "neigh_vs_gefs_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.04898,
+            "metric_b": 0.03661,
+            "point_diff": -0.01237,
+            "ci_lo": -0.03834,
+            "ci_hi": 0.00867,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.138,
+            "baseline_brier": 0.03661,
+            "experimental_brier": 0.04898,
+            "absolute_delta": -0.01237,
+            "relative_pct_improvement": -33.79
+          },
+          "gefs_pt_vs_cal_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.03661,
+            "metric_b": 0.06812,
+            "point_diff": 0.03151,
+            "ci_lo": 0.01095,
+            "ci_hi": 0.05206,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.999,
+            "baseline_brier": 0.06812,
+            "experimental_brier": 0.03661,
+            "absolute_delta": 0.03151,
+            "relative_pct_improvement": 46.25
+          }
+        }
+      }
+    },
+    "0.25": {
+      "n_total": 344,
+      "calibration": {
+        "a": 0.3537,
+        "b": 0.6044,
+        "n_train": 225
+      },
+      "DEV_fall2026": {
+        "n": 119,
+        "briers": {
+          "raw_pt": 0.05239,
+          "cal_pt": 0.05574,
+          "neigh": 0.03104,
+          "gefs_pt": 0.02247
+        },
+        "paired": {
+          "cal_pt_vs_raw_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.05574,
+            "metric_b": 0.05239,
+            "point_diff": -0.00335,
+            "ci_lo": -0.01761,
+            "ci_hi": 0.00866,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.323,
+            "baseline_brier": 0.05239,
+            "experimental_brier": 0.05574,
+            "absolute_delta": -0.00335,
+            "relative_pct_improvement": -6.39
+          },
+          "neigh_vs_cal_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.03104,
+            "metric_b": 0.05574,
+            "point_diff": 0.0247,
+            "ci_lo": 0.0017,
+            "ci_hi": 0.04876,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.983,
+            "baseline_brier": 0.05574,
+            "experimental_brier": 0.03104,
+            "absolute_delta": 0.0247,
+            "relative_pct_improvement": 44.31
+          },
+          "neigh_vs_gefs_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.03104,
+            "metric_b": 0.02247,
+            "point_diff": -0.00856,
+            "ci_lo": -0.03208,
+            "ci_hi": 0.00811,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.221,
+            "baseline_brier": 0.02247,
+            "experimental_brier": 0.03103,
+            "absolute_delta": -0.00856,
+            "relative_pct_improvement": -38.09
+          },
+          "gefs_pt_vs_cal_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.02247,
+            "metric_b": 0.05574,
+            "point_diff": 0.03327,
+            "ci_lo": 0.0148,
+            "ci_hi": 0.05376,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 1.0,
+            "baseline_brier": 0.05574,
+            "experimental_brier": 0.02247,
+            "absolute_delta": 0.03327,
+            "relative_pct_improvement": 59.69
+          }
+        }
+      }
+    },
+    "0.5": {
+      "n_total": 344,
+      "calibration": {
+        "a": -0.181,
+        "b": 0.6498,
+        "n_train": 225
+      },
+      "DEV_fall2026": {
+        "n": 119,
+        "briers": {
+          "raw_pt": 0.0206,
+          "cal_pt": 0.03163,
+          "neigh": 0.00756,
+          "gefs_pt": 0.01081
+        },
+        "paired": {
+          "cal_pt_vs_raw_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.03163,
+            "metric_b": 0.0206,
+            "point_diff": -0.01103,
+            "ci_lo": -0.03016,
+            "ci_hi": -0.00044,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.01,
+            "baseline_brier": 0.0206,
+            "experimental_brier": 0.03163,
+            "absolute_delta": -0.01103,
+            "relative_pct_improvement": -53.54
+          },
+          "neigh_vs_cal_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.00756,
+            "metric_b": 0.03163,
+            "point_diff": 0.02407,
+            "ci_lo": 0.00526,
+            "ci_hi": 0.04981,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 1.0,
+            "baseline_brier": 0.03163,
+            "experimental_brier": 0.00756,
+            "absolute_delta": 0.02407,
+            "relative_pct_improvement": 76.1
+          },
+          "neigh_vs_gefs_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.00756,
+            "metric_b": 0.01081,
+            "point_diff": 0.00325,
+            "ci_lo": -0.01065,
+            "ci_hi": 0.01562,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.674,
+            "baseline_brier": 0.01081,
+            "experimental_brier": 0.00756,
+            "absolute_delta": 0.00325,
+            "relative_pct_improvement": 30.07
+          },
+          "gefs_pt_vs_cal_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.01081,
+            "metric_b": 0.03163,
+            "point_diff": 0.02082,
+            "ci_lo": 0.00535,
+            "ci_hi": 0.04213,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 0.998,
+            "baseline_brier": 0.03163,
+            "experimental_brier": 0.01081,
+            "absolute_delta": 0.02082,
+            "relative_pct_improvement": 65.82
+          }
+        }
+      }
+    },
+    "1.0": {
+      "n_total": 344,
+      "calibration": {
+        "a": -0.6251,
+        "b": 1.4567,
+        "n_train": 225
+      },
+      "DEV_fall2026": {
+        "n": 119,
+        "briers": {
+          "raw_pt": 0.04009,
+          "cal_pt": 0.02073,
+          "neigh": 0.01449,
+          "gefs_pt": 0.01661
+        },
+        "paired": {
+          "cal_pt_vs_raw_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.02073,
+            "metric_b": 0.04009,
+            "point_diff": 0.01937,
+            "ci_lo": 0.00598,
+            "ci_hi": 0.03785,
+            "ci_excludes_zero": true,
+            "bootstrap_frac_a_better": 1.0,
+            "baseline_brier": 0.04009,
+            "experimental_brier": 0.02072,
+            "absolute_delta": 0.01937,
+            "relative_pct_improvement": 48.31
+          },
+          "neigh_vs_cal_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.01449,
+            "metric_b": 0.02073,
+            "point_diff": 0.00624,
+            "ci_lo": -0.00977,
+            "ci_hi": 0.02553,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.737,
+            "baseline_brier": 0.02073,
+            "experimental_brier": 0.01449,
+            "absolute_delta": 0.00624,
+            "relative_pct_improvement": 30.1
+          },
+          "neigh_vs_gefs_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.01449,
+            "metric_b": 0.01661,
+            "point_diff": 0.00211,
+            "ci_lo": -0.01986,
+            "ci_hi": 0.02345,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.551,
+            "baseline_brier": 0.01661,
+            "experimental_brier": 0.0145,
+            "absolute_delta": 0.00211,
+            "relative_pct_improvement": 12.71
+          },
+          "gefs_pt_vs_cal_pt": {
+            "n_samples": 119,
+            "n_days": 30,
+            "block_days": 1,
+            "n_boot": 1000,
+            "metric_a": 0.01661,
+            "metric_b": 0.02073,
+            "point_diff": 0.00412,
+            "ci_lo": -0.00555,
+            "ci_hi": 0.01575,
+            "ci_excludes_zero": false,
+            "bootstrap_frac_a_better": 0.818,
+            "baseline_brier": 0.02073,
+            "experimental_brier": 0.01661,
+            "absolute_delta": 0.00412,
+            "relative_pct_improvement": 19.88
+          }
+        }
+      }
+    }
+  }
+}
