@@ -472,7 +472,7 @@ def main():
         if not lead_key:
             continue
         print(f"\n{var} @ lead +{lead_key} — matched universal "
-              f"(n={board[lead_key]['universal'][0]['n_matched'] if board[lead_key]['universal'] else 0}):")
+              f"(n={board[lead_key]['universal'][0].get('n', 0) if board[lead_key]['universal'] else 0}):")
         for row in board[lead_key]["universal"][:10]:
             m = row.get("mae") if METRIC_FOR[var] == "mae" else row.get("brier")
             print(f"  {row['label']:<22} {METRIC_FOR[var]}={m}")

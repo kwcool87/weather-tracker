@@ -1,0 +1,10 @@
+# Append-only JSONL files written by multiple scheduled workflows
+# concurrently. Union merge lets git pull --rebase concatenate both
+# sides on conflict instead of refusing. Downstream readers dedup by
+# record_id where applicable.
+data/prospective_forecasts.jsonl merge=union
+data/experimental_runs.jsonl     merge=union
+data/experimental_precip_archive.jsonl merge=union
+backtest/data/observations/mrms_hourly/*.jsonl merge=union
+backtest/data/observations/iem_asos_hourly/*.jsonl merge=union
+backtest/data/observations/hourly/*.jsonl merge=union
