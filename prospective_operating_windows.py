@@ -140,42 +140,52 @@ def main():
     from backtest.precip_metrics import diff_cumulative
 
     now_utc = datetime.now(timezone.utc)
-    target_cycle = None
-    for h_back in range(0, 4):
-        candidate = now_utc.replace(minute=0, second=0, microsecond=0) - timedelta(hours=h_back)
-        avail = source_availability_utc("hrrr", candidate)
-        if avail > now_utc:
-            continue
-        target_cycle = candidate
-        break
-    if target_cycle is None:
-        print("[op-win-prospective] No eligible HRRR cycle.")
-        return 1
-    print(f"[op-win-prospective] Using HRRR cycle {target_cycle.isoformat()}")
+
+    def _cycles_to_try():
+        """Walk back up to 12 hourly candidates with publication allowance."""
+        for h_back in range(0, 12):
+            candidate = (now_utc.replace(minute=0, second=0, microsecond=0)
+                          - timedelta(hours=h_back))
+            avail = source_availability_utc("hrrr", candidate)
+            if avail > now_utc:
+                continue
+            yield candidate
 
     total = 0
     status: Dict[str, str] = {}
     for station, (lat, lon) in STATION_LATLON.items():
+        used_cycle = None
+        last_err = None
+        fxx_vals: Dict[int, float] = {}
+        for cycle in _cycles_to_try():
+            try:
+                fxx_vals = {}
+                for fxx in range(1, 13):
+                    r = fetch_point_value(
+                        model="hrrr",
+                        run_date=cycle.strftime("%Y-%m-%d"),
+                        cycle=cycle.hour,
+                        fxx=fxx, var="APCP", level="surface",
+                        lat=lat, lon=lon,
+                    )
+                    fxx_vals[fxx] = r["value"]
+                used_cycle = cycle
+                break
+            except Exception as e:
+                last_err = e
+                continue
+        if used_cycle is None:
+            status[station] = f"FAIL: no cycle succeeded ({last_err})"
+            continue
         try:
-            fxx_vals: Dict[int, float] = {}
-            # Fetch F+1..F+12 APCP cumulative values
-            for fxx in range(1, 13):
-                res = fetch_point_value(
-                    model="hrrr",
-                    run_date=target_cycle.strftime("%Y-%m-%d"),
-                    cycle=target_cycle.hour,
-                    fxx=fxx, var="APCP", level="surface",
-                    lat=lat, lon=lon,
-                )
-                fxx_vals[fxx] = res["value"]
             hourly_mm = diff_cumulative(fxx_vals)
             hourly_in = [max(0.0, (hourly_mm.get(fxx) or 0.0)) * MM_TO_IN
                           for fxx in range(1, 13)]
             records = issue_records_for_station(
-                station, target_cycle, now_utc, hourly_in)
+                station, used_cycle, now_utc, hourly_in)
             n = append_records(records)
             total += n
-            status[station] = f"wrote {n} records"
+            status[station] = f"wrote {n} records (cycle {used_cycle.isoformat()})"
         except Exception as e:
             status[station] = f"FAIL: {e}"
 

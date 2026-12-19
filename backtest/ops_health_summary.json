@@ -1,0 +1,61 @@
+{
+  "generated_at": "2026-12-19T21:30:45.863527+00:00",
+  "overall": "DEGRADED",
+  "components": {
+    "live_tracker": {
+      "last_ok_utc": "2026-12-18T07:10:11.511600-05:00",
+      "age_minutes": 2000.6,
+      "status": "MISSING",
+      "source": "data/forecasts.json"
+    },
+    "prospective_engine": {
+      "last_ok_utc": "2026-12-19T19:55:08.909202+00:00",
+      "age_minutes": 95.6,
+      "status": "FRESH",
+      "source": "data/prospective_forecasts.jsonl (variants mapped to prospective_engine)"
+    },
+    "prospective_opwin": {
+      "last_ok_utc": "2026-12-19T15:00:00+00:00",
+      "age_minutes": 390.8,
+      "status": "STALE",
+      "source": "data/prospective_forecasts.jsonl (variants mapped to prospective_opwin)"
+    },
+    "prospective_spatial": {
+      "last_ok_utc": null,
+      "age_minutes": null,
+      "status": "NO_DATA",
+      "source": "data/prospective_forecasts.jsonl (variants mapped to prospective_spatial)"
+    },
+    "mrms": {
+      "last_ok_utc": "2026-12-18T23:00:00+00:00",
+      "age_minutes": 1350.8,
+      "status": "FRESH",
+      "source": "backtest/data/observations/mrms_hourly"
+    },
+    "iem": {
+      "last_ok_utc": "2026-12-16T23:00:00+00:00",
+      "age_minutes": 4230.8,
+      "status": "STALE",
+      "source": "backtest/data/observations/iem_asos_hourly"
+    },
+    "nbm": {
+      "last_ok_utc": "2026-12-15T06:00:00+00:00",
+      "age_minutes": 6690.8,
+      "status": "STALE",
+      "source": "backtest/data/nbm"
+    }
+  },
+  "flagged": {
+    "missing": [
+      "live_tracker"
+    ],
+    "stale": [
+      "prospective_opwin",
+      "iem",
+      "nbm"
+    ],
+    "no_data": [
+      "prospective_spatial"
+    ]
+  }
+}

@@ -215,38 +215,48 @@ def main():
     from backtest.scientific_verification import source_availability_utc
 
     now_utc = datetime.now(timezone.utc)
-    # Find latest HRRR cycle such that cycle + 24h > now_utc + 1h
-    # (so at least 1 hour of the valid window is still future).
-    # Walk back from now in hourly steps.
-    target_cycle = None
-    for h_back in range(0, 8):
-        candidate = now_utc.replace(minute=0, second=0, microsecond=0) - timedelta(hours=h_back)
-        avail = source_availability_utc("hrrr", candidate)
-        if avail > now_utc:
-            continue
-        if candidate + timedelta(hours=24) <= now_utc + timedelta(hours=1):
-            continue
-        target_cycle = candidate
-        break
-    if target_cycle is None:
-        print("[rich-spatial] No eligible HRRR cycle.")
-        return 1
+    # Find latest CANONICAL HRRR cycle such that cycle + 24h > now_utc + 1h.
+    # fxx=24 only exists on 00/06/12/18Z runs (off-cycles cap at F+18).
+    # Walk back in 1h steps; retry on NoSuchKey (cycle may not be published).
+    def _try_cycles():
+        for h_back in range(0, 30):
+            candidate = (now_utc.replace(minute=0, second=0, microsecond=0)
+                          - timedelta(hours=h_back))
+            if candidate.hour not in (0, 6, 12, 18):
+                continue
+            avail = source_availability_utc("hrrr", candidate)
+            if avail > now_utc:
+                continue
+            if candidate + timedelta(hours=24) <= now_utc + timedelta(hours=1):
+                continue
+            yield candidate
 
-    print(f"[rich-spatial] Using HRRR cycle {target_cycle.isoformat()}")
     total_written = 0
     per_station_status: Dict[str, str] = {}
+    target_cycle: Optional[datetime] = None
     for station, (lat, lon) in STATION_LATLON.items():
+        last_err = None
+        for cycle in _try_cycles():
+            try:
+                res = fetch_neighborhood_values(
+                    model="hrrr",
+                    run_date=cycle.strftime("%Y-%m-%d"),
+                    cycle=cycle.hour,
+                    fxx=24,
+                    var="APCP",
+                    level="surface",
+                    lat=lat, lon=lon,
+                    radius_km=RADIUS_KM,
+                )
+                target_cycle = cycle
+                break
+            except Exception as e:
+                last_err = e
+                continue
+        else:
+            per_station_status[station] = f"FAIL: no cycle succeeded ({last_err})"
+            continue
         try:
-            res = fetch_neighborhood_values(
-                model="hrrr",
-                run_date=target_cycle.strftime("%Y-%m-%d"),
-                cycle=target_cycle.hour,
-                fxx=24,
-                var="APCP",
-                level="surface",
-                lat=lat, lon=lon,
-                radius_km=RADIUS_KM,
-            )
             MM_TO_IN = 0.0393700787
             vals_in = [max(0.0, p["value"]) * MM_TO_IN for p in res["points"]]
             dists_km = [p["distance_km"] for p in res["points"]]
