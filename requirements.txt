@@ -1,0 +1,14 @@
+# Runtime dependencies for prospective issuance and acquisition workflows.
+# Kept in sync with the inline installs in weather-fetch.yml,
+# backfill.yml, backtest-acquire.yml and neighborhood-pilot.yml so new
+# issuance workflows can `pip install -r requirements.txt` instead.
+#
+# numpy<2 pin matches neighborhood-pilot / nexrad workflows: cfgrib's
+# stable branch had import failures on numpy>=2 as of late 2026.
+
+requests>=2.28
+boto3>=1.26
+numpy<2
+xarray<2024
+cfgrib
+pyshp
