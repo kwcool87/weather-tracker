@@ -256,8 +256,12 @@ def fetch_hrrr(log_date):
     # incremental and 6-h cumulative messages; we use exact step-range
     # matching ({fx1}-{fx} hour acc) to guarantee 1-h increments only.
 
+    # Herbie versions from mid-2026 onward require DATES as a list.
+    # Passing a bare string iterates it character-by-character and
+    # pandas.to_datetime throws "Given date string '2' not likely a
+    # datetime" on the first character. Wrap in a list.
     FH = FastHerbie(
-        run_str,
+        [run_str],
         model   = "hrrr",
         product = "sfc",
         fxx     = list(range(1, 49)),
