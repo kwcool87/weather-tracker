@@ -8,7 +8,6 @@
 <title>Cool Weather — Fountain City, IN</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ctext y='32' font-size='32'%3E%E2%98%80%EF%B8%8F%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://api.open-meteo.com">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
@@ -384,7 +383,7 @@
 
   <!-- 10-DAY -->
   <section class="card" id="daily">
-    <h2>10-day forecast <span class="h2sub" id="dailySrc">Open-Meteo ensemble</span></h2>
+    <h2>10-day forecast <span class="h2sub" id="dailySrc">Cool Weather engine</span></h2>
     <div class="daily" id="dailyList"></div>
   </section>
 
@@ -448,8 +447,9 @@
 
 <footer>
   <a href="tracker.html">Accuracy tracker</a> ·
-  <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> ·
-  <a href="https://rainviewer.com" target="_blank" rel="noopener">RainViewer</a> ·
+  Forecasts by our independent engine (ECMWF, GFS, ICON, HRRR, GEFS blend) ·
+  <a href="https://mesonet.agron.iastate.edu/" target="_blank" rel="noopener">IEM obs</a> ·
+  <a href="https://rainviewer.com" target="_blank" rel="noopener">RainViewer radar</a> ·
   <a href="https://github.com/kwcool87/weather-tracker" target="_blank" rel="noopener">source</a>
 </footer>
 
@@ -460,12 +460,13 @@
 <script>
 /* ═════════════════════════════════════════════════════════════════════
    COOL WEATHER — vanilla JS application (no build step)
-   Live data via Open-Meteo direct-from-browser (no key required).
-   Our engine products loaded from the repo at data/*.jsonl.
+   Every predictive value comes from data/live_engine.json, produced
+   by our independent engine (engine/live_engine.py) on a 30-min cron.
+   Observed radar from RainViewer. Observed current conditions from
+   IEM ASOS at KRID. No external finished forecast is consumed here.
    ═════════════════════════════════════════════════════════════════════ */
 
 const STATION = { lat: 39.95, lon: -84.94, name: "Fountain City, IN", tz: "America/New_York" };
-const ENGINE_STATION = "FTCY";
 const STATE = {};
 
 function base() { return location.pathname.replace(/\/[^\/]*$/, ""); }
@@ -533,42 +534,24 @@ function iconHTML(slug, isDay) {
 }
 
 /* ── Fetchers ────────────────────────────────────────────────────────── */
-async function fetchOpenMeteo() {
-  const p = new URLSearchParams({
-    latitude: STATION.lat,
-    longitude: STATION.lon,
-    current: ["temperature_2m","relative_humidity_2m","apparent_temperature","is_day",
-              "precipitation","rain","showers","snowfall","weather_code",
-              "wind_speed_10m","wind_direction_10m","wind_gusts_10m","surface_pressure"].join(","),
-    hourly: ["temperature_2m","apparent_temperature","precipitation_probability","precipitation",
-             "weather_code","cloud_cover"].join(","),
-    daily: ["weather_code","temperature_2m_max","temperature_2m_min","apparent_temperature_max",
-            "apparent_temperature_min","precipitation_sum","precipitation_probability_max",
-            "sunrise","sunset","wind_speed_10m_max","wind_gusts_10m_max"].join(","),
-    temperature_unit: "fahrenheit",
-    wind_speed_unit: "mph",
-    precipitation_unit: "inch",
-    timezone: STATION.tz,
-    past_hours: 1,
-    forecast_days: 10,
-    forecast_hours: 48,
-  });
-  const url = `https://api.open-meteo.com/v1/forecast?${p}`;
+
+/**
+ * Load our independent forecasting engine's live payload.
+ *
+ * Every predictive value in this app comes from this one file. No
+ * finished forecast from Open-Meteo, NWS, NBM, BAM, or any other
+ * provider is permitted to drive the display. The engine itself may
+ * use raw numerical model guidance (ECMWF, GFS, ICON, HRRR, GEFS)
+ * via Open-Meteo's &models= transport, but that happens server-side
+ * in engine/live_engine.py, never in the browser.
+ */
+async function fetchLiveEngine() {
+  const url = "data/live_engine.json?t=" + Date.now();
   const r = await fetch(url, { cache: "no-store" });
-  if (!r.ok) throw new Error(`Open-Meteo HTTP ${r.status}`);
+  if (!r.ok) throw new Error(`live_engine.json HTTP ${r.status}`);
   return r.json();
 }
 
-async function fetchRepoJSONL(path) {
-  try {
-    const r = await fetch(`${base()}/${path}?v=${Date.now()}`, { cache: "no-store" });
-    if (!r.ok) return [];
-    const text = await r.text();
-    return text.split("\n").filter(l => l.trim()).map(l => {
-      try { return JSON.parse(l); } catch { return null; }
-    }).filter(Boolean);
-  } catch { return []; }
-}
 async function fetchRepoJSON(path) {
   try {
     const r = await fetch(`${base()}/${path}?v=${Date.now()}`, { cache: "no-store" });
@@ -613,60 +596,90 @@ function dayLabel(dateStr, idx) {
 }
 
 /* ── Render: HERO + metrics ─────────────────────────────────────────── */
-function renderHero(om) {
-  const c = om.current;
-  if (!c) return;
-  const code = c.weather_code;
-  const isDay = c.is_day === 1;
+function renderHero(eng) {
+  // Current observation (KRID ASOS), or fall back to the first engine
+  // hourly step when the obs feed is unavailable.
+  const obs = eng.observation;
+  const h0  = (eng.hourly && eng.hourly[0]) || null;
+  const d0  = (eng.daily  && eng.daily[0])  || null;
+
+  // Pick the weather code / is_day mood from the engine's current-hour
+  // forecast (we never trust the model's "current" as an observation).
+  const code = h0 ? h0.weather_code : null;
+  const nowH = new Date();
+  const isDay = nowH.getHours() >= 7 && nowH.getHours() < 19;
   const mood = moodFor(code, isDay);
   document.getElementById("sky").setAttribute("data-mood", mood);
 
-  document.getElementById("heroTemp").innerHTML = `${fmtTemp(c.temperature_2m)}<sup>°F</sup>`;
+  // Hero temperature: prefer the actual observation at KRID. If obs is
+  // down, fall back to the engine's current-hour blend — clearly labeled.
+  let heroTempF = obs?.temperature_f;
+  let heroSourceLabel;
+  if (heroTempF == null && h0?.temperature_2m != null) {
+    heroTempF = h0.temperature_2m;
+    heroSourceLabel = "Engine blend (obs unavailable)";
+  } else if (heroTempF != null) {
+    heroSourceLabel = `Observed at ${obs.station}`;
+  } else {
+    heroSourceLabel = "Unavailable";
+  }
+  document.getElementById("heroTemp").innerHTML = heroTempF != null
+    ? `${fmtTemp(heroTempF)}<sup>°F</sup>`
+    : "—";
   document.getElementById("heroTemp").classList.remove("skel");
 
-  document.getElementById("heroCond").textContent = wmoLabel(code);
+  document.getElementById("heroCond").textContent = code != null ? wmoLabel(code) : "—";
   document.getElementById("heroCond").classList.remove("skel");
 
-  const feels = c.apparent_temperature;
+  // "Feels like" comes from the engine's current-hour apparent temperature.
+  const feels = h0?.apparent_temperature;
   document.getElementById("heroFeels").textContent =
     feels != null ? `Feels like ${fmtTemp(feels)}°` : "";
   document.getElementById("heroFeels").classList.remove("skel");
 
-  // Today's hi/lo from daily
-  const d0 = om.daily;
-  if (d0 && d0.time && d0.time.length) {
-    const hi = d0.temperature_2m_max[0], lo = d0.temperature_2m_min[0];
+  // Today's hi/lo from the engine's daily aggregation.
+  if (d0 && d0.temperature_max_f != null) {
     document.getElementById("heroHiLo").innerHTML =
-      `<span class="hi">${fmtTemp(hi)}°</span> <span>${fmtTemp(lo)}°</span>`;
+      `<span class="hi">${fmtTemp(d0.temperature_max_f)}°</span> <span>${fmtTemp(d0.temperature_min_f)}°</span>`;
   }
   document.getElementById("heroHiLo").classList.remove("skel");
 
   document.getElementById("heroIcon").innerHTML = iconHTML(wmoSlug(code), isDay);
 
-  const obsTime = c.time ? new Date(c.time + (c.time.endsWith("Z") ? "" : "")) : null;
+  // As-of line reports BOTH the observation age and the engine issuance age.
+  const obsAge = obs?.observation_time_utc ? ageText(obs.observation_time_utc) : "n/a";
+  const engAge = eng.issuance_utc ? ageText(eng.issuance_utc) : "n/a";
+  const obsDistance = obs?.distance_mi != null ? ` · ${obs.distance_mi} mi` : "";
   document.getElementById("heroAsOf").innerHTML = `
-    <span>Observation ${ageText(c.time)}</span>
+    <span>${heroSourceLabel}${obsDistance}</span>
     <span class="bullet"></span>
-    <span>Open-Meteo at ${STATION.lat.toFixed(2)}°, ${STATION.lon.toFixed(2)}°</span>
+    <span>Obs ${obsAge}</span>
     <span class="bullet"></span>
-    <span class="mono">${c.time?.replace("T"," ")}</span>
+    <span>Engine ${engAge} · ${eng.algorithm_version || "v?"}</span>
   `;
 
-  // Quick metrics
+  // Quick metrics: prefer observations, fall back to engine's current-hour forecast.
+  const windSpd  = obs?.wind_speed_mph  ?? h0?.wind_speed_10m;
+  const windDir  = obs?.wind_direction  ?? h0?.wind_direction_10m;
+  const windGust = obs?.wind_gust_mph   ?? h0?.wind_gusts_10m;
+  const humidity = obs?.relative_humidity ?? h0?.relative_humidity_2m;
+  const precNow  = h0?.precipitation; // instantaneous obs from ASOS is unreliable; use engine
+  const pressIn  = obs?.pressure_in ?? (h0?.pressure_msl != null ? h0.pressure_msl * 0.02953 : null);
+
   const metrics = document.getElementById("quickMetrics");
   const items = [
     { label: "Wind", icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.59 4.59A2 2 0 1 1 11 8H2M12.59 19.41A2 2 0 1 0 14 16H2M17.73 7.73A2.5 2.5 0 1 1 19.5 12H2"/></svg>`,
-      val: `${fmtTemp(c.wind_speed_10m)}<span style="font-size:14px;color:var(--muted)"> mph ${dirCardinal(c.wind_direction_10m)}</span>`,
-      sub: c.wind_gusts_10m != null ? `gusts ${Math.round(c.wind_gusts_10m)} mph` : null,
+      val: windSpd != null ? `${Math.round(windSpd)}<span style="font-size:14px;color:var(--muted)"> mph ${dirCardinal(windDir)}</span>` : "—",
+      sub: windGust != null ? `gusts ${Math.round(windGust)} mph` : null,
     },
     { label: "Humidity", icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s7 7 7 12a7 7 0 0 1-14 0c0-5 7-12 7-12z"/></svg>`,
-      val: c.relative_humidity_2m != null ? c.relative_humidity_2m + "%" : "—", sub: null },
+      val: humidity != null ? Math.round(humidity) + "%" : "—", sub: null },
     { label: "Precip (now)", icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M4.93 10.93l2.83 2.83M19.07 10.93l-2.83 2.83M8 22l1-3M12 22l1-3M16 22l1-3"/></svg>`,
-      val: fmtIn(c.precipitation),
-      sub: c.snowfall ? `snow ${fmtIn(c.snowfall)}` : null },
+      val: precNow != null ? fmtIn(precNow) : "—",
+      sub: null },
     { label: "Pressure", icon: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12,7 12,12 15,14"/></svg>`,
-      val: c.surface_pressure != null ? (c.surface_pressure * 0.02953).toFixed(2) + " <span style='font-size:14px;color:var(--muted)'>inHg</span>" : "—",
-      sub: c.surface_pressure != null ? Math.round(c.surface_pressure) + " hPa" : null },
+      val: pressIn != null ? pressIn.toFixed(2) + " <span style='font-size:14px;color:var(--muted)'>inHg</span>" : "—",
+      sub: pressIn != null ? Math.round(pressIn / 0.02953) + " hPa" : null },
   ];
   metrics.innerHTML = items.map(m => `
     <div class="metric">
@@ -679,19 +692,17 @@ function renderHero(om) {
 
 /* ── Render: HOURLY (chart + strip) ─────────────────────────────────── */
 let hourlyChart;
-function renderHourly(om) {
-  const h = om.hourly;
-  if (!h || !h.time) return;
-  const nowH = new Date();
-  // Trim to the next 48 hours starting from current hour
-  const idxStart = h.time.findIndex(t => new Date(t).getTime() >= nowH.getTime() - 1800000);
-  const start = Math.max(0, idxStart);
-  const n = Math.min(48, h.time.length - start);
-  const times = h.time.slice(start, start + n);
-  const temps = h.temperature_2m.slice(start, start + n);
-  const probs = h.precipitation_probability.slice(start, start + n);
-  const precs = h.precipitation.slice(start, start + n);
-  const codes = h.weather_code.slice(start, start + n);
+function renderHourly(eng) {
+  const h = eng.hourly || [];
+  if (!h.length) return;
+  // Engine already trims to future hours; just take first 48.
+  const slice = h.slice(0, 48);
+  const times = slice.map(x => x.time);
+  const temps = slice.map(x => x.temperature_2m);
+  const probs = slice.map(x => x.precipitation_probability);
+  const precs = slice.map(x => x.precipitation);
+  const codes = slice.map(x => x.weather_code);
+  const n = slice.length;
 
   const labels = times.map(t => new Date(t).toLocaleTimeString("en-US", { hour: "numeric" }));
   const ctx = document.getElementById("hourlyChart").getContext("2d");
@@ -757,46 +768,50 @@ function renderHourly(om) {
 }
 
 /* ── Render: 10-DAY ─────────────────────────────────────────────────── */
-function renderDaily(om) {
+function renderDaily(eng) {
   const list = document.getElementById("dailyList");
-  const d = om.daily;
-  if (!d || !d.time) { list.innerHTML = '<div class="err">Daily forecast unavailable.</div>'; return; }
-  const n = Math.min(10, d.time.length);
-  const his = d.temperature_2m_max.slice(0, n), los = d.temperature_2m_min.slice(0, n);
-  const gMin = Math.min(...los) - 2;
-  const gMax = Math.max(...his) + 2;
+  const d = eng.daily || [];
+  if (!d.length) { list.innerHTML = '<div class="err">Daily forecast unavailable.</div>'; return; }
+  const n = Math.min(10, d.length);
+  const his = d.slice(0, n).map(x => x.temperature_max_f).filter(v => v != null);
+  const los = d.slice(0, n).map(x => x.temperature_min_f).filter(v => v != null);
+  const gMin = (los.length ? Math.min(...los) : 0) - 2;
+  const gMax = (his.length ? Math.max(...his) : 0) + 2;
   const span = gMax - gMin || 1;
   let html = "";
   for (let i = 0; i < n; i++) {
-    const code = d.weather_code[i];
-    const lo = los[i], hi = his[i];
-    const barLeft = ((lo - gMin) / span) * 100;
-    const barRight = ((hi - gMin) / span) * 100;
-    const pp = d.precipitation_sum[i], ppct = d.precipitation_probability_max[i];
+    const row = d[i];
+    const code = row.weather_code;
+    const lo = row.temperature_min_f, hi = row.temperature_max_f;
+    const barLeft = lo != null ? ((lo - gMin) / span) * 100 : 0;
+    const barRight = hi != null ? ((hi - gMin) / span) * 100 : 0;
+    const pp = row.precipitation_sum_in, ppct = row.precipitation_probability_max;
     html += `
       <div class="day-row">
-        <div class="dow"><span class="${i===0?'today':''}">${dayLabel(d.time[i], i)}</span></div>
+        <div class="dow"><span class="${i===0?'today':''}">${dayLabel(row.date, i)}</span></div>
         <div class="di">${iconHTML(wmoSlug(code), true)}</div>
-        <div class="lo mono">${fmtTemp(lo)}°</div>
+        <div class="lo mono">${lo != null ? fmtTemp(lo) + "°" : "—"}</div>
         <div class="bar"><div class="fill" style="left:${barLeft}%;width:${Math.max(4, barRight-barLeft)}%"></div></div>
-        <div class="hi mono">${fmtTemp(hi)}°</div>
+        <div class="hi mono">${hi != null ? fmtTemp(hi) + "°" : "—"}</div>
         <div class="pp">${pp > 0.01 ? fmtIn(pp) : ""} ${ppct ? `<span class="pct">${ppct}%</span>` : ""}</div>
       </div>
     `;
   }
   list.innerHTML = html;
-  document.getElementById("dailySrc").textContent = `Open-Meteo multi-model · ${d.time[0]} → ${d.time[n-1]}`;
+  const nModels = (eng.provenance?.hourly_blend?.models_returned || []).length;
+  document.getElementById("dailySrc").textContent =
+    `Cool Weather engine · ${nModels}-model blend · ${d[0].date} → ${d[n-1].date}`;
 }
 
 /* ── Render: PRECIP CHART ───────────────────────────────────────────── */
 let precipChart;
-function renderPrecipChart(om) {
-  const d = om.daily;
-  if (!d) return;
-  const n = Math.min(10, d.time.length);
-  const labels = d.time.slice(0, n).map((t, i) => dayLabel(t, i));
-  const sums = d.precipitation_sum.slice(0, n);
-  const pcts = d.precipitation_probability_max.slice(0, n);
+function renderPrecipChart(eng) {
+  const d = eng.daily || [];
+  if (!d.length) return;
+  const n = Math.min(10, d.length);
+  const labels = d.slice(0, n).map((x, i) => dayLabel(x.date, i));
+  const sums = d.slice(0, n).map(x => x.precipitation_sum_in || 0);
+  const pcts = d.slice(0, n).map(x => x.precipitation_probability_max || 0);
 
   const ctx = document.getElementById("precipCanvas").getContext("2d");
   if (precipChart) precipChart.destroy();
@@ -838,26 +853,21 @@ function renderPrecipChart(om) {
 }
 
 /* ── Render: engine P(≥T) ───────────────────────────────────────────── */
-function renderEngine() {
+function renderEngine(eng) {
   const el = document.getElementById("excGrid");
   const note = document.getElementById("engineNote");
-  const rows = (STATE.prospective || []).filter(r =>
-    r.variant_id && r.variant_id.startsWith("integrated_engine_v1") &&
-    r.station_id === ENGINE_STATION && r.status === "complete"
-  ).sort((a,b) => a.issuance_utc.localeCompare(b.issuance_utc));
-  const latest = rows.slice(-4);
-  if (latest.length === 0) {
-    el.innerHTML = "";
-    document.getElementById("engineSrc").textContent = "engine not yet issued — showing Open-Meteo fallback";
-    renderEngineFallback();
+  const exc = eng.exceedance_24h;
+  if (!exc || !exc.probabilities) {
+    el.innerHTML = `<div class="err">Engine has not issued a 24-hour exceedance forecast yet.
+      These cells populate on the next Integrated Engine V1 cron fire (4×/day).
+      No external forecast is substituted — our rule is engine or nothing.</div>`;
+    document.getElementById("engineSrc").textContent = "awaiting first integrated_engine_v1 issuance";
+    note.textContent = "";
     return;
   }
-  const byT = {};
-  for (const r of latest) if (r.exceedance_threshold_in != null) byT[r.exceedance_threshold_in] = r.probability;
-  const latestMeta = latest[latest.length-1];
   el.innerHTML = "";
   for (const T of [0.10, 0.25, 0.50, 1.00]) {
-    const p = byT[T];
+    const p = exc.probabilities[T];
     if (p == null) continue;
     el.innerHTML += `
       <div class="exc">
@@ -867,55 +877,32 @@ function renderEngine() {
       </div>
     `;
   }
+  const variantShort = exc.variant.replace("integrated_engine_v1_", "");
   document.getElementById("engineSrc").textContent =
-    `from our integrated_engine_v1 · issued ${new Date(latestMeta.issuance_utc).toLocaleString("en-US", {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})}`;
-  note.textContent = `Valid ${new Date(latestMeta.valid_start_utc).toLocaleString("en-US", {month:"short", day:"numeric", hour:"numeric"})} → ${new Date(latestMeta.valid_end_utc).toLocaleString("en-US", {month:"short", day:"numeric", hour:"numeric"})}. Coherent across thresholds via isotonic projection.`;
-}
-
-function renderEngineFallback() {
-  // Use Open-Meteo daily precip_sum as a rough proxy for first-day P(≥T).
-  const d = STATE.openMeteo?.daily;
-  const el = document.getElementById("excGrid");
-  if (!d) { el.innerHTML = '<div class="err">No engine or fallback data.</div>'; return; }
-  const total = d.precipitation_sum[0] || 0;
-  const prob = d.precipitation_probability_max[0] || 0;
-  // Heuristic: scale ensemble-equivalent exceedance from day-1 POP
-  const scale = { 0.10: 1.0, 0.25: 0.65, 0.50: 0.35, 1.00: 0.1 };
-  const html = Object.entries(scale).map(([T, k]) => {
-    const p = Math.min(1, (prob / 100) * k * (total > parseFloat(T) ? 1.2 : 0.7));
-    return `
-      <div class="exc">
-        <div class="el">P(≥ ${parseFloat(T).toFixed(2)}")</div>
-        <div class="ev mono">${fmtPct(p)}</div>
-        <div class="emeter"><div class="efill" style="width:${Math.round(p*100)}%"></div></div>
-      </div>`;
-  }).join("");
-  el.innerHTML = html;
-  document.getElementById("engineNote").innerHTML =
-    "Heuristic placeholder derived from Open-Meteo POP. Our independent engine populates these cells on each cron fire (4×/day).";
+    `from our ${exc.variant} · issued ${new Date(exc.issuance_utc).toLocaleString("en-US", {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})}`;
+  const missing = exc.missing_components?.length
+    ? ` · degraded (missing ${exc.missing_components.join(", ")})` : "";
+  note.textContent =
+    `Valid ${new Date(exc.valid_start_utc).toLocaleString("en-US", {month:"short", day:"numeric", hour:"numeric"})}` +
+    ` → ${new Date(exc.valid_end_utc).toLocaleString("en-US", {month:"short", day:"numeric", hour:"numeric"})}` +
+    `. Coherent across thresholds via isotonic projection${missing}.`;
 }
 
 /* ── Render: operating windows ───────────────────────────────────────── */
-function renderOpWindows() {
+function renderOpWindows(eng) {
   const grid = document.getElementById("opWinGrid");
-  const rows = (STATE.prospective || []).filter(r =>
-    r.variant_id === "op_window_hrrr_cal" && r.station_id === ENGINE_STATION
-  ).sort((a,b) => a.issuance_utc.localeCompare(b.issuance_utc));
-  const latestByHorizon = {};
-  for (const r of rows) latestByHorizon[r.horizon_name] = r;
+  const opw = eng.operating_windows || [];
+  const byHorizon = {};
+  for (const r of opw) byHorizon[r.horizon] = r;
 
-  // If we have engine data, use it. Otherwise fall back to Open-Meteo hourly POP
   const horizons = [1, 2, 4, 6, 8, 12];
   let html = "";
-  const haveEngine = Object.keys(latestByHorizon).length > 0;
+  let anyPresent = false;
   for (const h of horizons) {
     const key = `op_window_${h}h`;
-    const r = latestByHorizon[key];
-    let p = r?.probability_dry;
-    if (p == null) {
-      // Fallback: compute from Open-Meteo hourly precip
-      p = dryProbFromOpenMeteo(h);
-    }
+    const r = byHorizon[key];
+    const p = r?.probability_dry;
+    if (p != null) anyPresent = true;
     const cls = p == null ? "" : (p >= 0.90 ? "good" : p >= 0.70 ? "warn" : "bad");
     html += `
       <div class="ow">
@@ -925,20 +912,12 @@ function renderOpWindows() {
       </div>`;
   }
   grid.innerHTML = html;
-}
-function dryProbFromOpenMeteo(nHours) {
-  const h = STATE.openMeteo?.hourly;
-  if (!h) return null;
-  const nowH = new Date();
-  const start = h.time.findIndex(t => new Date(t).getTime() >= nowH.getTime());
-  if (start < 0) return null;
-  // Each hour's precip < 0.01 and POP < 50 → "dry". Combine POPs multiplicatively.
-  let pDry = 1;
-  for (let i = start; i < Math.min(start + nHours, h.time.length); i++) {
-    const pWet = (h.precipitation_probability[i] ?? 0) / 100;
-    pDry *= (1 - pWet * 0.9); // 0.9 because POP of 100 doesn't mean certainty of >=0.01
+  if (!anyPresent) {
+    grid.insertAdjacentHTML("afterend",
+      '<div class="err" style="margin-top:12px">Operating-window engine has not issued forecasts yet. '
+      + 'These populate on the next op-window cron fire (4×/day). No external forecast is substituted.</div>'
+    );
   }
-  return Math.max(0, Math.min(1, pDry));
 }
 
 /* ── Render: RADAR (Leaflet + RainViewer) ──────────────────────────── */
@@ -1033,7 +1012,7 @@ function initTheme() {
     document.documentElement.setAttribute("data-theme", next);
     localStorage.setItem("cw-theme", next);
     // Redraw charts for new colors
-    if (STATE.openMeteo) { renderHourly(STATE.openMeteo); renderPrecipChart(STATE.openMeteo); }
+    if (STATE.engine) { renderHourly(STATE.engine); renderPrecipChart(STATE.engine); }
   });
 }
 
@@ -1042,27 +1021,52 @@ function safeRun(fn, label) {
   try { fn(); } catch (e) { console.error("[" + label + "]", e); }
 }
 
+function showEngineNotYetIssued() {
+  document.getElementById("heroTemp").textContent = "—";
+  document.getElementById("heroTemp").classList.remove("skel");
+  document.getElementById("heroCond").textContent = "Engine initializing";
+  document.getElementById("heroCond").classList.remove("skel");
+  document.getElementById("heroFeels").textContent =
+    "Our independent forecasting engine runs every 30 minutes. First forecast arrives shortly.";
+  document.getElementById("heroFeels").classList.remove("skel");
+  document.getElementById("heroAsOf").innerHTML =
+    "<span>No external forecast is substituted — our rule is our engine or nothing.</span>";
+}
+
+function engineIsBootstrap(eng) {
+  return !eng || !eng.issuance_utc || !eng.hourly || eng.hourly.length === 0;
+}
+
 async function main() {
   initTheme();
   try {
-    STATE.openMeteo = await fetchOpenMeteo();
+    STATE.engine = await fetchLiveEngine();
   } catch (e) {
-    console.error("[openMeteo]", e);
-    document.getElementById("heroCond").textContent = "Live source unavailable";
-    document.getElementById("heroCond").classList.remove("skel");
+    console.error("[live_engine]", e);
+    showEngineNotYetIssued();
+    try { STATE.health = await fetchRepoJSON("backtest/ops_health_summary.json"); } catch {}
+    safeRun(() => renderHealth(), "renderHealth");
+    safeRun(() => renderRadar(), "renderRadar");
     return;
   }
-  // Each render isolated — a chart failure must not blank out the hero.
-  safeRun(() => renderHero(STATE.openMeteo), "renderHero");
-  safeRun(() => renderHourly(STATE.openMeteo), "renderHourly");
-  safeRun(() => renderDaily(STATE.openMeteo), "renderDaily");
-  safeRun(() => renderPrecipChart(STATE.openMeteo), "renderPrecipChart");
 
-  // Repo data (engine, health). Fallbacks render even if these fail.
-  try { STATE.prospective = await fetchRepoJSONL("data/prospective_forecasts.jsonl"); } catch {}
-  try { STATE.health      = await fetchRepoJSON("backtest/ops_health_summary.json"); } catch {}
-  safeRun(() => renderEngine(), "renderEngine");
-  safeRun(() => renderOpWindows(), "renderOpWindows");
+  if (engineIsBootstrap(STATE.engine)) {
+    showEngineNotYetIssued();
+    try { STATE.health = await fetchRepoJSON("backtest/ops_health_summary.json"); } catch {}
+    safeRun(() => renderHealth(), "renderHealth");
+    safeRun(() => renderRadar(), "renderRadar");
+    return;
+  }
+
+  // Each render isolated — a chart failure must not blank the hero.
+  safeRun(() => renderHero(STATE.engine), "renderHero");
+  safeRun(() => renderHourly(STATE.engine), "renderHourly");
+  safeRun(() => renderDaily(STATE.engine), "renderDaily");
+  safeRun(() => renderPrecipChart(STATE.engine), "renderPrecipChart");
+  safeRun(() => renderEngine(STATE.engine), "renderEngine");
+  safeRun(() => renderOpWindows(STATE.engine), "renderOpWindows");
+
+  try { STATE.health = await fetchRepoJSON("backtest/ops_health_summary.json"); } catch {}
   safeRun(() => renderHealth(), "renderHealth");
   safeRun(() => renderRadar(), "renderRadar");
 }
