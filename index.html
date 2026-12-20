@@ -10,8 +10,7 @@
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ctext y='32' font-size='32'%3E%E2%98%80%EF%B8%8F%3C/text%3E%3C/svg%3E">
 <link rel="preconnect" href="https://api.open-meteo.com">
 <link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
-      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Instrument+Serif:ital@0;1&display=swap');
 
@@ -454,11 +453,9 @@
   <a href="https://github.com/kwcool87/weather-tracker" target="_blank" rel="noopener">source</a>
 </footer>
 
-<!-- Chart.js + Leaflet CDN -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"
-        integrity="sha512-RyjakPsRavfFv/NR/eBjxSGH4xOp7lPbPsi5X57cWhPnMYTBW79NXyoXvkY9uYgLEtsIAkHEqwTopWc3oCVy+w==" crossorigin="anonymous"></script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<!-- Chart.js + Leaflet CDN (no SRI: browsers would block on any version drift) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
 <script>
 /* ═════════════════════════════════════════════════════════════════════
@@ -947,10 +944,11 @@ function dryProbFromOpenMeteo(nHours) {
 /* ── Render: RADAR (Leaflet + RainViewer) ──────────────────────────── */
 let map, radarLayers = [], rvTimes = [], rvPtr = 0, rvInterval = null, radarAnim = false;
 async function renderRadar() {
-  map = L.map("radar-map", { zoomControl: true, attributionControl: false });
+  map = L.map("radar-map", { zoomControl: true, attributionControl: true });
   map.setView([STATION.lat, STATION.lon], 8);
-  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png", {
-    maxZoom: 14, subdomains: "abcd",
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 14, subdomains: "abc",
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(map);
   L.marker([STATION.lat, STATION.lon]).addTo(map);
   const rv = await fetchRainviewerIndex();
@@ -1040,26 +1038,33 @@ function initTheme() {
 }
 
 /* ── Main ──────────────────────────────────────────────────────────── */
+function safeRun(fn, label) {
+  try { fn(); } catch (e) { console.error("[" + label + "]", e); }
+}
+
 async function main() {
   initTheme();
   try {
     STATE.openMeteo = await fetchOpenMeteo();
-    renderHero(STATE.openMeteo);
-    renderHourly(STATE.openMeteo);
-    renderDaily(STATE.openMeteo);
-    renderPrecipChart(STATE.openMeteo);
   } catch (e) {
+    console.error("[openMeteo]", e);
     document.getElementById("heroCond").textContent = "Live source unavailable";
     document.getElementById("heroCond").classList.remove("skel");
-    console.error(e);
+    return;
   }
-  // Repo data (engine, health). Fallbacks are rendered even if these fail.
-  STATE.prospective = await fetchRepoJSONL("data/prospective_forecasts.jsonl");
-  STATE.health      = await fetchRepoJSON("backtest/ops_health_summary.json");
-  renderEngine();
-  renderOpWindows();
-  renderHealth();
-  renderRadar();
+  // Each render isolated — a chart failure must not blank out the hero.
+  safeRun(() => renderHero(STATE.openMeteo), "renderHero");
+  safeRun(() => renderHourly(STATE.openMeteo), "renderHourly");
+  safeRun(() => renderDaily(STATE.openMeteo), "renderDaily");
+  safeRun(() => renderPrecipChart(STATE.openMeteo), "renderPrecipChart");
+
+  // Repo data (engine, health). Fallbacks render even if these fail.
+  try { STATE.prospective = await fetchRepoJSONL("data/prospective_forecasts.jsonl"); } catch {}
+  try { STATE.health      = await fetchRepoJSON("backtest/ops_health_summary.json"); } catch {}
+  safeRun(() => renderEngine(), "renderEngine");
+  safeRun(() => renderOpWindows(), "renderOpWindows");
+  safeRun(() => renderHealth(), "renderHealth");
+  safeRun(() => renderRadar(), "renderRadar");
 }
 
 /* Service worker */
