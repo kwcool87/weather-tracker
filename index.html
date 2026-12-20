@@ -217,30 +217,55 @@
   .hour .htemp { font-size: 15px; color: var(--bright); font-weight: 600; }
   .hour .hprec { font-size: 10px; color: var(--rain); margin-top: 2px; min-height: 12px; font-weight: 500; }
 
-  /* ─── Daily ─────────────────────────────────────────────────────────── */
-  .daily { display: flex; flex-direction: column; }
-  .day-row {
-    display: grid; grid-template-columns: 72px 36px 44px 1fr 44px;
-    gap: 14px; align-items: center;
-    padding: 12px 4px; border-bottom: 1px solid var(--divider);
+  /* ─── Daily (horizontal scroll-snap) ────────────────────────────────── */
+  .daily {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding: 4px 2px 10px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
   }
-  .day-row:last-child { border-bottom: 0; }
-  .day-row .dow { color: var(--text); font-weight: 500; }
-  .day-row .dow .today { color: var(--bright); font-weight: 700; }
-  .day-row .di { width: 26px; height: 26px; }
-  .day-row .di svg { width: 100%; height: 100%; }
-  .day-row .lo { color: var(--dim); font-size: 14px; text-align: right; }
-  .day-row .hi { color: var(--bright); font-size: 15px; font-weight: 600; }
-  .day-row .bar {
-    position: relative; height: 6px; background: var(--divider); border-radius: 100px;
+  .daily::-webkit-scrollbar { height: 6px; }
+  .daily::-webkit-scrollbar-thumb { background: var(--border); border-radius: 100px; }
+  .day-card {
+    flex: 0 0 90px;
+    display: flex; flex-direction: column; align-items: center;
+    gap: 6px;
+    padding: 14px 8px 12px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    scroll-snap-align: start;
+    transition: background .15s, border-color .15s;
   }
-  .day-row .bar .fill {
+  .day-card:hover { background: var(--surface); border-color: var(--text); }
+  .day-card .dow { font-size: 12px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .day-card .dow .today { color: var(--bright); font-weight: 800; }
+  .day-card .di { width: 34px; height: 34px; }
+  .day-card .di svg { width: 100%; height: 100%; }
+  .day-card .temps { display: flex; gap: 8px; align-items: baseline; }
+  .day-card .hi { color: var(--bright); font-size: 16px; font-weight: 700; }
+  .day-card .lo { color: var(--dim); font-size: 13px; }
+  .day-card .bar {
+    position: relative; width: 100%; height: 5px;
+    background: var(--divider); border-radius: 100px; margin-top: 2px;
+  }
+  .day-card .bar .fill {
     position: absolute; top: 0; bottom: 0;
     background: linear-gradient(90deg, #60a5fa, #fbbf24, #f87171);
     border-radius: 100px;
   }
-  .day-row .pp { color: var(--rain); font-size: 12px; text-align: right; font-weight: 500; min-width: 36px; }
-  .day-row .pp .pct { font-size: 11px; color: var(--muted); }
+  .day-card .pp {
+    color: var(--rain); font-size: 11px; font-weight: 600;
+    min-height: 14px; text-align: center; line-height: 1.2;
+  }
+  .day-card .pp .pct { font-size: 10px; color: var(--muted); font-weight: 500; display: block; }
+  @media (min-width: 900px) {
+    .daily { overflow-x: visible; }
+    .day-card { flex: 1 1 0; min-width: 0; }
+  }
 
   /* ─── Precipitation chart ──────────────────────────────────────────── */
   .precip-chart-wrap canvas { height: 180px !important; }
@@ -787,13 +812,15 @@ function renderDaily(eng) {
     const barRight = hi != null ? ((hi - gMin) / span) * 100 : 0;
     const pp = row.precipitation_sum_in, ppct = row.precipitation_probability_max;
     html += `
-      <div class="day-row">
+      <div class="day-card">
         <div class="dow"><span class="${i===0?'today':''}">${dayLabel(row.date, i)}</span></div>
         <div class="di">${iconHTML(wmoSlug(code), true)}</div>
-        <div class="lo mono">${lo != null ? fmtTemp(lo) + "°" : "—"}</div>
+        <div class="temps mono">
+          <span class="hi">${hi != null ? fmtTemp(hi) + "°" : "—"}</span>
+          <span class="lo">${lo != null ? fmtTemp(lo) + "°" : "—"}</span>
+        </div>
         <div class="bar"><div class="fill" style="left:${barLeft}%;width:${Math.max(4, barRight-barLeft)}%"></div></div>
-        <div class="hi mono">${hi != null ? fmtTemp(hi) + "°" : "—"}</div>
-        <div class="pp">${pp > 0.01 ? fmtIn(pp) : ""} ${ppct ? `<span class="pct">${ppct}%</span>` : ""}</div>
+        <div class="pp">${pp > 0.01 ? fmtIn(pp) : ""}${ppct ? `<span class="pct">${ppct}%</span>` : ""}</div>
       </div>
     `;
   }
