@@ -84,6 +84,7 @@
   .dot-aw   { background: var(--aw); }
   .dot-hrrr { background: var(--hrrr); }
   .dot-bam  { background: #facc15; }
+  .dot-cw   { background: #06b6d4; }
 
   .pill { display: inline-block; padding: 2px 8px; border-radius: 4px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; }
 
@@ -241,12 +242,13 @@ const LR_LABEL = { cpc_610: "NOAA CPC 6–10 day", cpc_814: "NOAA CPC 8–14 day
                    cpc_month: "NOAA CPC monthly", cfs: "CFSv2 ensemble", gfs_ens: "GFS ensemble",
                    bam_wk34: "BAM week 3–4", bam_month: "BAM monthly", bam_season: "BAM seasonal" };
 const SOURCES = [
-  { id: "nws",      label: "NWS / Weather.gov",  color: "#38bdf8", dot: "dot-wu"   },
-  { id: "om_gfs",   label: "Open-Meteo GFS",     color: "#4ade80", dot: "dot-wc"   },
-  { id: "om_ecmwf", label: "Open-Meteo ECMWF",   color: "#a78bfa", dot: "dot-ecmwf"},
-  { id: "om_icon",  label: "Open-Meteo ICON",     color: "#f472b6", dot: "dot-icon" },
-  { id: "hrrr",     label: "NOAA HRRR",           color: "#fb923c", dot: "dot-hrrr" },
-  { id: "bam",      label: "BAM Weather",         color: "#facc15", dot: "dot-bam"  },
+  { id: "cool_weather", label: "Cool Weather (ours)", color: "#06b6d4", dot: "dot-cw"   },
+  { id: "nws",          label: "NWS / Weather.gov",   color: "#38bdf8", dot: "dot-wu"   },
+  { id: "om_gfs",       label: "Open-Meteo GFS",      color: "#4ade80", dot: "dot-wc"   },
+  { id: "om_ecmwf",     label: "Open-Meteo ECMWF",    color: "#a78bfa", dot: "dot-ecmwf"},
+  { id: "om_icon",      label: "Open-Meteo ICON",     color: "#f472b6", dot: "dot-icon" },
+  { id: "hrrr",         label: "NOAA HRRR",           color: "#fb923c", dot: "dot-hrrr" },
+  { id: "bam",          label: "BAM Weather",         color: "#facc15", dot: "dot-bam"  },
 ];
 const SRC = Object.fromEntries(SOURCES.map(s => [s.id, s]));
 let charts = {};
