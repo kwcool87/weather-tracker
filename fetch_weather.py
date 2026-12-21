@@ -34,12 +34,13 @@ HEADERS = {"User-Agent": "weather-tracker/1.0 (github.com/kwcool87/weather-track
 STATION = ("RID", "IN_ASOS")      # Richmond Municipal Airport ASOS, via IEM
 
 SOURCES = [
-    {"id": "nws",      "label": "NWS / Weather.gov"},
-    {"id": "om_gfs",   "label": "Open-Meteo GFS"},
-    {"id": "om_ecmwf", "label": "Open-Meteo ECMWF"},
-    {"id": "om_icon",  "label": "Open-Meteo ICON"},
-    {"id": "hrrr",     "label": "NOAA HRRR"},
-    {"id": "bam",      "label": "BAM Weather", "needs": ("BAM_EMAIL", "BAM_PASSWORD")},
+    {"id": "nws",          "label": "NWS / Weather.gov"},
+    {"id": "om_gfs",       "label": "Open-Meteo GFS"},
+    {"id": "om_ecmwf",     "label": "Open-Meteo ECMWF"},
+    {"id": "om_icon",      "label": "Open-Meteo ICON"},
+    {"id": "hrrr",         "label": "NOAA HRRR"},
+    {"id": "bam",          "label": "BAM Weather", "needs": ("BAM_EMAIL", "BAM_PASSWORD")},
+    {"id": "cool_weather", "label": "Cool Weather (ours)"},
 ]
 BAM_API = "https://bamweather.com/api"
 BAM_LOCATION_ID = 40412           # Kevin's saved Fountain City location in the BAM app
@@ -417,13 +418,55 @@ def fetch_bam(log_date):
         })
     return out
 
+# ── Source 7: Cool Weather (our independent engine) ──────────────────────
+def fetch_cool_weather(log_date):
+    """Snapshot our own live-engine forecast for the next 10 local days so
+    it's scored side-by-side with NWS/BAM/Open-Meteo in the accuracy
+    tracker. Reads data/live_engine.json (produced every 30 min by
+    engine/live_engine.py) and emits one row per day with the engine's
+    daily high/low/precip-sum and precip-probability.
+
+    The engine itself is a blend of raw numerical models (ECMWF, GFS,
+    ICON, GFS-GraphCast, UKMO, GEM via Open-Meteo's &models= transport,
+    plus our own calibration pipeline where applicable). No finished
+    external forecast is used as an engine input.
+    """
+    path = Path(__file__).resolve().parent / "data" / "live_engine.json"
+    if not path.exists():
+        print(f"  live_engine.json missing — engine has not issued yet.")
+        return []
+    payload = json.loads(path.read_text())
+    if not payload.get("issuance_utc") or not payload.get("daily"):
+        print(f"  live_engine.json is bootstrap placeholder — engine has not issued yet.")
+        return []
+    issuance = payload["issuance_utc"]
+    models   = payload.get("provenance", {}).get("hourly_blend", {}).get("models_returned", [])
+    algo_v   = payload.get("algorithm_version", "live_engine")
+    out = []
+    for d in payload["daily"][:10]:
+        out.append({
+            "date":          d["date"],
+            "high":          d.get("temperature_max_f"),
+            "low":           d.get("temperature_min_f"),
+            "cloud_cover":   None,  # engine doesn't export a daily cloud scalar yet
+            "precip_prob":   d.get("precipitation_probability_max"),
+            "precip_amount": d.get("precipitation_sum_in"),
+            "cw_issuance_utc":  issuance,
+            "cw_algorithm":     algo_v,
+            "cw_model_count":   len(models),
+            "cw_models":        ",".join(models),
+        })
+    return out
+
+
 FETCH_FNS = {
-    "nws":      fetch_nws,
-    "om_gfs":   fetch_om_gfs,
-    "om_ecmwf": fetch_om_ecmwf,
-    "om_icon":  fetch_om_icon,
-    "hrrr":     fetch_hrrr,
-    "bam":      fetch_bam,
+    "nws":          fetch_nws,
+    "om_gfs":       fetch_om_gfs,
+    "om_ecmwf":     fetch_om_ecmwf,
+    "om_icon":      fetch_om_icon,
+    "hrrr":         fetch_hrrr,
+    "bam":          fetch_bam,
+    "cool_weather": fetch_cool_weather,
 }
 
 # ── Actuals: Open-Meteo archive (primary) ────────────────────────────────
@@ -661,11 +704,13 @@ def main():
                     "precip_prob":   day.get("precip_prob"),
                     "precip_amount": day.get("precip_amount"),
                 }
-                # Persist extended agronomic fields (HRRR only — absent on other sources)
+                # Persist extended per-source fields (absent on other sources)
                 for xk in ("shortwave_radiation", "wind_speed_max",
                             "humidity_max", "humidity_min", "humidity_avg",
                             "bam_high_p10", "bam_high_p90", "bam_low_p10", "bam_low_p90",
-                            "bam_rain_max", "bam_rain_p010"):
+                            "bam_rain_max", "bam_rain_p010",
+                            "cw_issuance_utc", "cw_algorithm",
+                            "cw_model_count", "cw_models"):
                     if xk in day:
                         entry[xk] = day[xk]
                 forecasts.append(entry)
