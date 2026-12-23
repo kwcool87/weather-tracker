@@ -1,6 +1,6 @@
 {
-  "logged_date": "2026-12-22",
-  "issued_at": "2026-12-22T08:40:55.405311-05:00",
+  "logged_date": "2026-12-23",
+  "issued_at": "2026-12-23T08:21:06.621633-05:00",
   "days": [
     {
       "variant": "v0_handtuned_enh",
@@ -8,18 +8,90 @@
       "source_group": "enhanced",
       "engine_version": "forecast_engine/1.3.0",
       "algorithm_version": "handtuned/1.0",
-      "issuance_id": "b2ad2488-71e1-4201-9091-fa835263bb79",
-      "issued_at": "2026-12-22T08:40:55.405311-05:00",
-      "training_window_end": "2026-12-21",
-      "logged_date": "2026-12-22",
-      "target_date": "2026-12-22",
+      "issuance_id": "d8ea2eb0-654b-429e-ac13-bbe8dacb525a",
+      "issued_at": "2026-12-23T08:21:06.621633-05:00",
+      "training_window_end": "2026-12-22",
+      "logged_date": "2026-12-23",
+      "target_date": "2026-12-23",
       "lead_days": 0,
       "high": 57,
-      "low": 39,
+      "low": 44,
+      "precip_amount": 1.03,
+      "precip_prob": 97,
+      "precip_prob_experimental": true,
+      "cloud_cover": 98,
+      "inputs": {
+        "high": {
+          "chosen_source": "om_icon"
+        },
+        "low": {
+          "chosen_source": "om_gfs"
+        },
+        "precip_amount": {
+          "chosen_source": "hrrr"
+        },
+        "precip_prob": {
+          "chosen_source": "nws"
+        },
+        "cloud_cover": {
+          "chosen_source": "om_icon"
+        }
+      }
+    },
+    {
+      "variant": "v0_handtuned_enh",
+      "method": "handtuned",
+      "source_group": "enhanced",
+      "engine_version": "forecast_engine/1.3.0",
+      "algorithm_version": "handtuned/1.0",
+      "issuance_id": "a165e3e1-1784-4fc8-9406-4b4ba0bead81",
+      "issued_at": "2026-12-23T08:21:06.621633-05:00",
+      "training_window_end": "2026-12-22",
+      "logged_date": "2026-12-23",
+      "target_date": "2026-12-24",
+      "lead_days": 1,
+      "high": 52,
+      "low": 26,
+      "precip_amount": 0.07,
+      "precip_prob": 30,
+      "precip_prob_experimental": true,
+      "cloud_cover": 73,
+      "inputs": {
+        "high": {
+          "chosen_source": "om_icon"
+        },
+        "low": {
+          "chosen_source": "om_gfs"
+        },
+        "precip_amount": {
+          "chosen_source": "hrrr"
+        },
+        "precip_prob": {
+          "chosen_source": "nws"
+        },
+        "cloud_cover": {
+          "chosen_source": "om_icon"
+        }
+      }
+    },
+    {
+      "variant": "v0_handtuned_enh",
+      "method": "handtuned",
+      "source_group": "enhanced",
+      "engine_version": "forecast_engine/1.3.0",
+      "algorithm_version": "handtuned/1.0",
+      "issuance_id": "d622dfdd-1d56-44c4-af36-47211eef021d",
+      "issued_at": "2026-12-23T08:21:06.621633-05:00",
+      "training_window_end": "2026-12-22",
+      "logged_date": "2026-12-23",
+      "target_date": "2026-12-25",
+      "lead_days": 2,
+      "high": 31,
+      "low": 23,
       "precip_amount": 0.0,
       "precip_prob": 1,
       "precip_prob_experimental": true,
-      "cloud_cover": 82,
+      "cloud_cover": 40,
       "inputs": {
         "high": {
           "chosen_source": "om_icon"
@@ -44,124 +116,16 @@
       "source_group": "enhanced",
       "engine_version": "forecast_engine/1.3.0",
       "algorithm_version": "handtuned/1.0",
-      "issuance_id": "ab1e4c9c-a686-42c7-8be8-d1ce084fc991",
-      "issued_at": "2026-12-22T08:40:55.405311-05:00",
-      "training_window_end": "2026-12-21",
-      "logged_date": "2026-12-22",
-      "target_date": "2026-12-23",
-      "lead_days": 1,
-      "high": 58,
-      "low": 43,
-      "precip_amount": 1.04,
-      "precip_prob": 95,
-      "precip_prob_experimental": true,
-      "cloud_cover": 99,
-      "inputs": {
-        "high": {
-          "chosen_source": "om_icon"
-        },
-        "low": {
-          "chosen_source": "om_gfs"
-        },
-        "precip_amount": {
-          "chosen_source": "hrrr"
-        },
-        "precip_prob": {
-          "chosen_source": "nws"
-        },
-        "cloud_cover": {
-          "chosen_source": "om_icon"
-        }
-      }
-    },
-    {
-      "variant": "v0_handtuned_enh",
-      "method": "handtuned",
-      "source_group": "enhanced",
-      "engine_version": "forecast_engine/1.3.0",
-      "algorithm_version": "handtuned/1.0",
-      "issuance_id": "b6bf5740-ff64-40f5-93d1-5160408dea00",
-      "issued_at": "2026-12-22T08:40:55.405311-05:00",
-      "training_window_end": "2026-12-21",
-      "logged_date": "2026-12-22",
-      "target_date": "2026-12-24",
-      "lead_days": 2,
-      "high": 53,
-      "low": 25,
-      "precip_amount": 0.0,
-      "precip_prob": 35,
-      "precip_prob_experimental": true,
-      "cloud_cover": 88,
-      "inputs": {
-        "high": {
-          "chosen_source": "om_icon"
-        },
-        "low": {
-          "chosen_source": "om_gfs"
-        },
-        "precip_amount": {
-          "chosen_source": "hrrr"
-        },
-        "precip_prob": {
-          "chosen_source": "nws"
-        },
-        "cloud_cover": {
-          "chosen_source": "om_icon"
-        }
-      }
-    },
-    {
-      "variant": "v0_handtuned_enh",
-      "method": "handtuned",
-      "source_group": "enhanced",
-      "engine_version": "forecast_engine/1.3.0",
-      "algorithm_version": "handtuned/1.0",
-      "issuance_id": "7c09909e-8ca3-45c9-946d-445784247545",
-      "issued_at": "2026-12-22T08:40:55.405311-05:00",
-      "training_window_end": "2026-12-21",
-      "logged_date": "2026-12-22",
-      "target_date": "2026-12-25",
-      "lead_days": 3,
-      "high": 33,
-      "low": 31,
-      "precip_amount": 0.0,
-      "precip_prob": 0,
-      "precip_prob_experimental": true,
-      "cloud_cover": 25,
-      "inputs": {
-        "high": {
-          "chosen_source": "om_icon"
-        },
-        "low": {
-          "chosen_source": "nws"
-        },
-        "precip_amount": {
-          "chosen_source": "om_icon"
-        },
-        "precip_prob": {
-          "chosen_source": "nws"
-        },
-        "cloud_cover": {
-          "chosen_source": "om_icon"
-        }
-      }
-    },
-    {
-      "variant": "v0_handtuned_enh",
-      "method": "handtuned",
-      "source_group": "enhanced",
-      "engine_version": "forecast_engine/1.3.0",
-      "algorithm_version": "handtuned/1.0",
-      "issuance_id": "8f16eb9d-2c53-4bb5-9243-973b712e9063",
-      "issued_at": "2026-12-22T08:40:55.405311-05:00",
-      "training_window_end": "2026-12-21",
-      "logged_date": "2026-12-22",
+      "issuance_id": "fba39d4a-1220-4b5c-bbb6-7c0701a541cc",
+      "issued_at": "2026-12-23T08:21:06.621633-05:00",
+      "training_window_end": "2026-12-22",
+      "logged_date": "2026-12-23",
       "target_date": "2026-12-26",
-      "lead_days": 4,
-      "high": 40,
-      "low": 31,
+      "lead_days": 3,
+      "high": 41,
+      "low": 32,
       "precip_amount": 0.0,
-      "precip_prob": 3,
+      "precip_prob": 2,
       "precip_prob_experimental": true,
       "cloud_cover": 80,
       "inputs": {
@@ -188,18 +152,18 @@
       "source_group": "enhanced",
       "engine_version": "forecast_engine/1.3.0",
       "algorithm_version": "handtuned/1.0",
-      "issuance_id": "81ace878-57d9-4efe-9be7-783fa5f6d690",
-      "issued_at": "2026-12-22T08:40:55.405311-05:00",
-      "training_window_end": "2026-12-21",
-      "logged_date": "2026-12-22",
+      "issuance_id": "c800d85d-ed91-45dd-9065-6e92816d32cf",
+      "issued_at": "2026-12-23T08:21:06.621633-05:00",
+      "training_window_end": "2026-12-22",
+      "logged_date": "2026-12-23",
       "target_date": "2026-12-27",
-      "lead_days": 5,
-      "high": 35,
-      "low": 28,
-      "precip_amount": 0.0,
-      "precip_prob": 26,
+      "lead_days": 4,
+      "high": 39,
+      "low": 27,
+      "precip_amount": 0.22,
+      "precip_prob": 40,
       "precip_prob_experimental": true,
-      "cloud_cover": 65,
+      "cloud_cover": 96,
       "inputs": {
         "high": {
           "chosen_source": "om_icon"
@@ -224,18 +188,54 @@
       "source_group": "enhanced",
       "engine_version": "forecast_engine/1.3.0",
       "algorithm_version": "handtuned/1.0",
-      "issuance_id": "3fafde45-06f2-45aa-93ba-6bb781c9674a",
-      "issued_at": "2026-12-22T08:40:55.405311-05:00",
-      "training_window_end": "2026-12-21",
-      "logged_date": "2026-12-22",
+      "issuance_id": "39effa4e-f53e-40a5-8d2c-4f8b130b33c8",
+      "issued_at": "2026-12-23T08:21:06.621633-05:00",
+      "training_window_end": "2026-12-22",
+      "logged_date": "2026-12-23",
       "target_date": "2026-12-28",
-      "lead_days": 6,
-      "high": 38,
-      "low": 24,
+      "lead_days": 5,
+      "high": 36,
+      "low": 27,
       "precip_amount": 0.0,
-      "precip_prob": 13,
+      "precip_prob": 4,
       "precip_prob_experimental": true,
-      "cloud_cover": 75,
+      "cloud_cover": 55,
+      "inputs": {
+        "high": {
+          "chosen_source": "om_icon"
+        },
+        "low": {
+          "chosen_source": "nws"
+        },
+        "precip_amount": {
+          "chosen_source": "om_icon"
+        },
+        "precip_prob": {
+          "chosen_source": "nws"
+        },
+        "cloud_cover": {
+          "chosen_source": "om_icon"
+        }
+      }
+    },
+    {
+      "variant": "v0_handtuned_enh",
+      "method": "handtuned",
+      "source_group": "enhanced",
+      "engine_version": "forecast_engine/1.3.0",
+      "algorithm_version": "handtuned/1.0",
+      "issuance_id": "16a2f9ec-2d9b-4d65-93ef-1460c2ef5124",
+      "issued_at": "2026-12-23T08:21:06.621633-05:00",
+      "training_window_end": "2026-12-22",
+      "logged_date": "2026-12-23",
+      "target_date": "2026-12-29",
+      "lead_days": 6,
+      "high": 36,
+      "low": 26,
+      "precip_amount": 0.0,
+      "precip_prob": 10,
+      "precip_prob_experimental": true,
+      "cloud_cover": 76,
       "inputs": {
         "high": {
           "chosen_source": "om_icon"
@@ -260,90 +260,90 @@
       "source_group": "enhanced",
       "engine_version": "forecast_engine/1.3.0",
       "algorithm_version": "handtuned/1.0",
-      "issuance_id": "4fc94379-acfa-489c-85bb-ebde6052847d",
-      "issued_at": "2026-12-22T08:40:55.405311-05:00",
-      "training_window_end": "2026-12-21",
-      "logged_date": "2026-12-22",
-      "target_date": "2026-12-29",
+      "issuance_id": "6d712112-1d17-4f1d-92a7-783e6c6ccdef",
+      "issued_at": "2026-12-23T08:21:06.621633-05:00",
+      "training_window_end": "2026-12-22",
+      "logged_date": "2026-12-23",
+      "target_date": "2026-12-30",
       "lead_days": 7,
-      "high": 37,
+      "high": 36,
+      "low": 26,
+      "precip_amount": 0.0,
+      "precip_prob": 3,
+      "precip_prob_experimental": true,
+      "cloud_cover": 93,
+      "inputs": {
+        "high": {
+          "chosen_source": "om_ecmwf"
+        },
+        "low": {
+          "chosen_source": "om_ecmwf"
+        },
+        "precip_amount": {
+          "chosen_source": "om_gfs"
+        },
+        "precip_prob": {
+          "chosen_source": "om_ecmwf"
+        },
+        "cloud_cover": {
+          "chosen_source": "om_ecmwf"
+        }
+      }
+    },
+    {
+      "variant": "v0_handtuned_enh",
+      "method": "handtuned",
+      "source_group": "enhanced",
+      "engine_version": "forecast_engine/1.3.0",
+      "algorithm_version": "handtuned/1.0",
+      "issuance_id": "58af855d-6382-4bae-9a8c-78637fe97754",
+      "issued_at": "2026-12-23T08:21:06.621633-05:00",
+      "training_window_end": "2026-12-22",
+      "logged_date": "2026-12-23",
+      "target_date": "2026-12-31",
+      "lead_days": 8,
+      "high": 33,
+      "low": 24,
+      "precip_amount": 0.0,
+      "precip_prob": 8,
+      "precip_prob_experimental": true,
+      "cloud_cover": 56,
+      "inputs": {
+        "high": {
+          "chosen_source": "om_ecmwf"
+        },
+        "low": {
+          "chosen_source": "om_ecmwf"
+        },
+        "precip_amount": {
+          "chosen_source": "om_gfs"
+        },
+        "precip_prob": {
+          "chosen_source": "om_ecmwf"
+        },
+        "cloud_cover": {
+          "chosen_source": "om_ecmwf"
+        }
+      }
+    },
+    {
+      "variant": "v0_handtuned_enh",
+      "method": "handtuned",
+      "source_group": "enhanced",
+      "engine_version": "forecast_engine/1.3.0",
+      "algorithm_version": "handtuned/1.0",
+      "issuance_id": "8ce0e1aa-1ff5-460b-9f52-8b5530b91aa1",
+      "issued_at": "2026-12-23T08:21:06.621633-05:00",
+      "training_window_end": "2026-12-22",
+      "logged_date": "2026-12-23",
+      "target_date": "2027-01-01",
+      "lead_days": 9,
+      "high": 33,
       "low": 23,
       "precip_amount": 0.0,
-      "precip_prob": 8,
+      "precip_prob": 9,
       "precip_prob_experimental": true,
-      "cloud_cover": 68,
-      "inputs": {
-        "high": {
-          "chosen_source": "om_ecmwf"
-        },
-        "low": {
-          "chosen_source": "om_ecmwf"
-        },
-        "precip_amount": {
-          "chosen_source": "om_gfs"
-        },
-        "precip_prob": {
-          "chosen_source": "om_ecmwf"
-        },
-        "cloud_cover": {
-          "chosen_source": "om_ecmwf"
-        }
-      }
-    },
-    {
-      "variant": "v0_handtuned_enh",
-      "method": "handtuned",
-      "source_group": "enhanced",
-      "engine_version": "forecast_engine/1.3.0",
-      "algorithm_version": "handtuned/1.0",
-      "issuance_id": "9a9e1619-ae75-46bc-808a-a5d4270f121a",
-      "issued_at": "2026-12-22T08:40:55.405311-05:00",
-      "training_window_end": "2026-12-21",
-      "logged_date": "2026-12-22",
-      "target_date": "2026-12-30",
-      "lead_days": 8,
-      "high": 40,
-      "low": 25,
-      "precip_amount": 0.0,
-      "precip_prob": 2,
-      "precip_prob_experimental": true,
-      "cloud_cover": 29,
-      "inputs": {
-        "high": {
-          "chosen_source": "om_ecmwf"
-        },
-        "low": {
-          "chosen_source": "om_ecmwf"
-        },
-        "precip_amount": {
-          "chosen_source": "om_gfs"
-        },
-        "precip_prob": {
-          "chosen_source": "om_ecmwf"
-        },
-        "cloud_cover": {
-          "chosen_source": "om_ecmwf"
-        }
-      }
-    },
-    {
-      "variant": "v0_handtuned_enh",
-      "method": "handtuned",
-      "source_group": "enhanced",
-      "engine_version": "forecast_engine/1.3.0",
-      "algorithm_version": "handtuned/1.0",
-      "issuance_id": "ece43862-3d07-42ea-b0bc-095d8c090509",
-      "issued_at": "2026-12-22T08:40:55.405311-05:00",
-      "training_window_end": "2026-12-21",
-      "logged_date": "2026-12-22",
-      "target_date": "2026-12-31",
-      "lead_days": 9,
-      "high": 39,
-      "low": 24,
-      "precip_amount": 0.0,
-      "precip_prob": 8,
-      "precip_prob_experimental": true,
-      "cloud_cover": 0,
+      "cloud_cover": 12,
       "inputs": {
         "high": {
           "chosen_source": "om_ecmwf"
