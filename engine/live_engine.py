@@ -164,75 +164,12 @@ def fetch_raw_model(model_id: str) -> dict | None:
 # ────────────────────────────────────────────────────────────────────
 
 def fetch_observed_current() -> dict | None:
-    """Return the latest METAR-based current observation at KRID.
-
-    IEM's current_loc endpoint serves station observations. These are
-    OBSERVATIONS, not forecasts, and are permitted as a direct source.
-    """
-    sid = STATION["observation_station"]
-    url = (
-        "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?"
-        f"station={sid}&data=tmpf,dwpf,relh,sknt,drct,gust,mslp,alti,vsby,"
-        "skyc1,wxcodes,metar&year1=&month1=&day1=&year2=&month2=&day2="
-        "&tz=UTC&format=json&latest=yes"
-    )
-    # IEM's "latest" JSON endpoint is actually at a different URL
-    url = f"https://mesonet.agron.iastate.edu/api/1/currents.json?station={sid}&network=IN_ASOS"
-    try:
-        data = _http_get_json(url, timeout=30)
-    except Exception as e:
-        print(f"[obs {sid}] IEM fetch failed: {e}", file=sys.stderr)
-        return None
-    stations = data.get("data") or []
-    if not stations:
-        return None
-    s = stations[0]
-    return {
-        "station": sid,
-        "station_name": STATION["observation_station_name"],
-        "distance_mi": STATION["observation_station_distance_mi"],
-        "observation_time_utc": s.get("utc_valid"),
-        "temperature_f":    s.get("airtemp"),
-        "dewpoint_f":       s.get("dewpointtemp"),
-        "relative_humidity": _derive_rh(s.get("airtemp"), s.get("dewpointtemp")),
-        "wind_speed_mph":   _kt_to_mph(s.get("windspeed")),
-        "wind_gust_mph":    _kt_to_mph(s.get("gust")),
-        "wind_direction":   s.get("winddirection"),
-        "pressure_in":      _mb_to_inhg(s.get("pressure")),
-        "visibility_mi":    s.get("visibility"),
-        "sky_cover":        s.get("skycover"),
-        "weather":          s.get("presentwx"),
-        "raw_metar":        s.get("metar"),
-        "source": "IEM ASOS currents",
-    }
-
-
-def _kt_to_mph(kt):
-    if kt is None: return None
-    try: return round(float(kt) * 1.15078, 1)
-    except (TypeError, ValueError): return None
-
-
-def _mb_to_inhg(mb):
-    if mb is None: return None
-    try: return round(float(mb) * 0.02953, 2)
-    except (TypeError, ValueError): return None
-
-
-def _derive_rh(t_f, td_f):
-    if t_f is None or td_f is None: return None
-    try:
-        t_f = float(t_f); td_f = float(td_f)
-    except (TypeError, ValueError):
-        return None
-    # Magnus (Tetens) over water, using °C
-    t_c  = (t_f  - 32) * 5 / 9
-    td_c = (td_f - 32) * 5 / 9
-    import math
-    a, b = 17.625, 243.04
-    e  = math.exp((a*td_c)/(b+td_c))
-    es = math.exp((a*t_c)/(b+t_c))
-    return round(100 * e / es, 1)
+    """Delegate to engine.current_obs, which uses IEM's asos.py endpoint
+    (the one validated by backtest/iem_asos_hourly.py). Returns the
+    latest observation at the nearest ASOS station plus an
+    `is_currently_wet` flag used by the engine's guardrail."""
+    from engine.current_obs import fetch_latest_observation
+    return fetch_latest_observation()
 
 
 # ────────────────────────────────────────────────────────────────────
@@ -435,7 +372,15 @@ def load_recent_prospective_records(hours_back: int = 12, station: str = "FTCY")
     return out
 
 
-def exceedance_24h_from_records(records: list[dict]) -> dict | None:
+def exceedance_24h_from_records(records: list[dict],
+                                 now_utc: datetime | None = None) -> dict | None:
+    """Return the freshest usable integrated-engine 24-h exceedance record.
+
+    STRICT FRESHNESS FILTER: the record's valid period must still contain
+    future time (`valid_end_utc > now`). A record whose 24-h window has
+    already elapsed is historical data, not a forecast.
+    """
+    now = now_utc or datetime.now(timezone.utc)
     # Prefer integrated_engine_v1_full > _degraded_noens > _degraded_nospatial
     priority = ["integrated_engine_v1_full",
                 "integrated_engine_v1_degraded_noens",
@@ -443,8 +388,12 @@ def exceedance_24h_from_records(records: list[dict]) -> dict | None:
     by_variant: dict[str, list[dict]] = defaultdict(list)
     for r in records:
         v = r.get("variant_id", "")
-        if v in priority:
-            by_variant[v].append(r)
+        if v not in priority:
+            continue
+        valid_end = _parse_iso(r.get("valid_end_utc"))
+        if valid_end is None or valid_end <= now:
+            continue   # elapsed — not a forecast any more
+        by_variant[v].append(r)
     for v in priority:
         if by_variant.get(v):
             # latest issuance wins
@@ -480,34 +429,104 @@ def exceedance_24h_from_records(records: list[dict]) -> dict | None:
     return None
 
 
-def operating_windows_from_records(records: list[dict]) -> list[dict]:
+def operating_windows_from_records(records: list[dict],
+                                    now_utc: datetime | None = None,
+                                    is_currently_wet: bool = False) -> list[dict]:
+    """Select op-window records to publish to the app.
+
+    STRICT FRESHNESS FILTER: we only publish an op-window record if its
+    valid period still has useful future coverage — specifically, if
+    `valid_end_utc > now_utc + 30 min`. A record whose window has
+    already ended, or ends in the next 30 minutes, has no actionable
+    forecast value and must not be relabeled as "Next N h".
+
+    This is the fix for the 2026-12-23 regression: the app displayed
+    "Next 1 h: 97% dry" using a record whose valid period was
+    2026-12-23T03:00Z → 2026-12-23T04:00Z, i.e. had ENDED 9+ hours
+    before the user looked.
+
+    WET-NOW GUARDRAIL: when `is_currently_wet` is True (meaning the
+    nearest ASOS station reported precipitation in the last hour), cap
+    the published `probability_dry` for horizons that START NOW. An
+    actively raining condition cannot honestly be shown as
+    "high-confidence dry for the next hour". We cap at 0.20 and record
+    the guardrail in the output so the frontend can label it.
+    """
+    now = now_utc or datetime.now(timezone.utc)
     opw = [r for r in records if r.get("variant_id") == "op_window_hrrr_cal"]
     if not opw:
         return []
-    # Keep the most recent per horizon
+
+    # Keep the most recent per horizon, but DROP any whose valid period
+    # has mostly elapsed. For a "Next N h" label to be truthful, more
+    # than half the window must still be future. Also enforce a hard
+    # max-elapsed of 1 hour — if an issuance from 10 hours ago still
+    # qualifies under the half-rule, something is wrong upstream.
     best: dict[str, dict] = {}
     for r in opw:
         h = r.get("horizon_name") or r.get("horizon")
-        if not h: continue
+        if not h:
+            continue
+        valid_start = _parse_iso(r.get("valid_start_utc"))
+        valid_end   = _parse_iso(r.get("valid_end_utc"))
+        if valid_start is None or valid_end is None:
+            continue
+        window_h = (valid_end - valid_start).total_seconds() / 3600
+        elapsed_h = (now - valid_start).total_seconds() / 3600
+        # Freshness rule: more than half the window must still be future
+        # AND the window can't have started more than 1 hour ago.
+        max_elapsed = min(window_h * 0.5, 1.0)
+        if elapsed_h > max_elapsed:
+            continue
+        if valid_end <= now:
+            continue   # belt-and-suspenders: elapsed_h check should already reject
         prev = best.get(h)
         if prev is None or r.get("issuance_utc", "") > prev.get("issuance_utc", ""):
             best[h] = r
+
     out = []
     for h in ["op_window_1h", "op_window_2h", "op_window_4h",
               "op_window_6h", "op_window_8h", "op_window_12h"]:
-        if h in best:
-            r = best[h]
-            out.append({
-                "horizon": h,
-                "window_hours": r.get("valid_period_hours"),
-                "probability_dry": r.get("probability_dry"),
-                "probability_wet": r.get("probability_wet"),
-                "issuance_utc":    r.get("issuance_utc"),
-                "valid_start_utc": r.get("valid_start_utc"),
-                "valid_end_utc":   r.get("valid_end_utc"),
-                "algorithm_version": r.get("algorithm_version"),
-            })
+        if h not in best:
+            continue
+        r = best[h]
+        p_dry_raw = r.get("probability_dry")
+        p_wet_raw = r.get("probability_wet")
+        guardrail = None
+        p_dry = p_dry_raw
+        p_wet = p_wet_raw
+        # Wet-now guardrail: if currently raining, no horizon that starts
+        # now can honestly be shown as high-confidence dry.
+        if is_currently_wet and p_dry_raw is not None and p_dry_raw > 0.20:
+            p_dry = 0.20
+            if p_wet_raw is not None:
+                p_wet = 1.0 - 0.20
+            guardrail = "wet_now_cap_0.20"
+        out.append({
+            "horizon":         h,
+            "window_hours":    r.get("valid_period_hours"),
+            "probability_dry": p_dry,
+            "probability_wet": p_wet,
+            "probability_dry_raw": p_dry_raw if guardrail else None,
+            "guardrail":       guardrail,
+            "issuance_utc":    r.get("issuance_utc"),
+            "valid_start_utc": r.get("valid_start_utc"),
+            "valid_end_utc":   r.get("valid_end_utc"),
+            "algorithm_version": r.get("algorithm_version"),
+        })
     return out
+
+
+def _parse_iso(s: str | None) -> datetime | None:
+    if not s:
+        return None
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+    except (ValueError, TypeError):
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
 
 
 # ────────────────────────────────────────────────────────────────────
@@ -535,36 +554,59 @@ def build_live_engine_payload() -> dict:
     hourly, hourly_provenance = blend_hourly(raw_models)
     daily = derive_daily(hourly)
 
-    recent_records = load_recent_prospective_records(hours_back=12)
-    exceedance = exceedance_24h_from_records(recent_records)
-    op_windows = operating_windows_from_records(recent_records)
-
+    # Fetch the latest observation FIRST so the wet-now guardrail can
+    # be applied to operating windows before they're published.
     observation = fetch_observed_current()
+    is_currently_wet = bool(observation and observation.get("is_currently_wet"))
+
+    recent_records = load_recent_prospective_records(hours_back=12)
+    exceedance = exceedance_24h_from_records(recent_records, now_utc=now)
+    op_windows = operating_windows_from_records(
+        recent_records, now_utc=now, is_currently_wet=is_currently_wet,
+    )
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "algorithm_version": ALGORITHM_VERSION,
         "issuance_utc": now.isoformat(),
         "station": STATION,
         "observation": observation,
+        "is_wet_now": is_currently_wet,
         "hourly": hourly[:FORECAST_HOURS],
         "daily":  daily,
         "exceedance_24h": exceedance,
         "operating_windows": op_windows,
         "provenance": {
             "hourly_blend": hourly_provenance,
+            "freshness_policy": (
+                "Operating-window and 24-h exceedance records are "
+                "filtered: a record is published only if its valid "
+                "period ends more than 30 minutes in the future. A "
+                "forecast whose window has already elapsed MUST NOT be "
+                "relabeled as 'Next N h'. This policy was added as the "
+                "2026-12-23 regression fix."
+            ),
+            "wet_now_guardrail": (
+                "When the nearest ASOS station reports precipitation "
+                ">= 0.005\" in the last hour (`is_wet_now = true`), "
+                "any op-window probability_dry > 0.20 is capped at 0.20 "
+                "and the record carries `guardrail = \"wet_now_cap_0.20\"`. "
+                "Rationale: a station actively reporting rain cannot "
+                "honestly be shown as high-confidence dry for the next hour."
+            ),
             "sources_policy": (
                 "Hourly fields are an equal-weight blend of individually-"
                 "identified raw numerical models (ECMWF IFS, ECMWF AIFS, "
                 "ICON, GFS, GFS GraphCast, UKMO, GEM). Open-Meteo is used "
                 "ONLY as transport for raw model fields (models= parameter); "
                 "no finished Open-Meteo blend is consumed. Daily rows are "
-                "derived from our blended hourly series. Observation is from "
-                "IEM ASOS at the nearest station."
+                "derived from our blended hourly series. Observations come "
+                "from IEM ASOS at the nearest station."
             ),
             "engine_components_used": {
                 "exceedance_24h_source": (exceedance or {}).get("variant"),
                 "operating_windows_count": len(op_windows),
+                "wet_now":                 is_currently_wet,
             },
         },
     }

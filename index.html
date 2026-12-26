@@ -298,6 +298,39 @@
   .ow .op.warn { color: var(--warn); }
   .ow .op.bad { color: var(--bad); }
   .ow .ol { font-size: 10.5px; color: var(--muted); }
+  .ow-badge {
+    display: inline-block; margin-left: 4px;
+    font-size: 9px; font-weight: 700; text-transform: uppercase;
+    background: var(--bad); color: #fff; padding: 1px 6px;
+    border-radius: 100px; letter-spacing: .04em; vertical-align: middle;
+  }
+  .wet-banner {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; margin: 14px 0;
+    background: color-mix(in srgb, var(--rain) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--rain) 50%, transparent);
+    border-radius: 12px;
+    color: var(--text); font-size: 13px;
+  }
+  .wet-banner .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--rain); flex-shrink: 0;
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--rain) 70%, transparent);
+    animation: wetpulse 2s infinite;
+  }
+  @keyframes wetpulse {
+    0%   { box-shadow: 0 0 0 0 color-mix(in srgb, var(--rain) 70%, transparent); }
+    70%  { box-shadow: 0 0 0 12px transparent; }
+    100% { box-shadow: 0 0 0 0 transparent; }
+  }
+  .stale-banner {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px; margin: 14px 0;
+    background: color-mix(in srgb, var(--warn) 15%, transparent);
+    border: 1px solid color-mix(in srgb, var(--warn) 50%, transparent);
+    border-radius: 12px;
+    color: var(--text); font-size: 13px;
+  }
 
   /* ─── Radar ────────────────────────────────────────────────────────── */
   #radar-map { height: 420px; border-radius: 14px; overflow: hidden; }
@@ -398,6 +431,9 @@
 
   <!-- QUICK METRICS -->
   <div class="metrics" id="quickMetrics"></div>
+
+  <!-- RUNTIME BANNERS: active precipitation + engine staleness -->
+  <div id="runtimeBanners"></div>
 
   <!-- HOURLY -->
   <section class="card" id="hourly">
@@ -915,34 +951,117 @@ function renderEngine(eng) {
     `. Coherent across thresholds via isotonic projection${missing}.`;
 }
 
-/* ── Render: operating windows ───────────────────────────────────────── */
+/* ── Render: runtime banners (currently-raining + engine staleness) ─── */
+function renderRuntimeBanners(eng) {
+  const host = document.getElementById("runtimeBanners");
+  if (!host) return;
+  host.innerHTML = "";
+  const obs = eng.observation || {};
+  const now = new Date();
+
+  if (eng.is_wet_now) {
+    const p = obs.precip_last_hour_in;
+    const age = obs.observation_age_min != null ? `${obs.observation_age_min} min ago` : "";
+    const wx  = obs.present_weather_codes ? ` · ${obs.present_weather_codes}` : "";
+    host.insertAdjacentHTML("beforeend", `
+      <div class="wet-banner">
+        <div class="dot"></div>
+        <div>
+          <strong>Precipitation observed now</strong>
+          at ${obs.station || "the nearest ASOS station"}${wx}.
+          ${p != null ? `Last hour: <span class="mono">${p.toFixed(2)}"</span>.` : ""}
+          ${age ? `<span style="color:var(--muted)">Observed ${age}.</span>` : ""}
+          Short-range dry probabilities are capped while rain is observed.
+        </div>
+      </div>`);
+  }
+
+  // Engine staleness: any issuance older than 90 minutes is suspect,
+  // older than 4 h is actively dangerous.
+  if (eng.issuance_utc) {
+    const issued = new Date(eng.issuance_utc);
+    const ageMin = (now - issued) / 60000;
+    if (ageMin > 90) {
+      const h = Math.floor(ageMin / 60), m = Math.floor(ageMin % 60);
+      const ageTxt = h ? `${h}h ${m}m` : `${m}m`;
+      const severity = ageMin > 240 ? "bad"  : "warn";
+      host.insertAdjacentHTML("beforeend", `
+        <div class="stale-banner">
+          <div class="dot" style="background:var(--${severity});animation:none;box-shadow:none"></div>
+          <div>
+            <strong>Engine is ${ageTxt} stale.</strong>
+            Last issuance ${issued.toLocaleString("en-US", {hour:"numeric",minute:"2-digit",month:"short",day:"numeric"})}
+            UTC. Our cron is supposed to fire every 30 min; GitHub Actions
+            sometimes skips scheduled runs under load. Operating-window and
+            exceedance panels still enforce freshness at render time, so
+            nothing displayed here is from a window that has already ended.
+          </div>
+        </div>`);
+    }
+  }
+}
+
+/* ── Render: operating windows (with freshness + wet-now defense) ───── */
 function renderOpWindows(eng) {
   const grid = document.getElementById("opWinGrid");
-  const opw = eng.operating_windows || [];
+  const now = new Date();
+  // Frontend defense in depth: even if backend missed a stale record,
+  // reject anything whose valid period isn't still mostly future.
+  // Rule (matches backend): more than half the window must still be
+  // future AND window can't have started >1h ago. This is the
+  // 2026-12-23 regression fix enforced client-side as well.
+  const freshnessFloor = new Date(now.getTime() + 30 * 60 * 1000);  // retained for exceedance
+  const opw = (eng.operating_windows || []).filter(r => {
+    const start = r.valid_start_utc ? new Date(r.valid_start_utc) : null;
+    const end   = r.valid_end_utc   ? new Date(r.valid_end_utc)   : null;
+    if (!start || !end || end <= now) return false;
+    const windowH = (end - start) / 3600000;
+    const elapsedH = (now - start) / 3600000;
+    const maxElapsed = Math.min(windowH * 0.5, 1.0);
+    return elapsedH <= maxElapsed;
+  });
   const byHorizon = {};
   for (const r of opw) byHorizon[r.horizon] = r;
 
   const horizons = [1, 2, 4, 6, 8, 12];
   let html = "";
   let anyPresent = false;
+  let guardrailActive = false;
   for (const h of horizons) {
     const key = `op_window_${h}h`;
     const r = byHorizon[key];
     const p = r?.probability_dry;
     if (p != null) anyPresent = true;
     const cls = p == null ? "" : (p >= 0.90 ? "good" : p >= 0.70 ? "warn" : "bad");
+    const badge = r?.guardrail
+      ? `<span class="ow-badge" title="Capped — currently raining per nearest ASOS">capped</span>`
+      : "";
+    if (r?.guardrail) guardrailActive = true;
     html += `
       <div class="ow">
-        <div class="oh">Next ${h} h</div>
+        <div class="oh">Next ${h} h ${badge}</div>
         <div class="op mono ${cls}">${p != null ? fmtPct(p) : "—"}</div>
         <div class="ol">dry</div>
       </div>`;
   }
   grid.innerHTML = html;
+  // Clear any previously-inserted note before re-rendering
+  const prevNote = document.getElementById("opWinNote");
+  if (prevNote) prevNote.remove();
+  const notes = [];
   if (!anyPresent) {
+    notes.push('No fresh operating-window forecast yet — the most recent record has already '
+      + 'elapsed. These populate on the next op-window cron fire (4×/day). '
+      + 'No external forecast is substituted — our rule is engine or nothing.');
+  }
+  if (guardrailActive) {
+    notes.push('Currently raining at ' + ((eng.observation || {}).station || 'nearest station')
+      + ' — short-range dry probabilities capped at 20%. '
+      + 'An active rain observation cannot honestly be shown as high-confidence dry.');
+  }
+  if (notes.length) {
     grid.insertAdjacentHTML("afterend",
-      '<div class="err" style="margin-top:12px">Operating-window engine has not issued forecasts yet. '
-      + 'These populate on the next op-window cron fire (4×/day). No external forecast is substituted.</div>'
+      `<div id="opWinNote" class="err" style="margin-top:12px">${notes.join('<br><br>')}</div>`
     );
   }
 }
@@ -1087,6 +1206,7 @@ async function main() {
 
   // Each render isolated — a chart failure must not blank the hero.
   safeRun(() => renderHero(STATE.engine), "renderHero");
+  safeRun(() => renderRuntimeBanners(STATE.engine), "renderRuntimeBanners");
   safeRun(() => renderHourly(STATE.engine), "renderHourly");
   safeRun(() => renderDaily(STATE.engine), "renderDaily");
   safeRun(() => renderPrecipChart(STATE.engine), "renderPrecipChart");
