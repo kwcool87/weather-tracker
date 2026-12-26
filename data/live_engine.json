@@ -1,7 +1,7 @@
 {
   "schema_version": 3,
   "algorithm_version": "live_engine_v1",
-  "issuance_utc": "2026-12-26T01:23:17.902397+00:00",
+  "issuance_utc": "2026-12-26T01:39:29.864404+00:00",
   "station": {
     "name": "Fountain City, IN",
     "zip": "47341",
@@ -16,15 +16,15 @@
     "station": "RID",
     "station_name": "Richmond Municipal, IN",
     "distance_mi": 15,
-    "observation_time_utc": "2026-12-26T01:15:00+00:00",
-    "observation_age_min": 8,
+    "observation_time_utc": "2026-12-26T01:35:00+00:00",
+    "observation_age_min": 4,
     "temperature_f": 28.4,
     "dewpoint_f": 21.2,
     "relative_humidity": 74.06,
     "wind_speed_mph": 9.2,
     "wind_gust_mph": null,
     "wind_direction_deg": 180.0,
-    "pressure_altimeter_in": 30.18,
+    "pressure_altimeter_in": 30.19,
     "pressure_sea_level_mb": null,
     "visibility_mi": 10.0,
     "sky_cover": "CLR",
@@ -32,10 +32,24 @@
     "precip_last_hour_in": 0.0,
     "is_currently_wet": false,
     "wet_source": null,
-    "raw_metar": "KRID 260115Z AUTO 18008KT 10SM CLR M02/M06 A3018 RMK AO2",
+    "raw_metar": "KRID 260135Z AUTO 18008KT 10SM CLR M02/M06 A3019 RMK AO2",
     "source": "IEM ASOS /cgi-bin/request/asos.py"
   },
   "is_wet_now": false,
+  "nowcast": {
+    "schema_version": 1,
+    "algorithm_version": "live_nowcast_v1_pysteps_LK",
+    "issuance_utc": null,
+    "status": "unavailable",
+    "reason": "bootstrap_placeholder",
+    "detail": "Awaiting first live MRMS nowcast run. Downstream components fall back to model-blend-only forecasts. No external vendor forecast is substituted.",
+    "observed_frames": [],
+    "forecast_frames": [],
+    "accumulation_in_by_hour": {},
+    "hourly_pop": {},
+    "arrival_estimate_min": null,
+    "ending_estimate_min": null
+  },
   "hourly": [
     {
       "time": "2026-12-26T01:00Z",
@@ -3972,7 +3986,7 @@
       ],
       "valid_start_utc": "2026-12-26T02:00:00+00:00",
       "valid_end_utc": "2026-12-26T03:00:00+00:00",
-      "issuance_utc": "2026-12-26T01:37:41.451798+00:00",
+      "issuance_utc": "2026-12-26T01:39:29.864404+00:00",
       "source": "engine.rolling_opwindows"
     },
     {
@@ -3992,7 +4006,7 @@
       ],
       "valid_start_utc": "2026-12-26T02:00:00+00:00",
       "valid_end_utc": "2026-12-26T04:00:00+00:00",
-      "issuance_utc": "2026-12-26T01:37:41.451798+00:00",
+      "issuance_utc": "2026-12-26T01:39:29.864404+00:00",
       "source": "engine.rolling_opwindows"
     },
     {
@@ -4014,7 +4028,7 @@
       ],
       "valid_start_utc": "2026-12-26T02:00:00+00:00",
       "valid_end_utc": "2026-12-26T06:00:00+00:00",
-      "issuance_utc": "2026-12-26T01:37:41.451798+00:00",
+      "issuance_utc": "2026-12-26T01:39:29.864404+00:00",
       "source": "engine.rolling_opwindows"
     },
     {
@@ -4038,7 +4052,7 @@
       ],
       "valid_start_utc": "2026-12-26T02:00:00+00:00",
       "valid_end_utc": "2026-12-26T08:00:00+00:00",
-      "issuance_utc": "2026-12-26T01:37:41.451798+00:00",
+      "issuance_utc": "2026-12-26T01:39:29.864404+00:00",
       "source": "engine.rolling_opwindows"
     },
     {
@@ -4064,7 +4078,7 @@
       ],
       "valid_start_utc": "2026-12-26T02:00:00+00:00",
       "valid_end_utc": "2026-12-26T10:00:00+00:00",
-      "issuance_utc": "2026-12-26T01:37:41.451798+00:00",
+      "issuance_utc": "2026-12-26T01:39:29.864404+00:00",
       "source": "engine.rolling_opwindows"
     },
     {
@@ -4094,10 +4108,11 @@
       ],
       "valid_start_utc": "2026-12-26T02:00:00+00:00",
       "valid_end_utc": "2026-12-26T14:00:00+00:00",
-      "issuance_utc": "2026-12-26T01:37:41.451798+00:00",
+      "issuance_utc": "2026-12-26T01:39:29.864404+00:00",
       "source": "engine.rolling_opwindows"
     }
   ],
+  "legacy_op_windows": [],
   "provenance": {
     "hourly_blend": {
       "models_requested": [
@@ -4131,22 +4146,8 @@
     "sources_policy": "Hourly fields are an equal-weight blend of individually-identified raw numerical models (ECMWF IFS, ECMWF AIFS, ICON, GFS, GFS GraphCast, UKMO, GEM). Open-Meteo is used ONLY as transport for raw model fields (models= parameter); no finished Open-Meteo blend is consumed. Daily rows are derived from our blended hourly series. Observations come from IEM ASOS at the nearest station.",
     "engine_components_used": {
       "exceedance_24h_source": null,
-      "operating_windows_count": 0,
+      "operating_windows_count": 6,
       "wet_now": false
     }
-  },
-  "nowcast": {
-    "schema_version": 1,
-    "algorithm_version": "live_nowcast_v1_pysteps_LK",
-    "issuance_utc": null,
-    "status": "unavailable",
-    "reason": "bootstrap_placeholder",
-    "detail": "Awaiting first live MRMS nowcast run. Downstream components fall back to model-blend-only forecasts. No external vendor forecast is substituted.",
-    "observed_frames": [],
-    "forecast_frames": [],
-    "accumulation_in_by_hour": {},
-    "hourly_pop": {},
-    "arrival_estimate_min": null,
-    "ending_estimate_min": null
   }
 }
