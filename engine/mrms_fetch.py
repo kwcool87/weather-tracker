@@ -90,29 +90,45 @@ def recent_composite_reflectivity(
     return frames
 
 
-def _best_key_near(s3, want_dt: datetime) -> str | None:
-    """Find the S3 key closest to `want_dt` within +/- 3 minutes."""
-    yyyymmdd = want_dt.strftime("%Y%m%d")
-    prefix = f"CONUS/{PRODUCT}/{yyyymmdd}/"
-    # List, filter to near the wanted time
-    paginator = s3.get_paginator("list_objects_v2")
-    best_key, best_diff = None, None
+def _best_key_near(s3, want_dt: datetime, tolerance_s: int = 600) -> str | None:
+    """Find the S3 key closest to `want_dt` within +/- `tolerance_s` seconds.
+    Tries today's folder AND yesterday's (for UTC midnight boundary cases).
+    Logs verbosely when no key is found so Actions logs make debugging easy."""
+    import sys as _sys
     want_ts = want_dt.timestamp()
-    for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
-        for obj in page.get("Contents", []):
-            k = obj["Key"]
-            # Extract HHMMSS from filename: MRMS_{PRODUCT}_{yyyymmdd}-{HHMMSS}.grib2.gz
-            try:
-                stem = k.rsplit("/", 1)[1]
-                hhmmss = stem.rsplit("-", 1)[1].split(".")[0]
-                dt = datetime.strptime(yyyymmdd + hhmmss, "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
-            except (IndexError, ValueError):
-                continue
-            diff = abs(dt.timestamp() - want_ts)
-            if diff > 180:  # outside +/- 3 min
-                continue
-            if best_diff is None or diff < best_diff:
-                best_key, best_diff = k, diff
+    best_key, best_diff = None, None
+    checked_prefixes = []
+    total_keys_seen = 0
+
+    for day_offset in (0, -1, 1):
+        day = want_dt + timedelta(days=day_offset)
+        yyyymmdd = day.strftime("%Y%m%d")
+        prefix = f"CONUS/{PRODUCT}/{yyyymmdd}/"
+        checked_prefixes.append(prefix)
+        paginator = s3.get_paginator("list_objects_v2")
+        page_seen = 0
+        for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix, MaxKeys=1000):
+            for obj in page.get("Contents", []):
+                page_seen += 1
+                k = obj["Key"]
+                try:
+                    stem = k.rsplit("/", 1)[1]
+                    hhmmss = stem.rsplit("-", 1)[1].split(".")[0]
+                    dt = datetime.strptime(yyyymmdd + hhmmss, "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
+                except (IndexError, ValueError):
+                    continue
+                diff = abs(dt.timestamp() - want_ts)
+                if diff > tolerance_s:
+                    continue
+                if best_diff is None or diff < best_diff:
+                    best_key, best_diff = k, diff
+        total_keys_seen += page_seen
+        if best_key is not None:
+            break    # don't scan more days once we have a hit
+    if best_key is None:
+        print(f"[mrms_fetch] no key near {want_dt.isoformat()} within {tolerance_s}s. "
+              f"Prefixes checked: {checked_prefixes} (total keys listed: {total_keys_seen})",
+              file=_sys.stderr)
     return best_key
 
 
