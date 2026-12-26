@@ -200,12 +200,18 @@ def _download(s3, key: str) -> bytes:
 
 
 def _decode_grib2(buf: bytes):
-    """Decode GRIB2 bytes to an xarray DataArray via cfgrib (needs
-    system libeccodes). Uses mkstemp + explicit flush/fsync/close to
-    avoid lifetime quirks with cfgrib's lazy file opening."""
+    """Decode a MRMS GRIB2 message to an xarray DataArray with latitude
+    and longitude coordinates via GDAL (rasterio).
+
+    We used cfgrib initially; it raises AssertionError on MRMS's
+    local-use templates. GDAL's built-in GRIB2 driver reads MRMS files
+    correctly.
+    """
     import os as _os
     import sys as _sys
+    import numpy as np
     import xarray as xr
+    import rasterio
     fd, path = tempfile.mkstemp(suffix=".grib2", prefix="mrms_")
     try:
         with _os.fdopen(fd, "wb") as fh:
@@ -214,53 +220,67 @@ def _decode_grib2(buf: bytes):
             _os.fsync(fh.fileno())
         if not _os.path.exists(path):
             raise RuntimeError(f"tempfile {path} missing after write")
-        size = _os.path.getsize(path)
-        if size < 100:
-            raise RuntimeError(f"tempfile {path} suspiciously small: {size} bytes")
         try:
-            ds = xr.open_dataset(path, engine="cfgrib",
-                                  backend_kwargs={"indexpath": ""})
+            with rasterio.open(path) as src:
+                arr = src.read(1).astype("float32")
+                # Build lat/lon coordinate arrays from the affine transform.
+                transform = src.transform
+                width, height = src.width, src.height
+                # Pixel centers
+                cols = np.arange(width)
+                rows = np.arange(height)
+                xs = transform[0] * (cols + 0.5) + transform[2]
+                ys = transform[4] * (rows + 0.5) + transform[5]
+                # MRMS GRIB2 is typically on a lat/lon grid; xs are
+                # longitudes (0..360 convention) and ys are latitudes.
+                # Some GDAL versions report longitudes already in -180..180;
+                # normalize for consistent clipping downstream.
+                xs = np.where(xs > 180, xs - 360, xs)
+                nodata = src.nodata
+                if nodata is not None:
+                    arr = np.where(arr == nodata, np.nan, arr)
+            da = xr.DataArray(
+                arr,
+                dims=("latitude", "longitude"),
+                coords={"latitude": ys, "longitude": xs},
+                name="reflectivity_dbz",
+            )
+            return da
         except Exception as e:
-            print(f"[mrms_fetch] cfgrib open failed on {path} ({size} bytes): {type(e).__name__}: {e}",
+            print(f"[mrms_fetch] gdal decode failed on {path}: {type(e).__name__}: {e}",
                   file=_sys.stderr)
             raise
-        var = list(ds.data_vars)[0]
-        # Materialize into memory BEFORE the file is deleted, so cfgrib's
-        # lazy backend can't trip over the vanished file later.
-        da = ds[var].load()
-        ds.close()
-        return da
     finally:
         try:
             Path(path).unlink(missing_ok=True)
-            # also clean cfgrib's sidecar index file
-            Path(path + ".923a8.idx").unlink(missing_ok=True)
         except OSError:
             pass
 
 
 def _clip_box(da, lat: float, lon: float, box_km: int):
-    """Clip a 2D DataArray to a box_km box around (lat, lon)."""
-    # MRMS longitudes are usually stored 0..360; convert our negative to that.
-    lon_pos = lon % 360
-    # ~111 km per degree lat, slightly less for lon at Indiana's latitude
+    """Clip a 2D DataArray to a box_km box around (lat, lon). Assumes
+    longitudes in the -180..180 convention (GDAL path normalizes this)."""
     dlat = box_km / 111.0
     dlon = box_km / (111.0 * 0.78)
     try:
-        return da.sel(
-            latitude=slice(lat + dlat, lat - dlat),   # MRMS descending lat
-            longitude=slice(lon_pos - dlon, lon_pos + dlon),
-        )
+        lats = da["latitude"].values
+        # Latitudes may be descending; use the right slice order
+        if lats[0] > lats[-1]:
+            lat_slice = slice(lat + dlat, lat - dlat)
+        else:
+            lat_slice = slice(lat - dlat, lat + dlat)
+        return da.sel(latitude=lat_slice,
+                       longitude=slice(lon - dlon, lon + dlon))
     except Exception:
         return None
 
 
 def _grid_index(da, lat: float, lon: float):
-    """Return (i, j) index of the cell nearest (lat, lon) in da."""
+    """Return (i, j) index of the cell nearest (lat, lon) in da.
+    Longitudes assumed in -180..180 convention."""
     import numpy as np
     lons = da["longitude"].values
     lats = da["latitude"].values
-    lon_pos = lon % 360
     i = int(np.argmin(np.abs(lats - lat)))
-    j = int(np.argmin(np.abs(lons - lon_pos)))
+    j = int(np.argmin(np.abs(lons - lon)))
     return (i, j)
