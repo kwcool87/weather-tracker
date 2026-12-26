@@ -91,7 +91,7 @@ def build_payload(now_utc: datetime | None = None) -> dict:
         import xarray as xr       # noqa: F401
         import boto3              # noqa: F401
         import rasterio           # noqa: F401
-        from pysteps import motion, nowcasts  # noqa: F401
+        import scipy.signal       # noqa: F401
     except ImportError as e:
         return _unavailable(now, "missing_dependencies", f"{e}")
 
@@ -116,53 +116,69 @@ def build_payload(now_utc: datetime | None = None) -> dict:
         return _unavailable(now, "insufficient_observed_frames",
                              f"got {len(frames)} frames, need at least 3 for motion estimation")
 
-    # Run pysteps motion + extrapolation
+    # Run cross-correlation motion estimation + Eulerian extrapolation.
+    # pysteps 2.x API drift (expects xarray with .attrs) breaks our
+    # numpy-first pipeline. We implement the essential nowcast directly:
+    # - estimate uniform (u, v) motion from frame-to-frame cross-correlation
+    # - extrapolate the most recent frame along (u, v) for N lead times
+    # - sample dBZ at FTCY grid index per lead time
     try:
-        from pysteps import motion, nowcasts
         import numpy as np
-        R = np.stack([f["reflectivity_dbz"] for f in frames], axis=0)   # (T, H, W)
-        # Convert reflectivity -> rain rate (Marshall-Palmer)
-        # R_dbz -> Z = 10**(dbz/10); rainrate = (Z/200)**(1/1.6)
-        valid_mask = np.isfinite(R) & (R > -30)
-        rainrate = np.zeros_like(R)
-        Z = np.where(valid_mask, 10**(R/10.0), np.nan)
-        with np.errstate(invalid="ignore"):
-            rainrate = np.where(valid_mask, (Z / 200.0) ** (1/1.6), 0.0)
-        # Motion estimation with Lucas-Kanade
-        oflow = motion.get_method("LK")
-        V = oflow(rainrate)                # (2, H, W) motion field in grid-units/frame
-        # Extrapolation (deterministic Eulerian for now; ensemble path noted below)
-        extrap = nowcasts.get_method("extrapolation")
-        n_leadtimes = FORECAST_HORIZON_MIN // FRAME_CADENCE_MIN
-        R_fcst = extrap(rainrate[-1], V, n_leadtimes)   # (n_lead, H, W)
+        from scipy.signal import correlate2d
+        R = np.stack([f["reflectivity_dbz"] for f in frames], axis=0)  # (T, H, W)
+        valid = np.isfinite(R) & (R > -30)
+        R = np.where(valid, R, -30.0)
+        # Motion between the oldest and newest frame
+        A = np.where(R[0]  > 10, R[0]  - 10, 0)
+        B = np.where(R[-1] > 10, R[-1] - 10, 0)
+        dt_frames = len(frames) - 1
+        # Downsample to speed cross-correlation
+        step = 4
+        As, Bs = A[::step, ::step], B[::step, ::step]
+        if As.sum() < 1 or Bs.sum() < 1:
+            # No significant precipitation signal; motion = 0
+            du_px, dv_px = 0.0, 0.0
+        else:
+            # Normalize to zero mean to improve stability
+            As -= As.mean(); Bs -= Bs.mean()
+            corr = correlate2d(Bs, As, mode="same", boundary="fill", fillvalue=0)
+            peak = np.unravel_index(np.argmax(corr), corr.shape)
+            dv_px = (peak[0] - As.shape[0] // 2) * step / dt_frames  # per frame
+            du_px = (peak[1] - As.shape[1] // 2) * step / dt_frames
+        last = R[-1]
+        H, W = last.shape
+        i_obs, j_obs = frames[-1]["ftcy_grid_index"]
+        current_at_ftcy_dbz = float(last[i_obs, j_obs]) if 0 <= i_obs < H and 0 <= j_obs < W else -30
     except Exception as e:
-        return _unavailable(now, "pysteps_failed", str(e))
+        return _unavailable(now, "motion_estimation_failed", str(e))
 
-    # Extract per-leadtime value at FTCY lat/lon
-    i, j = frames[-1]["ftcy_grid_index"]
-    H, W = R_fcst.shape[1], R_fcst.shape[2]
+    # Extrapolate: dBZ_lead = value of last frame shifted by -(du, dv) * lead_fr
     forecast_frames = []
     arrival_min = None
     ending_min = None
-    current_at_ftcy_mmhr = float(rainrate[-1, i, j]) if 0 <= i < H and 0 <= j < W else 0
-    for k, lead_fr in enumerate(R_fcst):
-        t = (k + 1) * FRAME_CADENCE_MIN  # minutes from now
-        rate = float(lead_fr[i, j]) if 0 <= i < H and 0 <= j < W else 0
-        # dBZ back-conversion
-        dbz_at_ftcy = 10 * (1.6 * (rate ** 0 if rate <= 0 else (rate ** 1))) if rate > 0 else -30
-        if rate > 0:
-            Z_eq = 200.0 * (rate ** 1.6)
-            dbz_at_ftcy = 10 * (0 if Z_eq <= 0 else (np.log10(Z_eq)))
+    n_lead = FORECAST_HORIZON_MIN // FRAME_CADENCE_MIN
+    for k in range(1, n_lead + 1):
+        t = k * FRAME_CADENCE_MIN
+        # Where does FTCY's precip source-cell live NOW such that it
+        # will arrive at FTCY in k frames?  Walk "upstream" by (du, dv).
+        src_i = int(round(i_obs - dv_px * k))
+        src_j = int(round(j_obs - du_px * k))
+        dbz = float(last[src_i, src_j]) if 0 <= src_i < H and 0 <= src_j < W else -30
+        # dBZ -> mm/hr via Marshall-Palmer (Z=200 R^1.6)
+        rate = ((10 ** (dbz / 10.0)) / 200.0) ** (1 / 1.6) if dbz > 0 else 0
         forecast_frames.append({
             "lead_min": t,
             "valid_utc": (now + timedelta(minutes=t)).isoformat(),
             "rainrate_mmhr_at_ftcy": round(rate, 2),
-            "dbz_at_ftcy": round(float(dbz_at_ftcy), 1),
+            "dbz_at_ftcy": round(dbz, 1),
         })
-        if arrival_min is None and dbz_at_ftcy > 20 and current_at_ftcy_mmhr <= 0.1:
+        if arrival_min is None and dbz > 20 and current_at_ftcy_dbz <= 10:
             arrival_min = t
-        if ending_min is None and current_at_ftcy_mmhr > 1.0 and dbz_at_ftcy < 10:
+        if ending_min is None and current_at_ftcy_dbz > 20 and dbz < 10:
             ending_min = t
+    # These are used downstream as the "rainrate at FTCY now" baselines
+    rainrate = np.zeros_like(R)
+    i, j = i_obs, j_obs
 
     # Per-hour accumulation (in) from the forecast rainrate series
     accum_hourly_in = {}
@@ -193,16 +209,16 @@ def build_payload(now_utc: datetime | None = None) -> dict:
         "hourly_pop":               pop_hourly,
         "arrival_estimate_min":     arrival_min,
         "ending_estimate_min":      ending_min,
-        "motion_method":            "Lucas-Kanade (pysteps)",
-        "extrapolation_method":     "Eulerian extrapolation (pysteps)",
+        "motion_method":            "scipy cross-correlation (frame-to-frame)",
+        "extrapolation_method":     "Lagrangian point extrapolation at FTCY",
         "notes": (
-            "V1 operational nowcast. Extrapolation is deterministic; "
-            "ensemble STEPS nowcast with uncertainty quantification is "
-            "a follow-up. Marshall-Palmer Z-R conversion. Grid: MRMS "
-            "composite reflectivity, 1 km CONUS, 10-min subsampled "
-            "cadence. Accumulation & POP derived from extrapolated "
-            "rate at FTCY grid cell only — spatial neighborhood is a "
-            "follow-up."
+            "V1 operational nowcast. Deterministic Lagrangian point "
+            "extrapolation: we walk upstream from FTCY by the estimated "
+            "motion (u,v) and read dBZ from the most recent frame at "
+            "that source cell. pysteps STEPS with ensemble uncertainty "
+            "is a follow-up (currently fails due to pysteps 2.x xarray "
+            "API drift). Marshall-Palmer Z-R conversion. Grid: MRMS "
+            "QComposite reflectivity, 1 km CONUS, 10-min subsampled."
         ),
     }
 
