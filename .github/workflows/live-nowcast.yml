@@ -27,15 +27,15 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
 
-      - name: Install ecCodes (cfgrib's system dep for GRIB2 decode)
+      - name: Install GDAL (for GRIB2 decoding via rasterio)
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y libeccodes0 libeccodes-dev
+          sudo apt-get install -y gdal-bin libgdal-dev
 
-      - name: Install requirements + pysteps
+      - name: Install requirements + pysteps + rasterio
         run: |
           pip install -r requirements.txt
-          pip install pysteps numpy 'xarray<2024' cfgrib eccodes boto3
+          pip install pysteps numpy 'xarray<2024' rasterio boto3
 
       - name: Run live nowcast
         run: |

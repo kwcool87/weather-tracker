@@ -90,6 +90,7 @@ def build_payload(now_utc: datetime | None = None) -> dict:
         import numpy as np        # noqa: F401
         import xarray as xr       # noqa: F401
         import boto3              # noqa: F401
+        import rasterio           # noqa: F401
         from pysteps import motion, nowcasts  # noqa: F401
     except ImportError as e:
         return _unavailable(now, "missing_dependencies", f"{e}")
