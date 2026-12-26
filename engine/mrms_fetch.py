@@ -116,6 +116,8 @@ def recent_composite_reflectivity(
         idx = _grid_index(da, lat, lon)
         frames.append({
             "reflectivity_dbz": da.values.astype("float32"),
+            "lats":             da["latitude"].values,
+            "lons":             da["longitude"].values,
             "valid_utc":        want.isoformat(),
             "ftcy_grid_index":  idx,
             "source_key":       key,

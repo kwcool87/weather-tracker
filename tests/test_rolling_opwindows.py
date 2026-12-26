@@ -6,10 +6,12 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from engine.rolling_opwindows import generate_rolling_opwindows, METHODOLOGY_VERSION
+from engine.rolling_opwindows import generate_rolling_opwindows, METHODOLOGY_VERSION, EPISTEMIC_FLOOR
 
 UTC = timezone.utc
 NOW = datetime(2026, 12, 26, 15, 0, tzinfo=UTC)
+# Hourly series must start at the hour containing NOW (window_start = NOW)
+HOURLY_START = NOW.replace(minute=0, second=0, microsecond=0)
 
 
 def _make_hourly(start: datetime, n: int, pops: list[int] | int = 0, precip: float = 0.0):
@@ -28,46 +30,67 @@ def _make_hourly(start: datetime, n: int, pops: list[int] | int = 0, precip: flo
     ]
 
 
-def test_all_dry_hours_give_high_dry_probability():
-    hourly = _make_hourly(NOW + timedelta(hours=1), 24, pops=0, precip=0)
+def test_all_dry_hours_give_floored_dry_probability():
+    """v2 epistemic floor: deterministic model agreement is NOT 100%
+    certainty. Raw 1.0 must clamp to 1 - EPISTEMIC_FLOOR."""
+    hourly = _make_hourly(HOURLY_START, 24, pops=0, precip=0)
     out = generate_rolling_opwindows(hourly, observation=None, now_utc=NOW)
     assert len(out) == 6  # horizons 1/2/4/6/8/12
     for row in out:
-        assert row["probability_dry"] == 1.0
-        assert row["probability_wet"] == 0.0
+        assert row["probability_dry"] == pytest.approx(1.0 - EPISTEMIC_FLOOR, abs=1e-6)
+        assert row["probability_wet"] == pytest.approx(EPISTEMIC_FLOOR, abs=1e-6)
+        assert "epistemic_floor" in row["components_used"]
         assert row["methodology_version"] == METHODOLOGY_VERSION
 
 
-def test_all_wet_hours_give_low_dry_probability():
-    hourly = _make_hourly(NOW + timedelta(hours=1), 24, pops=100, precip=0.1)
+def test_all_wet_hours_give_floored_wet_probability():
+    """Same floor on the other tail: raw 0.0 clamps to EPISTEMIC_FLOOR."""
+    hourly = _make_hourly(HOURLY_START, 24, pops=100, precip=0.1)
     out = generate_rolling_opwindows(hourly, observation=None, now_utc=NOW)
     for row in out:
-        assert row["probability_dry"] == 0.0
-        assert row["probability_wet"] == 1.0
+        assert row["probability_dry"] == pytest.approx(EPISTEMIC_FLOOR, abs=1e-6)
+        assert row["probability_wet"] == pytest.approx(1.0 - EPISTEMIC_FLOOR, abs=1e-6)
+        assert "epistemic_floor" in row["components_used"]
 
 
-def test_horizons_are_exactly_future_covered():
-    """Every returned window must start AFTER now and extend the stated N hours."""
-    hourly = _make_hourly(NOW + timedelta(hours=1), 24, pops=10)
+def test_horizons_start_at_now_and_cover_stated_duration():
+    """Windows must START as close as possible to NOW and extend exactly N hours.
+    Previously this started at next-top-of-hour; v2 fixes the labels."""
+    hourly = _make_hourly(HOURLY_START, 24, pops=10)
     out = generate_rolling_opwindows(hourly, observation=None, now_utc=NOW)
     for row in out:
         start = datetime.fromisoformat(row["valid_start_utc"])
         end   = datetime.fromisoformat(row["valid_end_utc"])
         horizon = int(row["horizon"].replace("op_window_", "").replace("h", ""))
-        assert start > NOW, f"{row['horizon']}: start must be after now"
+        # Start within 60s of NOW (we normalize to seconds, not minutes)
+        assert abs((start - NOW).total_seconds()) < 60, \
+            f"{row['horizon']}: window must start ~now, got {start} vs now={NOW}"
         assert (end - start) == timedelta(hours=horizon)
 
 
+def test_window_start_handles_fractional_first_hour():
+    """A window starting at :37 past NOW's hour should weight the first
+    hourly cell by 23/60 and the last by 37/60."""
+    now_mid = NOW.replace(minute=37, second=0)
+    hourly = _make_hourly(HOURLY_START, 24, pops=50)   # 50% every hour
+    out = generate_rolling_opwindows(hourly, observation=None, now_utc=now_mid)
+    one = next(r for r in out if r["horizon"] == "op_window_1h")
+    # p_dry = (1 - 0.5 * 23/60) * (1 - 0.5 * 37/60) = (1 - 0.1917) * (1 - 0.3083)
+    #       = 0.8083 * 0.6917 = 0.559
+    assert 0.55 < one["probability_dry"] < 0.57, f"expected ~0.56, got {one['probability_dry']}"
+
+
 def test_insufficient_coverage_returns_null_probability_not_fake():
-    """Only 2 hours of hourly data available; longer horizons must
-    return null probability with an explicit notes field, not invent."""
-    hourly = _make_hourly(NOW + timedelta(hours=1), 2, pops=20)
+    """Only 2 hours of hourly data available; the 4h window reaches into
+    missing cells and must return null, not invent."""
+    hourly = _make_hourly(HOURLY_START, 2, pops=20)
     out = generate_rolling_opwindows(hourly, observation=None, now_utc=NOW)
+    # 1h and 2h have coverage; longer horizons don't.
     short = [r for r in out if r["horizon"] in ("op_window_1h", "op_window_2h")]
-    long  = [r for r in out if r["horizon"] not in ("op_window_1h", "op_window_2h")]
+    long_horizons = [r for r in out if r["horizon"] not in ("op_window_1h", "op_window_2h")]
     for r in short:
         assert r["probability_dry"] is not None
-    for r in long:
+    for r in long_horizons:
         assert r["probability_dry"] is None
         assert "insufficient" in r["notes"]
 
@@ -75,7 +98,7 @@ def test_insufficient_coverage_returns_null_probability_not_fake():
 def test_rid_wet_obs_reduces_short_horizon_dry_probability():
     """Observation-conditioned: if RID reports rain, next-1h dry prob
     must be significantly reduced from the model-blend baseline."""
-    hourly = _make_hourly(NOW + timedelta(hours=1), 24, pops=20)
+    hourly = _make_hourly(HOURLY_START, 24, pops=20)
     obs = {"is_currently_wet": True, "precip_last_hour_in": 0.05, "station": "RID"}
     out_dry  = generate_rolling_opwindows(hourly, observation={"is_currently_wet": False}, now_utc=NOW)
     out_wet  = generate_rolling_opwindows(hourly, observation=obs, now_utc=NOW)
@@ -94,7 +117,7 @@ def test_no_hard_cap_applied():
     """Replace the old 20% hard cap. A rainy-nearby observation
     reduces dry probability proportionally, not to a fixed value."""
     # Scenario 1: model says 0% rain next hour, RID reporting rain
-    hourly_dry_models = _make_hourly(NOW + timedelta(hours=1), 24, pops=0)
+    hourly_dry_models = _make_hourly(HOURLY_START, 24, pops=0)
     obs = {"is_currently_wet": True, "precip_last_hour_in": 0.01, "station": "RID"}
     out = generate_rolling_opwindows(hourly_dry_models, observation=obs, now_utc=NOW)
     one = next(r for r in out if r["horizon"] == "op_window_1h")
@@ -102,20 +125,22 @@ def test_no_hard_cap_applied():
     assert one["probability_dry"] == pytest.approx(0.45, abs=0.01)
 
     # Scenario 2: model says 50% any-hour rain, RID reporting rain
-    hourly_half = _make_hourly(NOW + timedelta(hours=1), 24, pops=50)
+    hourly_half = _make_hourly(HOURLY_START, 24, pops=50)
     out2 = generate_rolling_opwindows(hourly_half, observation=obs, now_utc=NOW)
     one2 = next(r for r in out2 if r["horizon"] == "op_window_1h")
     # Base was 0.5, multiplier 0.45 -> 0.225
     assert one2["probability_dry"] == pytest.approx(0.225, abs=0.01)
-    # Explicitly check we did NOT bottom out at a hard 0.20 cap
+    # Explicitly check we did NOT bottom out at the old 0.20 cap
     assert one2["probability_dry"] != 0.20
+    # Nor at the new EPISTEMIC_FLOOR (0.225 > floor so no clamp)
+    assert "epistemic_floor" not in one2["components_used"]
 
 
 def test_mrms_nowcast_outweighs_rid_station_obs():
     """A FTCY-location nowcast showing wet is stronger evidence than
     a RID station obs because RID is 15 mi away and may not reflect
     FTCY conditions."""
-    hourly = _make_hourly(NOW + timedelta(hours=1), 24, pops=10)
+    hourly = _make_hourly(HOURLY_START, 24, pops=10)
     obs = {"is_currently_wet": False, "precip_last_hour_in": 0.0, "station": "RID"}
     nowcast_wet = {"status": "ok", "hourly_pop": {"1": 0.8, "2": 0.6}}
     out = generate_rolling_opwindows(hourly, observation=obs, now_utc=NOW, nowcast=nowcast_wet)
@@ -126,7 +151,7 @@ def test_mrms_nowcast_outweighs_rid_station_obs():
 
 
 def test_output_records_full_provenance():
-    hourly = _make_hourly(NOW + timedelta(hours=1), 24, pops=10)
+    hourly = _make_hourly(HOURLY_START, 24, pops=10)
     out = generate_rolling_opwindows(hourly, observation=None, now_utc=NOW)
     required_keys = {"horizon", "window_hours", "probability_dry", "probability_wet",
                      "methodology_version", "components_used", "valid_start_utc",

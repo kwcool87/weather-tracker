@@ -152,25 +152,61 @@ def build_payload(now_utc: datetime | None = None) -> dict:
     except Exception as e:
         return _unavailable(now, "motion_estimation_failed", str(e))
 
+    # Grid geometry for the spatial payload — captured from the last
+    # observed frame's DataArray (lat/lon coords). We downsample to
+    # ~4 km to keep the committed JSON small while still rendering
+    # intelligibly on the map.
+    DOWNSAMPLE = 4
+    last_frame_full = frames[-1]
+    # Reconstruct lat/lon arrays from the observation. mrms_fetch returns
+    # a 2D DataArray clipped to the ~200 km box around FTCY; we need the
+    # per-pixel lat/lon for the frontend to position the image overlay.
+    lats_full = frames[-1].get("lats")
+    lons_full = frames[-1].get("lons")
+    if lats_full is not None and lons_full is not None:
+        lat_min = float(np.min(lats_full))
+        lat_max = float(np.max(lats_full))
+        lon_min = float(np.min(lons_full))
+        lon_max = float(np.max(lons_full))
+    else:
+        lat_min = lat_max = lon_min = lon_max = None
+
     # Extrapolate: dBZ_lead = value of last frame shifted by -(du, dv) * lead_fr
+    # BOTH at FTCY point AND over the whole grid (shifted copy).
     forecast_frames = []
     arrival_min = None
     ending_min = None
     n_lead = FORECAST_HORIZON_MIN // FRAME_CADENCE_MIN
     for k in range(1, n_lead + 1):
         t = k * FRAME_CADENCE_MIN
-        # Where does FTCY's precip source-cell live NOW such that it
-        # will arrive at FTCY in k frames?  Walk "upstream" by (du, dv).
+        # FTCY point forecast — walk upstream to source cell
         src_i = int(round(i_obs - dv_px * k))
         src_j = int(round(j_obs - du_px * k))
         dbz = float(last[src_i, src_j]) if 0 <= src_i < H and 0 <= src_j < W else -30
-        # dBZ -> mm/hr via Marshall-Palmer (Z=200 R^1.6)
         rate = ((10 ** (dbz / 10.0)) / 200.0) ** (1 / 1.6) if dbz > 0 else 0
+
+        # Spatial extrapolation: the whole frame shifted by +(du, dv)*k
+        # (the storm moves TO the north/east, so positions at time +k
+        # come from grid[i - dv*k, j - du*k] in the current frame).
+        # Use scipy ndimage shift (nearest-neighbor, keep int dBZ values).
+        from scipy.ndimage import shift as ndshift
+        shift_y = dv_px * k
+        shift_x = du_px * k
+        shifted = ndshift(
+            last, shift=(shift_y, shift_x),
+            order=0, mode="constant", cval=-30,
+        )
+        # Downsample for storage
+        grid = shifted[::DOWNSAMPLE, ::DOWNSAMPLE].round(1)
+
         forecast_frames.append({
             "lead_min": t,
             "valid_utc": (now + timedelta(minutes=t)).isoformat(),
             "rainrate_mmhr_at_ftcy": round(rate, 2),
             "dbz_at_ftcy": round(dbz, 1),
+            # Compact 2D spatial grid of dBZ; frontend colorizes.
+            # Shape (H//DOWNSAMPLE, W//DOWNSAMPLE).
+            "dbz_grid": grid.tolist(),
         })
         if arrival_min is None and dbz > 20 and current_at_ftcy_dbz <= 10:
             arrival_min = t
@@ -179,6 +215,17 @@ def build_payload(now_utc: datetime | None = None) -> dict:
     # These are used downstream as the "rainrate at FTCY now" baselines
     rainrate = np.zeros_like(R)
     i, j = i_obs, j_obs
+    # Ship the geometry alongside the frames so the frontend knows
+    # where to draw each grid.
+    grid_bbox = {
+        "lat_min": lat_min, "lat_max": lat_max,
+        "lon_min": lon_min, "lon_max": lon_max,
+        "nrows": int((H + DOWNSAMPLE - 1) // DOWNSAMPLE),
+        "ncols": int((W + DOWNSAMPLE - 1) // DOWNSAMPLE),
+        "downsample_factor": DOWNSAMPLE,
+        "native_resolution_km": 1.0,
+        "effective_resolution_km": DOWNSAMPLE * 1.0,
+    }
 
     # Per-hour accumulation (in) from the forecast rainrate series
     accum_hourly_in = {}
@@ -193,17 +240,41 @@ def build_payload(now_utc: datetime | None = None) -> dict:
         hit = max((1 if f["dbz_at_ftcy"] > 20 else 0) for f in frames_in_hr) if frames_in_hr else 0
         pop_hourly[str(hr)] = float(hit)   # binary 0/1 for v1
 
+    # Observed-frame full grids, downsampled for the spatial payload.
+    observed_frames_rich = []
+    for f in frames:
+        R_obs = f["reflectivity_dbz"]
+        # Prefer NaN over the GRIB nodata placeholder for the FTCY cell
+        raw = R_obs[i, j] if 0 <= i < H and 0 <= j < W else np.nan
+        dbz_pt = round(float(raw), 1) if np.isfinite(raw) and raw > -30 else None
+        grid = R_obs[::DOWNSAMPLE, ::DOWNSAMPLE].round(1).tolist()
+        observed_frames_rich.append({
+            "valid_utc": f["valid_utc"],
+            "dbz_at_ftcy": dbz_pt,
+            "age_min": round((now - datetime.fromisoformat(f["valid_utc"])).total_seconds() / 60, 1),
+            "dbz_grid":  grid,
+        })
+
+    # Convert motion from pixels/frame -> km/hr (observed cadence)
+    # 1 pixel = native 1 km; one frame = FRAME_CADENCE_MIN
+    speed_kmh = ((du_px ** 2 + dv_px ** 2) ** 0.5) * (60.0 / FRAME_CADENCE_MIN)
+    # Direction (degrees) — meteorological convention: FROM which direction
+    bearing_deg = (270.0 - (180.0 * np.arctan2(dv_px, du_px) / np.pi)) % 360
+
     return {
-        "schema_version": 1,
-        "algorithm_version": "live_nowcast_v1_pysteps_LK",
+        "schema_version": 2,
+        "algorithm_version": "live_nowcast_v2_spatial_xcorr",
         "issuance_utc": now.isoformat(),
         "station": {"lat": STATION_LAT, "lon": STATION_LON, "name": "Fountain City, IN"},
         "status": "ok",
-        "observed_frames": [{
-            "valid_utc": f["valid_utc"],
-            "dbz_at_ftcy": round(float(f["reflectivity_dbz"][i, j]) if 0 <= i < H and 0 <= j < W else -99, 1),
-            "age_min": round((now - datetime.fromisoformat(f["valid_utc"])).total_seconds() / 60, 1),
-        } for f in frames],
+        "grid_bbox":       grid_bbox,
+        "motion": {
+            "u_px_per_frame": round(du_px, 2),
+            "v_px_per_frame": round(dv_px, 2),
+            "speed_kmh":      round(float(speed_kmh), 1),
+            "from_bearing_deg": round(float(bearing_deg), 1),
+        },
+        "observed_frames": observed_frames_rich,
         "forecast_frames": forecast_frames,
         "accumulation_in_by_hour":  accum_hourly_in,
         "hourly_pop":               pop_hourly,
