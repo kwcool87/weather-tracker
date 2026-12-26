@@ -198,21 +198,43 @@ def _download(s3, key: str) -> bytes:
 
 
 def _decode_grib2(buf: bytes):
-    """Decode GRIB2 bytes to an xarray DataArray. Tries cfgrib first
-    (needs ecCodes), then falls back to pygrib."""
+    """Decode GRIB2 bytes to an xarray DataArray via cfgrib (needs
+    system libeccodes). Uses mkstemp + explicit flush/fsync/close to
+    avoid lifetime quirks with cfgrib's lazy file opening."""
+    import os as _os
+    import sys as _sys
     import xarray as xr
-    # cfgrib requires a file path
-    with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as tmp:
-        tmp.write(buf)
-        path = tmp.name
+    fd, path = tempfile.mkstemp(suffix=".grib2", prefix="mrms_")
     try:
-        ds = xr.open_dataset(path, engine="cfgrib",
-                              backend_kwargs={"indexpath": ""})
-        # MRMS usually has a single data variable; return it
+        with _os.fdopen(fd, "wb") as fh:
+            fh.write(buf)
+            fh.flush()
+            _os.fsync(fh.fileno())
+        if not _os.path.exists(path):
+            raise RuntimeError(f"tempfile {path} missing after write")
+        size = _os.path.getsize(path)
+        if size < 100:
+            raise RuntimeError(f"tempfile {path} suspiciously small: {size} bytes")
+        try:
+            ds = xr.open_dataset(path, engine="cfgrib",
+                                  backend_kwargs={"indexpath": ""})
+        except Exception as e:
+            print(f"[mrms_fetch] cfgrib open failed on {path} ({size} bytes): {type(e).__name__}: {e}",
+                  file=_sys.stderr)
+            raise
         var = list(ds.data_vars)[0]
-        return ds[var]
+        # Materialize into memory BEFORE the file is deleted, so cfgrib's
+        # lazy backend can't trip over the vanished file later.
+        da = ds[var].load()
+        ds.close()
+        return da
     finally:
-        Path(path).unlink(missing_ok=True)
+        try:
+            Path(path).unlink(missing_ok=True)
+            # also clean cfgrib's sidecar index file
+            Path(path + ".923a8.idx").unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def _clip_box(da, lat: float, lon: float, box_km: int):
