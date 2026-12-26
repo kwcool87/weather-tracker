@@ -590,8 +590,8 @@
 <script>
 /* ═════════════════════════════════════════════════════════════════════
    COOL WEATHER — vanilla JS application (no build step)
-   Every predictive value comes from data/live_engine.json, produced
-   by our independent engine (engine/live_engine.py) on a 30-min cron.
+   Every predictive value comes from the hosted live_engine.json, produced
+   by our independent engine (engine/live_engine.py) every 15 minutes.
    Observed radar from RainViewer. Observed current conditions from
    IEM ASOS at KRID. No external finished forecast is consumed here.
    ═════════════════════════════════════════════════════════════════════ */
@@ -665,6 +665,9 @@ function iconHTML(slug, isDay) {
 
 /* ── Fetchers ────────────────────────────────────────────────────────── */
 
+/* Hosted engine output (server/api.py). GitHub Pages serves only this shell. */
+const API_BASE = "https://coolsoilconsulting.com/weather/api";
+
 /**
  * Load our independent forecasting engine's live payload.
  *
@@ -676,7 +679,7 @@ function iconHTML(slug, isDay) {
  * in engine/live_engine.py, never in the browser.
  */
 async function fetchLiveEngine() {
-  const url = "data/live_engine.json?t=" + Date.now();
+  const url = `${API_BASE}/live_engine.json?t=${Date.now()}`;
   const r = await fetch(url, { cache: "no-store" });
   if (!r.ok) throw new Error(`live_engine.json HTTP ${r.status}`);
   return r.json();

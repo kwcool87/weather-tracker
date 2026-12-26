@@ -1,0 +1,40 @@
+[Unit]
+Description=Cool Weather forecast scheduler
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/coolweather/venv/bin/python -m server.scheduler
+User=coolweather
+Group=coolweather
+WorkingDirectory=/opt/coolweather/app
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=COOLWEATHER_DATA=/var/lib/coolweather/data
+Environment=COOLWEATHER_STATE=/var/lib/coolweather
+Restart=always
+RestartSec=10
+CPUQuota=50%
+MemoryMax=1G
+CPUWeight=20
+IOWeight=20
+TasksMax=128
+# if the machine runs short of memory, this goes first, never Cool Soil
+OOMScoreAdjust=800
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+# Cool Soil is not visible to this process at all
+InaccessiblePaths=-/opt/csc-sync -/opt/csc-portal -/opt/csc-report -/var/lib/csc-sync -/var/lib/csc-portal -/etc/csc-portal -/var/www
+# one job killed for memory must not stop the scheduler
+OOMPolicy=continue
+ReadWritePaths=/var/lib/coolweather
+
+[Install]
+WantedBy=multi-user.target
