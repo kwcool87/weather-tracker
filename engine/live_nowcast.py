@@ -50,6 +50,12 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 OUT_PATH = ROOT / "data" / "live_nowcast.json"
 
+# Same -I shim as engine/live_engine.py: when run as `python -I script`,
+# Python strips the script dir from sys.path, breaking `from engine...`
+# submodule imports. Self-root sys.path so submodule imports work.
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 # Fountain City, IN
 STATION_LAT = 39.95
 STATION_LON = -84.94
