@@ -1,14 +1,15 @@
 {
   "schema_version": 1,
   "algorithm_version": "live_nowcast_v1_pysteps_LK",
-  "issuance_utc": null,
+  "issuance_utc": "2026-12-26T01:39:43.431205+00:00",
   "status": "unavailable",
-  "reason": "bootstrap_placeholder",
-  "detail": "Awaiting first live MRMS nowcast run. Downstream components fall back to model-blend-only forecasts. No external vendor forecast is substituted.",
+  "reason": "mrms_fetch_module_missing",
+  "detail": "No module named 'engine'",
   "observed_frames": [],
   "forecast_frames": [],
   "accumulation_in_by_hour": {},
   "hourly_pop": {},
   "arrival_estimate_min": null,
-  "ending_estimate_min": null
+  "ending_estimate_min": null,
+  "notes": "Nowcast is unavailable this cycle. Downstream engines (rolling_opwindows, live_engine) should fall back to model-blend-only forecasts and should NOT substitute an external vendor's finished radar forecast."
 }
