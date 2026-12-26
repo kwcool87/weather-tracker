@@ -48,7 +48,33 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+# Primary output: the live nowcast the API serves to the frontend.
 OUT_PATH = ROOT / "data" / "live_nowcast.json"
+# Per-issuance archive so nowcast_verification can score each issuance
+# against subsequently observed radar. Each file is ~50 KB after the
+# dBZ grids are downsampled, so ~5 MB/day at 15-min cadence — keep a
+# sliding ~30 days worth; the scheduler prunes older files.
+ARCHIVE_DIR = ROOT / "data" / "nowcast_archive"
+
+
+def _parse_iso_utc(s):
+    if not s:
+        return None
+    s = s.replace("Z", "+00:00")
+    dt = datetime.fromisoformat(s)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+def _is_valid_dbz(v):
+    """dBZ sentinel: NaN and the GRIB nodata placeholder (-99) mean
+    'no coverage', not 'dry'. Below -30 dBZ is clear-sky by convention."""
+    try:
+        import math
+        return math.isfinite(v) and v > -98
+    except (TypeError, ValueError):
+        return False
 
 # Same -I shim as engine/live_engine.py: when run as `python -I script`,
 # Python strips the script dir from sys.path, breaking `from engine...`
@@ -177,41 +203,66 @@ def build_payload(now_utc: datetime | None = None) -> dict:
     arrival_min = None
     ending_min = None
     n_lead = FORECAST_HORIZON_MIN // FRAME_CADENCE_MIN
+    # CORRECTION per directive #6: extrapolation starts from the LATEST
+    # OBSERVED FRAME, not from issuance_utc. The observed frame is
+    # usually a few minutes older than `now` because MRMS publication
+    # lag is ~2-3 min, and because frames are subsampled to the 10-min
+    # cadence. The valid_utc of the k-th forecast frame is
+    # `latest_observed_time + k * FRAME_CADENCE_MIN`, not `now + ...`.
+    latest_obs_time = _parse_iso_utc(frames[-1]["valid_utc"])
+    obs_to_issuance_lag_min = round((now - latest_obs_time).total_seconds() / 60, 1)
+
     for k in range(1, n_lead + 1):
-        t = k * FRAME_CADENCE_MIN
+        t_from_obs = k * FRAME_CADENCE_MIN
+        frame_valid_utc = latest_obs_time + timedelta(minutes=t_from_obs)
+        # `lead_min` in the payload is still minutes from ISSUANCE
+        # (what the user asks "will it rain in the next 30 min?"), but
+        # valid_utc is the honest clock time the frame actually represents.
+        lead_min_from_issuance = round((frame_valid_utc - now).total_seconds() / 60)
+
         # FTCY point forecast — walk upstream to source cell
         src_i = int(round(i_obs - dv_px * k))
         src_j = int(round(j_obs - du_px * k))
-        dbz = float(last[src_i, src_j]) if 0 <= src_i < H and 0 <= src_j < W else -30
-        rate = ((10 ** (dbz / 10.0)) / 200.0) ** (1 / 1.6) if dbz > 0 else 0
+        if 0 <= src_i < H and 0 <= src_j < W:
+            src_val = float(last[src_i, src_j])
+            dbz = src_val if _is_valid_dbz(src_val) else None
+        else:
+            dbz = None  # outside the radar box = unknown, not dry
+        rate = ((10 ** (dbz / 10.0)) / 200.0) ** (1 / 1.6) if dbz is not None and dbz > 0 else 0
 
-        # Spatial extrapolation: the whole frame shifted by +(du, dv)*k
-        # (the storm moves TO the north/east, so positions at time +k
-        # come from grid[i - dv*k, j - du*k] in the current frame).
-        # Use scipy ndimage shift (nearest-neighbor, keep int dBZ values).
+        # Spatial extrapolation: shift the whole frame along -(du, dv)*k.
         from scipy.ndimage import shift as ndshift
         shift_y = dv_px * k
         shift_x = du_px * k
+        # Use NaN for cells that fall outside the original frame bounds
+        # after the shift (unknown, not dry).
         shifted = ndshift(
             last, shift=(shift_y, shift_x),
-            order=0, mode="constant", cval=-30,
+            order=0, mode="constant", cval=np.nan,
         )
-        # Downsample for storage
-        grid = shifted[::DOWNSAMPLE, ::DOWNSAMPLE].round(1)
+        # Downsample for storage. We carry a `missing` mask alongside
+        # the dBZ grid so the frontend can distinguish unknown from dry.
+        ds = DOWNSAMPLE
+        grid = shifted[::ds, ::ds].round(1)
+        missing = (~np.isfinite(grid)) | (grid <= -98)
+        # Convert NaN cells to a sentinel JSON-safe value and emit the mask
+        grid_safe = np.where(missing, -99.0, grid).round(1)
 
         forecast_frames.append({
-            "lead_min": t,
-            "valid_utc": (now + timedelta(minutes=t)).isoformat(),
+            "lead_min": lead_min_from_issuance,
+            "valid_utc": frame_valid_utc.isoformat(),
             "rainrate_mmhr_at_ftcy": round(rate, 2),
-            "dbz_at_ftcy": round(dbz, 1),
-            # Compact 2D spatial grid of dBZ; frontend colorizes.
-            # Shape (H//DOWNSAMPLE, W//DOWNSAMPLE).
-            "dbz_grid": grid.tolist(),
+            "dbz_at_ftcy": round(dbz, 1) if dbz is not None else None,
+            # Compact 2D spatial grid of dBZ; -99 = missing coverage
+            # (unknown, NOT the same as "dry"). Frontend renders these
+            # cells as hatched/gray rather than transparent.
+            "dbz_grid": grid_safe.tolist(),
+            "missing_mask": missing.astype("uint8").tolist(),
         })
-        if arrival_min is None and dbz > 20 and current_at_ftcy_dbz <= 10:
-            arrival_min = t
-        if ending_min is None and current_at_ftcy_dbz > 20 and dbz < 10:
-            ending_min = t
+        if arrival_min is None and dbz is not None and dbz > 20 and current_at_ftcy_dbz <= 10:
+            arrival_min = lead_min_from_issuance
+        if ending_min is None and current_at_ftcy_dbz > 20 and dbz is not None and dbz < 10:
+            ending_min = lead_min_from_issuance
     # These are used downstream as the "rainrate at FTCY now" baselines
     rainrate = np.zeros_like(R)
     i, j = i_obs, j_obs
@@ -320,8 +371,28 @@ def _unavailable(now_utc: datetime, reason: str, detail: str) -> dict:
 def main() -> int:
     payload = build_payload()
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    OUT_PATH.write_text(json.dumps(payload, indent=2, default=str))
+    body = json.dumps(payload, indent=2, default=str)
+    # Atomic write — the API reads this file and can't tolerate half-writes.
+    tmp = OUT_PATH.with_suffix(".tmp")
+    tmp.write_text(body)
+    tmp.replace(OUT_PATH)
     print(f"Wrote {OUT_PATH} ({OUT_PATH.stat().st_size} bytes)")
+
+    # Archive EVERY issuance (ok or unavailable) so nowcast_verification
+    # can score it later against observed radar. Unavailable payloads
+    # also matter — they're the "missed opportunity to forecast" case.
+    try:
+        issuance = payload.get("issuance_utc")
+        if issuance:
+            iss_dt = _parse_iso_utc(issuance)
+            day = iss_dt.strftime("%Y%m%d")
+            ts = iss_dt.strftime("%Y%m%dT%H%M%SZ")
+            day_dir = ARCHIVE_DIR / day
+            day_dir.mkdir(parents=True, exist_ok=True)
+            (day_dir / f"live_nowcast_{ts}.json").write_text(body)
+    except Exception as e:
+        print(f"[nowcast] archive write failed: {e}", file=sys.stderr)
+
     print(f"  status: {payload.get('status')}")
     if payload.get("status") != "ok":
         print(f"  reason: {payload.get('reason')}")

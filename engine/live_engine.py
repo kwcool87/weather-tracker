@@ -603,12 +603,25 @@ def build_live_engine_payload() -> dict:
     )
 
     return {
-        "schema_version": 3,
+        "schema_version": 4,
         "algorithm_version": ALGORITHM_VERSION,
         "issuance_utc": now.isoformat(),
         "station": STATION,
         "observation": observation,
         "is_wet_now": is_currently_wet,
+        # Maturity labels per directive #11: nowcast, exceedance, op-windows
+        # are all research-grade pending ongoing nowcast_verification
+        # scoring. hourly/daily blends are operational (equal-weight mean
+        # of raw model guidance is a textbook baseline). Current obs is
+        # an observation, not a forecast.
+        "product_maturity": {
+            "observation":        "operational",
+            "hourly_blend":       "operational",
+            "daily_blend":        "operational",
+            "nowcast":            "experimental",
+            "exceedance_24h":     "experimental",
+            "operating_windows":  "experimental",
+        },
         "nowcast": nowcast,   # full MRMS nowcast payload (or unavailable notice)
         "hourly": hourly[:FORECAST_HOURS],
         "daily":  daily,
