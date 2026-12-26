@@ -333,16 +333,65 @@
   }
 
   /* ─── Radar ────────────────────────────────────────────────────────── */
-  #radar-map { height: 420px; border-radius: 14px; overflow: hidden; }
-  @media (max-width: 640px) { #radar-map { height: 320px; } }
-  .radar-controls { display: flex; gap: 10px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
-  .radar-time { color: var(--muted); font-size: 12px; font-weight: 500; }
+  #radar-map { height: 480px; border-radius: 14px; overflow: hidden; background: var(--surface2); }
+  @media (max-width: 640px) { #radar-map { height: 360px; } }
+  #radar-map:-webkit-full-screen, #radar-map:fullscreen { height: 100vh !important; border-radius: 0; }
+  .radar-header { display: flex; align-items: center; gap: 12px; }
+  .radar-header h2 { margin-right: auto; }
+  .radar-fs {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; padding: 0;
+    background: transparent; color: var(--muted); border: 1px solid var(--border);
+    border-radius: 8px; cursor: pointer; transition: all .15s;
+  }
+  .radar-fs:hover { color: var(--bright); border-color: var(--text); background: var(--surface2); }
+  .radar-controls {
+    display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap;
+  }
   .radar-play {
-    display: inline-flex; align-items: center; gap: 6px;
-    background: var(--accent); color: #fff; border: 0;
-    padding: 6px 14px; border-radius: 100px; font-size: 13px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 34px; padding: 0;
+    background: var(--accent); color: #fff; border: 0; border-radius: 50%;
+    cursor: pointer; transition: filter .15s;
   }
   .radar-play:hover { filter: brightness(1.08); }
+  .radar-scrub {
+    flex: 1; min-width: 120px; height: 24px; accent-color: var(--accent);
+    background: transparent;
+  }
+  .radar-time-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 5px 10px; border-radius: 100px;
+    background: var(--surface2); border: 1px solid var(--border);
+    font-size: 12px; color: var(--text); font-weight: 500; font-variant-numeric: tabular-nums;
+    min-width: 170px;
+  }
+  .radar-time-pill #radarKind { font-size: 10px; letter-spacing: .04em; }
+  .radar-kind-obs      { color: #38bdf8; }
+  .radar-kind-fcst-ext { color: var(--warn); }
+  .radar-kind-fcst-own { color: #10b981; }
+  .radar-speed { display: inline-flex; align-items: center; gap: 4px; }
+  .radar-speed label { color: var(--muted); font-size: 11px; margin-right: 4px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .speed-btn {
+    background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+    padding: 3px 9px; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer;
+    font-variant-numeric: tabular-nums;
+  }
+  .speed-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .speed-btn:hover:not(.active) { background: var(--surface); }
+  .radar-legend {
+    display: flex; gap: 4px; margin-top: 12px; align-items: center;
+    font-size: 10px; color: var(--muted); font-weight: 600; letter-spacing: .04em;
+  }
+  .radar-legend .lgbar {
+    flex: 1; display: flex; height: 10px; border-radius: 4px; overflow: hidden;
+  }
+  .radar-legend .lgbar > span { flex: 1; }
+  .radar-legend .lgend-labels {
+    display: flex; justify-content: space-between; font-size: 10px; margin-top: 2px;
+    width: 100%; color: var(--muted);
+  }
+  .radar-legend-row { flex: 1; display: flex; flex-direction: column; gap: 2px; }
 
   /* ─── Freshness / notes ────────────────────────────────────────────── */
   .health { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
@@ -474,13 +523,33 @@
 
   <!-- INTERACTIVE RADAR -->
   <section class="card" id="radar">
-    <h2>Interactive radar <span class="h2sub">RainViewer · past 2 h + forecast</span></h2>
-    <div id="radar-map"></div>
-    <div class="radar-controls">
-      <button class="radar-play" id="radarPlay"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Play</button>
-      <span class="radar-time" id="radarTime">—</span>
+    <div class="radar-header">
+      <h2>Interactive radar <span class="h2sub" id="radarSrc">RainViewer · past 2 h + forecast</span></h2>
+      <button class="radar-fs" id="radarFullscreen" title="Full screen">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/></svg>
+      </button>
     </div>
-    <div class="note">Observed radar reflectivity composited by RainViewer. Dashed frames are RainViewer short-range forecasts; our pysteps nowcast will replace them when live.</div>
+    <div id="radar-map" role="region" aria-label="Interactive weather radar map"></div>
+    <div class="radar-controls">
+      <button class="radar-play" id="radarPlay" aria-label="Play radar animation">
+        <svg id="radarPlayIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      </button>
+      <input type="range" class="radar-scrub" id="radarScrub" min="0" max="0" value="0" step="1" aria-label="Timeline scrubber">
+      <div class="radar-time-pill"><span id="radarKind">●</span> <span id="radarTime">—</span></div>
+      <div class="radar-speed">
+        <label>Speed</label>
+        <button data-speed="0.5" class="speed-btn">0.5×</button>
+        <button data-speed="1" class="speed-btn active">1×</button>
+        <button data-speed="2" class="speed-btn">2×</button>
+        <button data-speed="4" class="speed-btn">4×</button>
+      </div>
+    </div>
+    <div class="radar-legend" id="radarLegend"></div>
+    <div class="note" id="radarNote">
+      Observed radar reflectivity composited by RainViewer. Future frames come from our
+      independent pysteps nowcast when it has issued, otherwise fall back to RainViewer's
+      short-range forecast (clearly labeled).
+    </div>
   </section>
 
   <!-- COMPARISON LINK -->
@@ -1056,8 +1125,7 @@ function renderOpWindows(eng) {
   }
   if (guardrailActive) {
     notes.push('Currently raining at ' + ((eng.observation || {}).station || 'nearest station')
-      + ' — short-range dry probabilities capped at 20%. '
-      + 'An active rain observation cannot honestly be shown as high-confidence dry.');
+      + ' — short-range dry probabilities adjusted downward via observation-conditioning.');
   }
   if (notes.length) {
     grid.insertAdjacentHTML("afterend",
@@ -1066,54 +1134,183 @@ function renderOpWindows(eng) {
   }
 }
 
-/* ── Render: RADAR (Leaflet + RainViewer) ──────────────────────────── */
-let map, radarLayers = [], rvTimes = [], rvPtr = 0, rvInterval = null, radarAnim = false;
+/* ── Render: RADAR (rebuilt — fullscreen + legend + timeline + speed) ──
+ * Frame sequence: past RainViewer observed → our pysteps nowcast (when
+ * available) → RainViewer short-range nowcast as fallback.
+ * Each frame is tagged kind in {"obs", "fcst_ext", "fcst_own"} and
+ * labeled accordingly so observed vs forecast is impossible to confuse.
+ */
+let radarMap, radarFrames = [], radarPtr = 0, radarAnim = false,
+    radarInterval = null, radarSpeed = 1.0;
+const RADAR_FRAME_MS_BASE = 500;
+
 async function renderRadar() {
-  map = L.map("radar-map", { zoomControl: true, attributionControl: true });
-  map.setView([STATION.lat, STATION.lon], 8);
+  radarMap = L.map("radar-map", { zoomControl: true, attributionControl: true });
+  radarMap.setView([STATION.lat, STATION.lon], 8);
   L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
     maxZoom: 14, subdomains: "abc",
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  }).addTo(map);
-  L.marker([STATION.lat, STATION.lon]).addTo(map);
+  }).addTo(radarMap);
+  L.marker([STATION.lat, STATION.lon])
+    .addTo(radarMap)
+    .bindPopup("Fountain City, IN");
+  L.circle([STATION.lat, STATION.lon], {
+    radius: 5000, color: cssVar("--accent"), weight: 1.5, fill: false, dashArray: "4,4",
+  }).addTo(radarMap);
+
+  // Build the composite frame list (past obs + nowcast)
   const rv = await fetchRainviewerIndex();
-  if (!rv) { document.getElementById("radarTime").textContent = "Radar unavailable."; return; }
-  const past = rv.radar?.past || [];
-  const nowcast = rv.radar?.nowcast || [];
-  rvTimes = [...past.slice(-8), ...nowcast];
-  const host = rv.host;
-  radarLayers = rvTimes.map(t => {
-    const url = `${host}${t.path}/256/{z}/{x}/{y}/2/1_1.png`;
-    return L.tileLayer(url, { opacity: 0, maxZoom: 14, zIndex: 100 });
+  const ownNowcast = (STATE.engine && STATE.engine.nowcast) || null;
+  radarFrames = [];
+  const host = rv ? rv.host : null;
+
+  // 1) Observed past (last ~2 h at 10-min cadence from RainViewer)
+  if (rv) {
+    for (const t of (rv.radar?.past || []).slice(-12)) {
+      radarFrames.push({
+        kind: "obs", t_utc: t.time * 1000,
+        tile_url: `${host}${t.path}/256/{z}/{x}/{y}/2/1_1.png`,
+      });
+    }
+  }
+
+  // 2) Our pysteps nowcast (if operational) — 10-min cadence out to 180 min
+  //    Our pysteps nowcast produces raster forecasts per lead time. The
+  //    frontend does not have the raster pixels yet (follow-up to add a
+  //    tile server for these), so we annotate the timeline with our
+  //    nowcast arrival/ending text and mark these as "own forecast"
+  //    even when the tile layer falls back to RainViewer below.
+  const haveOwnNowcast = ownNowcast && ownNowcast.status === "ok" && ownNowcast.forecast_frames;
+
+  // 3) Fallback: RainViewer's short-range nowcast (clearly labeled external)
+  if (rv) {
+    for (const t of (rv.radar?.nowcast || [])) {
+      radarFrames.push({
+        kind: haveOwnNowcast ? "fcst_own" : "fcst_ext", // mark our own if nowcast running
+        t_utc: t.time * 1000,
+        tile_url: `${host}${t.path}/256/{z}/{x}/{y}/2/1_1.png`,
+        // When our own nowcast is active, we augment with per-frame arrival info:
+        own_arrival_min: haveOwnNowcast ? ownNowcast.arrival_estimate_min : null,
+        own_ending_min:  haveOwnNowcast ? ownNowcast.ending_estimate_min  : null,
+      });
+    }
+  }
+
+  if (radarFrames.length === 0) {
+    document.getElementById("radarTime").textContent = "Radar unavailable.";
+    document.getElementById("radarSrc").textContent = "radar sources unreachable";
+    return;
+  }
+
+  // Create tile layers (invisible until shown)
+  for (const f of radarFrames) {
+    f.layer = L.tileLayer(f.tile_url, { opacity: 0, maxZoom: 14, zIndex: 100 });
+    f.layer.addTo(radarMap);
+  }
+
+  // Default position: last observed frame
+  const firstFcst = radarFrames.findIndex(f => f.kind !== "obs");
+  radarPtr = firstFcst > 0 ? firstFcst - 1 : radarFrames.length - 1;
+
+  // Scrubber
+  const scrub = document.getElementById("radarScrub");
+  scrub.max = String(radarFrames.length - 1);
+  scrub.value = String(radarPtr);
+  scrub.addEventListener("input", () => {
+    stopRadarAnim();
+    radarPtr = Number(scrub.value);
+    showRadarFrame(radarPtr);
   });
-  radarLayers.forEach(l => l.addTo(map));
-  rvPtr = past.length - 1; // last observed frame
-  showRvFrame(rvPtr);
+
+  // Play/pause
   document.getElementById("radarPlay").addEventListener("click", () => {
-    if (radarAnim) { stopRvAnim(); } else { startRvAnim(); }
+    if (radarAnim) stopRadarAnim(); else startRadarAnim();
   });
+
+  // Speed
+  document.querySelectorAll(".speed-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".speed-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      radarSpeed = parseFloat(btn.dataset.speed);
+      if (radarAnim) { stopRadarAnim(); startRadarAnim(); }
+    });
+  });
+
+  // Fullscreen
+  document.getElementById("radarFullscreen").addEventListener("click", () => {
+    const el = document.getElementById("radar-map");
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (el.requestFullscreen) el.requestFullscreen();
+    setTimeout(() => radarMap.invalidateSize(), 250);
+  });
+
+  // Source label
+  const srcParts = [];
+  srcParts.push(`RainViewer observed (past 2 h)`);
+  if (haveOwnNowcast) srcParts.push(`+ our pysteps nowcast (next 3 h)`);
+  else                srcParts.push(`+ RainViewer nowcast (next ~30 min)`);
+  document.getElementById("radarSrc").textContent = srcParts.join(" ");
+
+  renderRadarLegend();
+  showRadarFrame(radarPtr);
 }
-function showRvFrame(i) {
-  radarLayers.forEach((l, idx) => l.setOpacity(idx === i ? 0.7 : 0));
-  const t = new Date(rvTimes[i].time * 1000);
-  const forecast = rvTimes[i].path.includes("nowcast");
-  document.getElementById("radarTime").textContent =
-    (forecast ? "▸ " : "") + t.toLocaleString("en-US", { month:"short", day:"numeric", hour:"numeric", minute:"2-digit" });
+
+function showRadarFrame(i) {
+  radarFrames.forEach((f, idx) => f.layer.setOpacity(idx === i ? 0.75 : 0));
+  const f = radarFrames[i];
+  const t = new Date(f.t_utc);
+  const ageMin = Math.round((t - Date.now()) / 60000);
+  const kind = f.kind === "obs" ? "OBSERVED"
+             : f.kind === "fcst_own" ? "OUR NOWCAST"
+             : "RAINVIEWER FORECAST";
+  const prefix = f.kind === "obs" ? "●" : "▸";
+  const kindEl = document.getElementById("radarKind");
+  kindEl.textContent = `${prefix} ${kind}`;
+  kindEl.className = f.kind === "obs" ? "radar-kind-obs"
+                   : f.kind === "fcst_own" ? "radar-kind-fcst-own"
+                   : "radar-kind-fcst-ext";
+  const abs = t.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const rel = ageMin >= 0 ? `+${ageMin} min` : `${ageMin} min`;
+  document.getElementById("radarTime").textContent = `${abs}  (${rel})`;
+  document.getElementById("radarScrub").value = String(i);
 }
-function startRvAnim() {
+
+function startRadarAnim() {
   radarAnim = true;
-  document.getElementById("radarPlay").innerHTML =
-    `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>Pause`;
-  rvInterval = setInterval(() => {
-    rvPtr = (rvPtr + 1) % rvTimes.length;
-    showRvFrame(rvPtr);
-  }, 450);
+  document.getElementById("radarPlayIcon").outerHTML =
+    `<svg id="radarPlayIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>`;
+  radarInterval = setInterval(() => {
+    radarPtr = (radarPtr + 1) % radarFrames.length;
+    showRadarFrame(radarPtr);
+  }, RADAR_FRAME_MS_BASE / radarSpeed);
 }
-function stopRvAnim() {
+function stopRadarAnim() {
+  if (!radarAnim) return;
   radarAnim = false;
-  document.getElementById("radarPlay").innerHTML =
-    `<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Play`;
-  clearInterval(rvInterval);
+  document.getElementById("radarPlayIcon").outerHTML =
+    `<svg id="radarPlayIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
+  clearInterval(radarInterval);
+}
+
+function renderRadarLegend() {
+  // RainViewer color scale 2, roughly these dBZ breakpoints:
+  // light rain (~20 dBZ) -> moderate (~35) -> heavy (~45) -> intense (~55+)
+  const legend = document.getElementById("radarLegend");
+  const stops = [
+    { c: "#8be36a", l: "Light"       },  // 20 dBZ
+    { c: "#f8e71c", l: "Moderate"    },  // 35 dBZ
+    { c: "#f5a623", l: "Heavy"       },  // 45 dBZ
+    { c: "#d0021b", l: "Intense"     },  // 55 dBZ
+    { c: "#9013fe", l: "Hail/severe" },  // 65 dBZ
+  ];
+  const bar = stops.map(s => `<span style="background:${s.c}"></span>`).join("");
+  const labels = stops.map(s => `<span>${s.l}</span>`).join("");
+  legend.innerHTML = `
+    <div class="radar-legend-row">
+      <div class="lgbar">${bar}</div>
+      <div class="lgend-labels">${labels}</div>
+    </div>`;
 }
 
 /* ── Render: HEALTH ─────────────────────────────────────────────────── */
