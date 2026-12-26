@@ -103,7 +103,9 @@ def recent_composite_reflectivity(
             ds = _decode_grib2(buf)
         except Exception as e:
             skip_stats["decode"] += 1
-            print(f"[mrms_fetch] decode {key} failed: {e}", file=_sys.stderr)
+            print(f"[mrms_fetch] decode {key} failed: {type(e).__name__}: {e!r}", file=_sys.stderr)
+            # Dump buffer head to help diagnose (should be GRIB2 magic bytes 'GRIB')
+            print(f"[mrms_fetch]   buf[:8] = {buf[:8]!r} (len={len(buf)})", file=_sys.stderr)
             continue
         da = _clip_box(ds, lat, lon, box_km)
         if da is None or da.size == 0:
