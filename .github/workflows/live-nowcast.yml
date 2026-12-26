@@ -32,10 +32,10 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y gdal-bin libgdal-dev
 
-      - name: Install requirements + pysteps + rasterio
+      - name: Install requirements + nowcast deps (no pysteps)
         run: |
           pip install -r requirements.txt
-          pip install pysteps numpy 'xarray<2024' rasterio boto3
+          pip install numpy 'xarray<2024' scipy rasterio boto3
 
       - name: Run live nowcast
         run: |
