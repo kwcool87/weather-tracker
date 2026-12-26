@@ -2,8 +2,8 @@
 // API responses are network-only (no caching) so observations stay
 // honest. Bump the cache versions to invalidate stale v1 caches.
 
-const SHELL_CACHE = "cw-shell-v9";
-const DATA_CACHE  = "cw-data-v9";
+const SHELL_CACHE = "cw-shell-v10";
+const DATA_CACHE  = "cw-data-v10";
 
 const SHELL_ASSETS = [
   ".",

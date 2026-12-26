@@ -73,7 +73,16 @@ def _parse_time(s: str) -> datetime | None:
 ROOT = Path(__file__).resolve().parent.parent
 NOWCAST_PATH = ROOT / "data" / "live_nowcast.json"
 
-METHODOLOGY_VERSION = "rolling_opwin_v1_obs_cond"
+METHODOLOGY_VERSION = "rolling_opwin_v2_uncertainty_floor"
+
+# Epistemic uncertainty floor: deterministic model agreement is not
+# evidence of absolute certainty. Historical prospective verification
+# shows that even when every raw model forecasts 0% precip, the
+# observed precipitation rate is ~2-4% over the next hour (partly
+# because of localized convection the models don't resolve, partly
+# because of model error). We cap probability_dry at 1.0 - this floor
+# and probability_wet at 1.0 - this floor.
+EPISTEMIC_FLOOR = 0.02
 
 # Heuristic observation-conditioning multipliers. A nearby station
 # reporting rain now REDUCES the probability-dry for short horizons.
@@ -126,9 +135,15 @@ def generate_rolling_opwindows(
        methodology_version, obs_conditioning, components_used}
     """
     now = now_utc or datetime.now(timezone.utc)
-    # The window starts at the top of the next full hour so it always
-    # covers N whole future hours.
-    window_start = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+    # The window starts as close as possible to NOW. The user's
+    # agricultural decision is "can I do this NOW for the next N h?",
+    # not "can I do this starting next hour?".
+    #
+    # Hourly models publish values at top-of-hour. For the fractional
+    # first hour (now -> next-top-of-hour), we weight the current hour's
+    # POP by the fraction of that hour still remaining. This keeps the
+    # labels truthful: "Next 1 h" really means [now, now+1h].
+    window_start = now.replace(second=0, microsecond=0)
 
     # Index the hourly blend by (year, month, day, hour) to avoid
     # formatting mismatches between inputs that include seconds and
@@ -151,19 +166,33 @@ def generate_rolling_opwindows(
     for horizon_h in (1, 2, 4, 6, 8, 12):
         window_end = window_start + timedelta(hours=horizon_h)
 
-        # Collect per-hour POPs across this window
+        # Enumerate the hourly cells this window intersects, with
+        # per-cell weight = fraction of the cell inside [window_start,
+        # window_end]. For a window starting at :37 past the hour,
+        # the first cell contributes 23 minutes = 23/60; the last cell
+        # also contributes a fractional amount. The sum of weights
+        # equals horizon_h exactly.
         per_hour = []
-        for i in range(horizon_h):
-            h = _get(window_start + timedelta(hours=i))
-            if h is None:
-                continue
-            pop = h.get("precipitation_probability")
-            if pop is None:
-                continue
-            per_hour.append(pop / 100.0)
+        per_hour_weights = []
+        cur = window_start
+        while cur < window_end:
+            cell_start = cur.replace(minute=0, second=0, microsecond=0)
+            cell_end = cell_start + timedelta(hours=1)
+            inside_end = min(cell_end, window_end)
+            inside_start = max(cell_start, cur)
+            weight = (inside_end - inside_start).total_seconds() / 3600.0
+            h = _get(cell_start)
+            if h is None or h.get("precipitation_probability") is None:
+                per_hour.append(None)
+                per_hour_weights.append(weight)
+            else:
+                per_hour.append(h["precipitation_probability"] / 100.0)
+                per_hour_weights.append(weight)
+            cur = inside_end
 
-        if not per_hour or len(per_hour) < horizon_h:
+        if any(p is None for p in per_hour):
             # Partial coverage — don't fake it
+            available = sum(1 for p in per_hour if p is not None)
             out.append({
                 "horizon": f"op_window_{horizon_h}h",
                 "window_hours": float(horizon_h),
@@ -174,14 +203,19 @@ def generate_rolling_opwindows(
                 "valid_start_utc": window_start.isoformat(),
                 "valid_end_utc":   window_end.isoformat(),
                 "issuance_utc":    now.isoformat(),
-                "notes": f"insufficient hourly coverage: {len(per_hour)} of {horizon_h} hours available",
+                "notes": f"insufficient hourly coverage: {available} of {len(per_hour)} cells available",
             })
             continue
 
-        # v1 baseline: product of (1 - pop_i) across the window
+        # v2 baseline: each hourly cell's P(precip) is treated as a
+        # Bernoulli event over a full hour. If only a fraction `w` of
+        # that cell overlaps our window, the probability of precip
+        # DURING THE OVERLAP is approximately pop * w (uniform
+        # distribution within the hour). P(dry across window) is the
+        # product over cells of (1 - pop * w).
         p_dry_v1 = 1.0
-        for p in per_hour:
-            p_dry_v1 *= max(0.0, 1.0 - p)
+        for pop, w in zip(per_hour, per_hour_weights):
+            p_dry_v1 *= max(0.0, 1.0 - pop * w)
 
         # Observation conditioning
         p_dry = p_dry_v1
@@ -207,7 +241,13 @@ def generate_rolling_opwindows(
                 obs_cond["nowcast_max_pop_in_window"] = nc_max
                 obs_cond["nowcast_wet_multiplier"] = mult
 
-        p_dry = max(0.0, min(1.0, p_dry))
+        # Scientific-uncertainty clamp: deterministic model agreement
+        # is not evidence of absolute certainty. Cap both tails at
+        # 1 - EPISTEMIC_FLOOR so we never report 100%/0%.
+        pre_clamp = p_dry
+        p_dry = max(EPISTEMIC_FLOOR, min(1.0 - EPISTEMIC_FLOOR, p_dry))
+        if abs(p_dry - pre_clamp) > 1e-9:
+            components.append("epistemic_floor")
         p_wet = 1.0 - p_dry
 
         out.append({

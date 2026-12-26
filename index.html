@@ -304,6 +304,8 @@
     background: var(--bad); color: #fff; padding: 1px 6px;
     border-radius: 100px; letter-spacing: .04em; vertical-align: middle;
   }
+  .ow-badge.ow-floor { background: var(--muted); }
+  .ow .ow-times { font-size: 10.5px; color: var(--muted); margin-top: 4px; font-variant-numeric: tabular-nums; }
   .wet-banner {
     display: flex; align-items: center; gap: 10px;
     padding: 10px 14px; margin: 14px 0;
@@ -1109,11 +1111,23 @@ function renderOpWindows(eng) {
       ? `<span class="ow-badge" title="Capped — currently raining per nearest ASOS">capped</span>`
       : "";
     if (r?.guardrail) guardrailActive = true;
+    // Exact start/end times, local to the user's device
+    let timeLine = "";
+    if (r && r.valid_start_utc && r.valid_end_utc) {
+      const s = new Date(r.valid_start_utc);
+      const e = new Date(r.valid_end_utc);
+      const fmt = (d) => d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+      timeLine = `<div class="ow-times mono">${fmt(s)} → ${fmt(e)}</div>`;
+    }
+    // Epistemic-floor badge when the clamp is active
+    const floorBadge = (r?.components_used || []).includes("epistemic_floor")
+      ? `<span class="ow-badge ow-floor" title="Capped at 1 − 2% to reflect model uncertainty">±2%</span>` : "";
     html += `
       <div class="ow">
-        <div class="oh">Next ${h} h ${badge}</div>
+        <div class="oh">Next ${h} h ${badge}${floorBadge}</div>
         <div class="op mono ${cls}">${p != null ? fmtPct(p) : "—"}</div>
         <div class="ol">dry</div>
+        ${timeLine}
       </div>`;
   }
   grid.innerHTML = html;
@@ -1138,11 +1152,47 @@ function renderOpWindows(eng) {
 }
 
 /* ── Render: RADAR (rebuilt — fullscreen + legend + timeline + speed) ──
- * Frame sequence: past RainViewer observed → our pysteps nowcast (when
- * available) → RainViewer short-range nowcast as fallback.
- * Each frame is tagged kind in {"obs", "fcst_ext", "fcst_own"} and
- * labeled accordingly so observed vs forecast is impossible to confuse.
+ * Frame sequence: past RainViewer observed → our own pysteps-driven
+ * nowcast (canvas-rendered dBZ grid). We do NOT fall back to a
+ * competitor's finished future radar — if our nowcast is down, the
+ * forecast portion of the timeline is simply empty and labeled as such.
+ * Each frame is tagged kind in {"obs", "fcst_own"}.
  */
+
+/**
+ * Render a 2D dBZ grid to an HTML canvas colored by the RainViewer
+ * reflectivity scale (returned to the caller as a <canvas>).
+ */
+function renderDbzCanvas(grid) {
+  const h = grid.length, w = grid[0].length;
+  const canvas = document.createElement("canvas");
+  canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  const img = ctx.createImageData(w, h);
+  // dBZ -> RGBA color scale (approximates RainViewer color scheme 2).
+  // Transparent below 5 dBZ (no useful echo).
+  function colorFor(dbz) {
+    if (dbz < 5)   return [0, 0, 0, 0];
+    if (dbz < 15)  return [139, 227, 106, 100];  // light green
+    if (dbz < 25)  return [50, 200, 50, 170];    // green
+    if (dbz < 35)  return [255, 255, 0, 190];    // yellow
+    if (dbz < 45)  return [245, 166, 35, 210];   // orange
+    if (dbz < 55)  return [208, 2, 27, 220];     // red
+    return [144, 19, 254, 230];                  // violet (hail/severe)
+  }
+  for (let i = 0; i < h; i++) {
+    for (let j = 0; j < w; j++) {
+      const [r, g, b, a] = colorFor(grid[i][j]);
+      const k = 4 * (i * w + j);
+      img.data[k]     = r;
+      img.data[k + 1] = g;
+      img.data[k + 2] = b;
+      img.data[k + 3] = a;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return canvas;
+}
 let radarMap, radarFrames = [], radarPtr = 0, radarAnim = false,
     radarInterval = null, radarSpeed = 1.0;
 const RADAR_FRAME_MS_BASE = 500;
@@ -1177,24 +1227,26 @@ async function renderRadar() {
     }
   }
 
-  // 2) Our pysteps nowcast (if operational) — 10-min cadence out to 180 min
-  //    Our pysteps nowcast produces raster forecasts per lead time. The
-  //    frontend does not have the raster pixels yet (follow-up to add a
-  //    tile server for these), so we annotate the timeline with our
-  //    nowcast arrival/ending text and mark these as "own forecast"
-  //    even when the tile layer falls back to RainViewer below.
-  const haveOwnNowcast = ownNowcast && ownNowcast.status === "ok" && ownNowcast.forecast_frames;
-
-  // 3) Fallback: RainViewer's short-range nowcast (clearly labeled external)
-  if (rv) {
-    for (const t of (rv.radar?.nowcast || [])) {
+  // 2) OUR OWN spatial pysteps nowcast — 10-min cadence out to 180 min,
+  //    rendered as an HTML5 canvas image overlay colored by dBZ value.
+  //    Per the no-external-finished-forecast rule, we do NOT include
+  //    RainViewer's forecast frames here; the forecast portion of the
+  //    timeline is 100% ours.
+  const haveOwnNowcast = ownNowcast && ownNowcast.status === "ok"
+                        && Array.isArray(ownNowcast.forecast_frames)
+                        && ownNowcast.forecast_frames.length > 0
+                        && ownNowcast.grid_bbox
+                        && ownNowcast.grid_bbox.lat_min != null;
+  if (haveOwnNowcast) {
+    const bb = ownNowcast.grid_bbox;
+    for (const f of ownNowcast.forecast_frames) {
+      if (!Array.isArray(f.dbz_grid)) continue;
       radarFrames.push({
-        kind: haveOwnNowcast ? "fcst_own" : "fcst_ext", // mark our own if nowcast running
-        t_utc: t.time * 1000,
-        tile_url: `${host}${t.path}/256/{z}/{x}/{y}/2/1_1.png`,
-        // When our own nowcast is active, we augment with per-frame arrival info:
-        own_arrival_min: haveOwnNowcast ? ownNowcast.arrival_estimate_min : null,
-        own_ending_min:  haveOwnNowcast ? ownNowcast.ending_estimate_min  : null,
+        kind: "fcst_own",
+        t_utc: new Date(f.valid_utc).getTime(),
+        dbz_grid: f.dbz_grid,
+        bbox: bb,
+        lead_min: f.lead_min,
       });
     }
   }
@@ -1205,9 +1257,20 @@ async function renderRadar() {
     return;
   }
 
-  // Create tile layers (invisible until shown)
+  // Create layers (invisible until shown). RainViewer frames are tile
+  // layers; our own nowcast frames are canvas image overlays.
   for (const f of radarFrames) {
-    f.layer = L.tileLayer(f.tile_url, { opacity: 0, maxZoom: 14, zIndex: 100 });
+    if (f.tile_url) {
+      f.layer = L.tileLayer(f.tile_url, { opacity: 0, maxZoom: 14, zIndex: 100 });
+    } else if (f.dbz_grid && f.bbox) {
+      const canvas = renderDbzCanvas(f.dbz_grid);
+      const bounds = [[f.bbox.lat_min, f.bbox.lon_min], [f.bbox.lat_max, f.bbox.lon_max]];
+      f.layer = L.imageOverlay(canvas.toDataURL("image/png"), bounds, {
+        opacity: 0, zIndex: 100, interactive: false,
+      });
+    } else {
+      continue;
+    }
     f.layer.addTo(radarMap);
   }
 
@@ -1250,9 +1313,9 @@ async function renderRadar() {
 
   // Source label
   const srcParts = [];
-  srcParts.push(`RainViewer observed (past 2 h)`);
-  if (haveOwnNowcast) srcParts.push(`+ our pysteps nowcast (next 3 h)`);
-  else                srcParts.push(`+ RainViewer nowcast (next ~30 min)`);
+  srcParts.push(`observed: RainViewer past 2 h`);
+  if (haveOwnNowcast) srcParts.push(`· forecast: our nowcast (next 3 h)`);
+  else                srcParts.push(`· no forecast — our nowcast is down`);
   document.getElementById("radarSrc").textContent = srcParts.join(" ");
 
   renderRadarLegend();
@@ -1264,15 +1327,11 @@ function showRadarFrame(i) {
   const f = radarFrames[i];
   const t = new Date(f.t_utc);
   const ageMin = Math.round((t - Date.now()) / 60000);
-  const kind = f.kind === "obs" ? "OBSERVED"
-             : f.kind === "fcst_own" ? "OUR NOWCAST"
-             : "RAINVIEWER FORECAST";
+  const kind = f.kind === "obs" ? "OBSERVED" : "OUR NOWCAST";
   const prefix = f.kind === "obs" ? "●" : "▸";
   const kindEl = document.getElementById("radarKind");
   kindEl.textContent = `${prefix} ${kind}`;
-  kindEl.className = f.kind === "obs" ? "radar-kind-obs"
-                   : f.kind === "fcst_own" ? "radar-kind-fcst-own"
-                   : "radar-kind-fcst-ext";
+  kindEl.className = f.kind === "obs" ? "radar-kind-obs" : "radar-kind-fcst-own";
   const abs = t.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const rel = ageMin >= 0 ? `+${ageMin} min` : `${ageMin} min`;
   document.getElementById("radarTime").textContent = `${abs}  (${rel})`;
