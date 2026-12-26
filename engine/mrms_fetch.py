@@ -85,24 +85,32 @@ def recent_composite_reflectivity(
         want_times.append(t)
     want_times.sort()
 
+    import sys as _sys
     frames = []
+    skip_stats = {"no_key": 0, "download": 0, "decode": 0, "clip": 0, "ok": 0}
     for want in want_times:
         key = _best_key_near(s3, want)
         if not key:
+            skip_stats["no_key"] += 1
             continue
         try:
             buf = _download(s3, key)
-        except Exception:
+        except Exception as e:
+            skip_stats["download"] += 1
+            print(f"[mrms_fetch] download {key} failed: {e}", file=_sys.stderr)
             continue
         try:
             ds = _decode_grib2(buf)
-        except Exception:
+        except Exception as e:
+            skip_stats["decode"] += 1
+            print(f"[mrms_fetch] decode {key} failed: {e}", file=_sys.stderr)
             continue
-        # Slice to box
         da = _clip_box(ds, lat, lon, box_km)
-        if da is None:
+        if da is None or da.size == 0:
+            skip_stats["clip"] += 1
+            print(f"[mrms_fetch] clip {key} returned empty (lat={lat},lon={lon},box_km={box_km})",
+                  file=_sys.stderr)
             continue
-        # Resolve FTCY grid index within clipped array
         idx = _grid_index(da, lat, lon)
         frames.append({
             "reflectivity_dbz": da.values.astype("float32"),
@@ -110,6 +118,8 @@ def recent_composite_reflectivity(
             "ftcy_grid_index":  idx,
             "source_key":       key,
         })
+        skip_stats["ok"] += 1
+    print(f"[mrms_fetch] frame summary: {skip_stats}", file=_sys.stderr)
     return frames
 
 
