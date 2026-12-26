@@ -1,0 +1,169 @@
+"""
+engine/mrms_fetch.py — live MRMS reflectivity acquisition for
+engine.live_nowcast.
+
+Fetches MergedReflectivityComposite GRIB2 files from NOAA's public
+S3 bucket (`noaa-mrms-pds`), decodes to a numpy array clipped to a
+box around FTCY, and returns a list of frames with their
+(reflectivity_dbz, valid_utc, grid index for FTCY) for pysteps.
+
+Public bucket; no AWS credentials required. Each file is published
+every ~2 minutes. We subsample to a configurable cadence to keep
+bandwidth and compute reasonable.
+"""
+
+from __future__ import annotations
+
+import gzip
+import io
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+BUCKET = "noaa-mrms-pds"
+PRODUCT = "MergedReflectivityComposite_00.00"
+
+
+def recent_composite_reflectivity(
+    now_utc: datetime,
+    num_frames: int = 6,
+    cadence_min: int = 10,
+    lat: float = 39.95,
+    lon: float = -84.94,
+    box_km: int = 200,
+) -> list[dict]:
+    """Return up to `num_frames` recent MergedReflectivityComposite frames,
+    each clipped to a box_km box around (lat, lon).
+
+    Each frame dict:
+      - reflectivity_dbz: numpy 2D array
+      - valid_utc: str
+      - ftcy_grid_index: (i, j) tuple into reflectivity_dbz for (lat, lon)
+      - source_key: S3 key
+    """
+    import boto3
+    import xarray as xr
+    import numpy as np
+    from botocore import UNSIGNED
+    from botocore.config import Config
+
+    s3 = boto3.client("s3", config=Config(signature_version=UNSIGNED))
+
+    # Find the most recent available times (nowcast runs tail observations
+    # by ~2-3 min to allow publishing)
+    want_times = []
+    anchor = now_utc.replace(second=0, microsecond=0) - timedelta(minutes=3)
+    # Snap anchor to nearest `cadence_min` boundary
+    anchor_min = anchor.minute - (anchor.minute % cadence_min)
+    anchor = anchor.replace(minute=anchor_min)
+    for i in range(num_frames):
+        t = anchor - timedelta(minutes=i * cadence_min)
+        want_times.append(t)
+    want_times.sort()
+
+    frames = []
+    for want in want_times:
+        key = _best_key_near(s3, want)
+        if not key:
+            continue
+        try:
+            buf = _download(s3, key)
+        except Exception:
+            continue
+        try:
+            ds = _decode_grib2(buf)
+        except Exception:
+            continue
+        # Slice to box
+        da = _clip_box(ds, lat, lon, box_km)
+        if da is None:
+            continue
+        # Resolve FTCY grid index within clipped array
+        idx = _grid_index(da, lat, lon)
+        frames.append({
+            "reflectivity_dbz": da.values.astype("float32"),
+            "valid_utc":        want.isoformat(),
+            "ftcy_grid_index":  idx,
+            "source_key":       key,
+        })
+    return frames
+
+
+def _best_key_near(s3, want_dt: datetime) -> str | None:
+    """Find the S3 key closest to `want_dt` within +/- 3 minutes."""
+    yyyymmdd = want_dt.strftime("%Y%m%d")
+    prefix = f"CONUS/{PRODUCT}/{yyyymmdd}/"
+    # List, filter to near the wanted time
+    paginator = s3.get_paginator("list_objects_v2")
+    best_key, best_diff = None, None
+    want_ts = want_dt.timestamp()
+    for page in paginator.paginate(Bucket=BUCKET, Prefix=prefix):
+        for obj in page.get("Contents", []):
+            k = obj["Key"]
+            # Extract HHMMSS from filename: MRMS_{PRODUCT}_{yyyymmdd}-{HHMMSS}.grib2.gz
+            try:
+                stem = k.rsplit("/", 1)[1]
+                hhmmss = stem.rsplit("-", 1)[1].split(".")[0]
+                dt = datetime.strptime(yyyymmdd + hhmmss, "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc)
+            except (IndexError, ValueError):
+                continue
+            diff = abs(dt.timestamp() - want_ts)
+            if diff > 180:  # outside +/- 3 min
+                continue
+            if best_diff is None or diff < best_diff:
+                best_key, best_diff = k, diff
+    return best_key
+
+
+def _download(s3, key: str) -> bytes:
+    r = s3.get_object(Bucket=BUCKET, Key=key)
+    data = r["Body"].read()
+    if key.endswith(".gz"):
+        data = gzip.decompress(data)
+    return data
+
+
+def _decode_grib2(buf: bytes):
+    """Decode GRIB2 bytes to an xarray DataArray. Tries cfgrib first
+    (needs ecCodes), then falls back to pygrib."""
+    import xarray as xr
+    # cfgrib requires a file path
+    with tempfile.NamedTemporaryFile(suffix=".grib2", delete=False) as tmp:
+        tmp.write(buf)
+        path = tmp.name
+    try:
+        ds = xr.open_dataset(path, engine="cfgrib",
+                              backend_kwargs={"indexpath": ""})
+        # MRMS usually has a single data variable; return it
+        var = list(ds.data_vars)[0]
+        return ds[var]
+    finally:
+        Path(path).unlink(missing_ok=True)
+
+
+def _clip_box(da, lat: float, lon: float, box_km: int):
+    """Clip a 2D DataArray to a box_km box around (lat, lon)."""
+    # MRMS longitudes are usually stored 0..360; convert our negative to that.
+    lon_pos = lon % 360
+    # ~111 km per degree lat, slightly less for lon at Indiana's latitude
+    dlat = box_km / 111.0
+    dlon = box_km / (111.0 * 0.78)
+    try:
+        return da.sel(
+            latitude=slice(lat + dlat, lat - dlat),   # MRMS descending lat
+            longitude=slice(lon_pos - dlon, lon_pos + dlon),
+        )
+    except Exception:
+        return None
+
+
+def _grid_index(da, lat: float, lon: float):
+    """Return (i, j) index of the cell nearest (lat, lon) in da."""
+    import numpy as np
+    lons = da["longitude"].values
+    lats = da["latitude"].values
+    lon_pos = lon % 360
+    i = int(np.argmin(np.abs(lats - lat)))
+    j = int(np.argmin(np.abs(lons - lon_pos)))
+    return (i, j)

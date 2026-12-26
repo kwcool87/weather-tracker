@@ -1,0 +1,17 @@
+name = "cool-weather-pinger"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+
+# Fire every minute. The Worker itself filters per-workflow cadence,
+# so we schedule ONE cron and let the Worker route.
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+OWNER = "kwcool87"
+REPO  = "weather-tracker"
+REF   = "main"
+
+# Secrets (set via `wrangler secret put` — NOT committed):
+#   GITHUB_TOKEN  — fine-grained PAT, Actions:write only
+#   ADMIN_TOKEN   — random string, used for manual /dispatch/ POSTs

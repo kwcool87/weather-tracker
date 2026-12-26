@@ -73,6 +73,19 @@ PROSPECTIVE_PATH = ROOT / "data" / "prospective_forecasts.jsonl"
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+
+def _load_live_nowcast() -> dict | None:
+    """Load the most recent MRMS nowcast payload. Returns None if the
+    file does not exist or is unreadable; returns the payload (which may
+    have status='unavailable') otherwise."""
+    p = ROOT / "data" / "live_nowcast.json"
+    if not p.exists():
+        return None
+    try:
+        return json.loads(p.read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+
 STATION = {
     "name": "Fountain City, IN",
     "zip": "47341",
@@ -566,23 +579,42 @@ def build_live_engine_payload() -> dict:
     observation = fetch_observed_current()
     is_currently_wet = bool(observation and observation.get("is_currently_wet"))
 
+    # Load the live MRMS nowcast (if available). This is a FTCY-location
+    # observation that outweighs the RID-based station obs for short
+    # horizons. If pysteps or MRMS isn't available this cycle, the file
+    # has status='unavailable' and downstream code falls back to models.
+    nowcast = _load_live_nowcast()
+
     recent_records = load_recent_prospective_records(hours_back=12)
     exceedance = exceedance_24h_from_records(recent_records, now_utc=now)
-    op_windows = operating_windows_from_records(
+    legacy_op_windows = operating_windows_from_records(
         recent_records, now_utc=now, is_currently_wet=is_currently_wet,
     )
 
+    # NEW: compute true rolling op-windows from the live hourly blend.
+    # This replaces the "display whatever calibrated record is fresh"
+    # policy with a guaranteed next-N-hour forecast.
+    from engine.rolling_opwindows import generate_rolling_opwindows
+    op_windows = generate_rolling_opwindows(
+        hourly_blend=hourly,
+        observation=observation,
+        now_utc=now,
+        nowcast=nowcast if (nowcast and nowcast.get("status") == "ok") else None,
+    )
+
     return {
-        "schema_version": 2,
+        "schema_version": 3,
         "algorithm_version": ALGORITHM_VERSION,
         "issuance_utc": now.isoformat(),
         "station": STATION,
         "observation": observation,
         "is_wet_now": is_currently_wet,
+        "nowcast": nowcast,   # full MRMS nowcast payload (or unavailable notice)
         "hourly": hourly[:FORECAST_HOURS],
         "daily":  daily,
         "exceedance_24h": exceedance,
         "operating_windows": op_windows,
+        "legacy_op_windows": legacy_op_windows,  # fresh calibrated records (for research cross-ref)
         "provenance": {
             "hourly_blend": hourly_provenance,
             "freshness_policy": (
