@@ -22,7 +22,19 @@ from pathlib import Path
 from typing import Any
 
 BUCKET = "noaa-mrms-pds"
-PRODUCT = "MergedReflectivityComposite_00.00"
+# Composite reflectivity (column-maximum). Candidate product names,
+# tried in order on the first fetch — we settle on the first one whose
+# folder for today has keys. The _00.50 suffix is the altitude level
+# (500 m); _00.00 doesn't exist for this product family.
+PRODUCT_CANDIDATES = [
+    "MergedReflectivityQComposite_00.50",
+    "MergedReflectivityComposite_00.50",
+    "MergedReflectivityQCComposite_00.50",
+    "MergedBaseReflectivity_00.50",
+]
+# Resolved at module import after a probe. Set to the first product
+# with live keys, cached for the life of the process.
+PRODUCT: str | None = None
 
 
 def recent_composite_reflectivity(
@@ -49,6 +61,17 @@ def recent_composite_reflectivity(
     from botocore.config import Config
 
     s3 = boto3.client("s3", config=Config(signature_version=UNSIGNED))
+
+    # Resolve product name on first call (or if cached is stale)
+    global PRODUCT
+    if PRODUCT is None:
+        PRODUCT = _resolve_product(s3, now_utc)
+        if PRODUCT is None:
+            raise RuntimeError(
+                "No MRMS composite reflectivity product resolved. "
+                f"Tried: {PRODUCT_CANDIDATES}. "
+                "None had keys in today's or yesterday's folder."
+            )
 
     # Find the most recent available times (nowcast runs tail observations
     # by ~2-3 min to allow publishing)
@@ -88,6 +111,30 @@ def recent_composite_reflectivity(
             "source_key":       key,
         })
     return frames
+
+
+def _resolve_product(s3, now_utc: datetime) -> str | None:
+    """Probe `PRODUCT_CANDIDATES` against today's and yesterday's folders
+    in the MRMS bucket; return the first one with any keys. Prints
+    verbose diagnostics so Actions logs show which products exist."""
+    import sys as _sys
+    for cand in PRODUCT_CANDIDATES:
+        for day_offset in (0, -1):
+            day = now_utc + timedelta(days=day_offset)
+            yyyymmdd = day.strftime("%Y%m%d")
+            prefix = f"CONUS/{cand}/{yyyymmdd}/"
+            try:
+                r = s3.list_objects_v2(Bucket=BUCKET, Prefix=prefix, MaxKeys=5)
+            except Exception as e:
+                print(f"[mrms_fetch] probe {prefix} errored: {e}", file=_sys.stderr)
+                continue
+            n = r.get("KeyCount", 0)
+            if n > 0:
+                print(f"[mrms_fetch] resolved PRODUCT={cand} ({n} keys in {prefix})",
+                      file=_sys.stderr)
+                return cand
+            print(f"[mrms_fetch] probe {prefix}: empty", file=_sys.stderr)
+    return None
 
 
 def _best_key_near(s3, want_dt: datetime, tolerance_s: int = 600) -> str | None:
