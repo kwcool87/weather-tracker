@@ -115,6 +115,11 @@ BATCH_JOBS = [
     ("op-window", lambda: [["prospective_operating_windows.py"]], 30, "5,11,17,23", 15),
     ("mrms-daily", lambda: [["-c", MRMS, _yesterday()]], 45, "5", 0),
     ("nbm-daily", _nbm, 30, "6", 0),
+    # Nowcast verification: scores archived nowcasts (3-6 h old) against
+    # subsequently observed MRMS. Runs hourly at :22 past so it doesn't
+    # collide with any 15-min lane fire or an on-the-hour batch job.
+    ("nowcast-verification", lambda: [["-I", "engine/run_verification.py"]],
+     10, "*", 22),
 ]
 
 

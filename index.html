@@ -195,6 +195,15 @@
     display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;
   }
   .card h2 .h2sub { font-size: 11px; color: var(--muted); text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .experimental-tag {
+    display: inline-block;
+    font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+    background: color-mix(in srgb, var(--warn) 18%, transparent);
+    color: var(--warn);
+    border: 1px solid color-mix(in srgb, var(--warn) 55%, transparent);
+    padding: 2px 7px; border-radius: 4px; vertical-align: middle;
+    margin-left: 6px; cursor: help;
+  }
 
   /* ─── Hourly ────────────────────────────────────────────────────────── */
   .hourly-chart-wrap { position: relative; margin: -4px 0 4px; }
@@ -508,14 +517,14 @@
 
   <!-- INDEPENDENT ENGINE PROBABILITIES -->
   <section class="card" id="precipEngine">
-    <h2>Exceedance probabilities <span class="h2sub" id="engineSrc">from our independent forecasting engine</span></h2>
+    <h2>Exceedance probabilities <span class="experimental-tag" title="Experimental: calibration coefficients are frozen but prospective verification samples are still being accumulated">Experimental</span> <span class="h2sub" id="engineSrc">from our independent forecasting engine</span></h2>
     <div class="exc-grid" id="excGrid"></div>
     <div class="note" id="engineNote"></div>
   </section>
 
   <!-- AGRICULTURAL OPERATING WINDOWS -->
   <section class="card" id="opwin">
-    <h2>Dry operating windows <span class="h2sub">probability it stays dry from now</span></h2>
+    <h2>Dry operating windows <span class="experimental-tag" title="Experimental: the 2% epistemic floor and observation-conditioning multipliers are heuristics, not calibrated against verification data yet">Experimental</span> <span class="h2sub">probability it stays dry from now</span></h2>
     <div class="ow-grid" id="opWinGrid"></div>
     <div class="note">
       Precipitation suitability only. Soil trafficability, temperature and wind are separate constraints —
@@ -526,7 +535,7 @@
   <!-- INTERACTIVE RADAR -->
   <section class="card" id="radar">
     <div class="radar-header">
-      <h2>Interactive radar <span class="h2sub" id="radarSrc">RainViewer · past 2 h + forecast</span></h2>
+      <h2>Interactive radar <span class="experimental-tag" title="Experimental: our spatial nowcast is a deterministic Lagrangian extrapolation — accuracy is being measured against observed MRMS reflectivity in the nowcast verification scorer">Nowcast: Experimental</span> <span class="h2sub" id="radarSrc">RainViewer · past 2 h + forecast</span></h2>
       <button class="radar-fs" id="radarFullscreen" title="Full screen">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/></svg>
       </button>
@@ -1163,26 +1172,33 @@ function renderOpWindows(eng) {
  * Render a 2D dBZ grid to an HTML canvas colored by the RainViewer
  * reflectivity scale (returned to the caller as a <canvas>).
  */
-function renderDbzCanvas(grid) {
+function renderDbzCanvas(grid, missingMask) {
   const h = grid.length, w = grid[0].length;
   const canvas = document.createElement("canvas");
   canvas.width = w; canvas.height = h;
   const ctx = canvas.getContext("2d");
   const img = ctx.createImageData(w, h);
   // dBZ -> RGBA color scale (approximates RainViewer color scheme 2).
-  // Transparent below 5 dBZ (no useful echo).
+  // Transparent below 5 dBZ (clear-sky).
   function colorFor(dbz) {
     if (dbz < 5)   return [0, 0, 0, 0];
-    if (dbz < 15)  return [139, 227, 106, 100];  // light green
-    if (dbz < 25)  return [50, 200, 50, 170];    // green
-    if (dbz < 35)  return [255, 255, 0, 190];    // yellow
-    if (dbz < 45)  return [245, 166, 35, 210];   // orange
-    if (dbz < 55)  return [208, 2, 27, 220];     // red
-    return [144, 19, 254, 230];                  // violet (hail/severe)
+    if (dbz < 15)  return [139, 227, 106, 100];
+    if (dbz < 25)  return [50, 200, 50, 170];
+    if (dbz < 35)  return [255, 255, 0, 190];
+    if (dbz < 45)  return [245, 166, 35, 210];
+    if (dbz < 55)  return [208, 2, 27, 220];
+    return [144, 19, 254, 230];
+  }
+  // Missing-coverage cells get a 45° diagonal hatch in neutral gray so
+  // they're visually distinct from "clear-sky" (which is transparent).
+  // Directive #7: missing radar coverage is unknown, NOT dry.
+  function missingColor(i, j) {
+    return ((i + j) % 4 === 0) ? [120, 120, 120, 130] : [0, 0, 0, 0];
   }
   for (let i = 0; i < h; i++) {
     for (let j = 0; j < w; j++) {
-      const [r, g, b, a] = colorFor(grid[i][j]);
+      const isMissing = missingMask && missingMask[i] && missingMask[i][j] === 1;
+      const [r, g, b, a] = isMissing ? missingColor(i, j) : colorFor(grid[i][j]);
       const k = 4 * (i * w + j);
       img.data[k]     = r;
       img.data[k + 1] = g;
@@ -1245,6 +1261,7 @@ async function renderRadar() {
         kind: "fcst_own",
         t_utc: new Date(f.valid_utc).getTime(),
         dbz_grid: f.dbz_grid,
+        missing_mask: f.missing_mask,
         bbox: bb,
         lead_min: f.lead_min,
       });
@@ -1263,7 +1280,7 @@ async function renderRadar() {
     if (f.tile_url) {
       f.layer = L.tileLayer(f.tile_url, { opacity: 0, maxZoom: 14, zIndex: 100 });
     } else if (f.dbz_grid && f.bbox) {
-      const canvas = renderDbzCanvas(f.dbz_grid);
+      const canvas = renderDbzCanvas(f.dbz_grid, f.missing_mask);
       const bounds = [[f.bbox.lat_min, f.bbox.lon_min], [f.bbox.lat_max, f.bbox.lon_max]];
       f.layer = L.imageOverlay(canvas.toDataURL("image/png"), bounds, {
         opacity: 0, zIndex: 100, interactive: false,
