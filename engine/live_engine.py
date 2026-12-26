@@ -66,6 +66,13 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT_PATH = ROOT / "data" / "live_engine.json"
 PROSPECTIVE_PATH = ROOT / "data" / "prospective_forecasts.jsonl"
 
+# Make `import engine.current_obs` work whether this file is run as a
+# module (`python -m engine.live_engine`) OR as a script (including the
+# workflow's `python -I engine/live_engine.py`, where -I strips the
+# script dir from sys.path).
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
 STATION = {
     "name": "Fountain City, IN",
     "zip": "47341",

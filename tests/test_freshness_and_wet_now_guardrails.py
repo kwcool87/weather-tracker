@@ -204,3 +204,39 @@ def test_index_html_has_stale_engine_banner():
     assert "Engine is" in src and "stale" in src.lower(), (
         "index.html does not warn when the engine's last issuance is stale."
     )
+
+
+def test_fetch_observed_current_resolves_under_isolated_mode():
+    """The workflow runs `python -I engine/live_engine.py`. -I strips
+    the script dir from sys.path, which previously broke the
+    `from engine.current_obs import ...` deferred import inside
+    fetch_observed_current(). The engine must self-root sys.path so
+    its own submodule imports work in isolated mode too.
+
+    We test the EXACT command the workflow uses, but only exercise the
+    deferred import — we don't want to hit the live network from CI."""
+    import subprocess
+    import sys as _sys
+    root = Path(__file__).resolve().parent.parent
+    # Equivalent to `python -I` + import the engine module + call the
+    # function that in turn triggers the deferred `from engine.current_obs`
+    # import. urlopen is monkey-patched so no network is hit.
+    script = (
+        "import sys, urllib.request, json;\n"
+        "urllib.request.urlopen = lambda *a, **k: (_ for _ in ()).throw(RuntimeError('mocked'));\n"
+        "sys.argv = ['engine/live_engine.py'];\n"
+        "import runpy;\n"
+        "try: runpy.run_path('engine/live_engine.py', run_name='__noop__')\n"
+        "except Exception: pass\n"
+        "from engine import live_engine as le;\n"
+        "obs = le.fetch_observed_current()  # must not raise ImportError\n"
+        "print('OK')\n"
+    )
+    result = subprocess.run(
+        [_sys.executable, "-I", "-c", script],
+        capture_output=True, text=True, timeout=30, cwd=str(root),
+    )
+    assert "OK" in result.stdout and "ModuleNotFoundError" not in result.stderr, (
+        f"REGRESSION: `python -I` can't import engine.current_obs. "
+        f"stdout={result.stdout!r} stderr={result.stderr!r}"
+    )
