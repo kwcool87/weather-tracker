@@ -1,6 +1,6 @@
 {
-  "logged_date": "2026-12-29",
-  "issued_at": "2026-12-29T09:44:11.097258-05:00",
+  "logged_date": "2026-12-30",
+  "issued_at": "2026-12-30T08:53:18.515537-05:00",
   "days": [
     {
       "variant": "v3_biasskill_enh",
@@ -8,60 +8,60 @@
       "source_group": "enhanced",
       "engine_version": "forecast_engine/1.3.0",
       "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
-      "issuance_id": "3ff6251e-06fe-49aa-9897-bacea0c99c97",
-      "issued_at": "2026-12-29T09:44:11.097258-05:00",
-      "training_window_end": "2026-12-28",
-      "logged_date": "2026-12-29",
-      "target_date": "2026-12-29",
+      "issuance_id": "5e5a43ed-62b3-4590-97cb-910613e2a97b",
+      "issued_at": "2026-12-30T08:53:18.515537-05:00",
+      "training_window_end": "2026-12-29",
+      "logged_date": "2026-12-30",
+      "target_date": "2026-12-30",
       "lead_days": 0,
       "inputs": {
         "high": {
           "om_gfs": {
             "value": 34,
-            "weight": 0.2543,
-            "bias": -0.6301369863013698
+            "weight": 0.2544,
+            "bias": -0.6181818181818182
           },
           "om_ecmwf": {
-            "value": 36,
-            "weight": 0.2325,
-            "bias": -0.821917808219178
+            "value": 40,
+            "weight": 0.2319,
+            "bias": -0.8
           },
           "om_icon": {
-            "value": 32,
-            "weight": 0.273,
-            "bias": -0.3211009174311927
+            "value": 36,
+            "weight": 0.2741,
+            "bias": -0.319634703196347
           },
           "nws": {
-            "value": 36,
-            "weight": 0.2402,
-            "bias": 0.5727699530516432
+            "value": 40,
+            "weight": 0.2396,
+            "bias": 0.5887850467289719
           }
         },
         "low": {
           "om_gfs": {
-            "value": 29,
-            "weight": 0.2923,
-            "bias": 1.5296803652968036
+            "value": 22,
+            "weight": 0.2919,
+            "bias": 1.5318181818181817
           },
           "om_ecmwf": {
-            "value": 28,
-            "weight": 0.2093,
-            "bias": 2.671232876712329
+            "value": 25,
+            "weight": 0.2095,
+            "bias": 2.6636363636363636
           },
           "om_icon": {
-            "value": 28,
-            "weight": 0.1795,
-            "bias": 3.31651376146789
+            "value": 26,
+            "weight": 0.1798,
+            "bias": 3.3059360730593608
           },
           "hrrr": {
-            "value": 29,
-            "weight": 0.1668,
-            "bias": 3.525345622119816
+            "value": 22,
+            "weight": 0.1669,
+            "bias": 3.518348623853211
           },
           "nws": {
-            "value": 23,
-            "weight": 0.1521,
-            "bias": 1.1636363636363636
+            "value": 24,
+            "weight": 0.152,
+            "bias": 1.1402714932126696
           }
         },
         "precip_amount": {
@@ -73,28 +73,28 @@
           "om_ecmwf": {
             "value": 0.0,
             "weight": 0.2494,
-            "bias": -0.06292237442922376
+            "bias": -0.06263636363636364
           },
           "om_icon": {
             "value": 0.0,
             "weight": 0.2524,
-            "bias": -0.04986238532110091
+            "bias": -0.04963470319634703
           },
           "hrrr": {
             "value": 0.0,
             "weight": 0.256,
-            "bias": -0.07870967741935483
+            "bias": -0.07834862385321101
           }
         },
         "precip_prob": {
           "om_gfs": {
-            "value": 1,
+            "value": 0,
             "weight": 0.2456,
             "bias": null
           },
           "om_ecmwf": {
-            "value": 6,
-            "weight": 0.226,
+            "value": 0,
+            "weight": 0.2261,
             "bias": null
           },
           "om_icon": {
@@ -103,72 +103,72 @@
             "bias": null
           },
           "nws": {
-            "value": 2,
+            "value": 0,
             "weight": 0.2349,
             "bias": null
           }
         },
         "cloud_cover": {
           "om_gfs": {
-            "value": 80,
-            "weight": 0.2907,
+            "value": 23,
+            "weight": 0.2913,
             "bias": null
           },
           "om_ecmwf": {
-            "value": 82,
-            "weight": 0.4456,
+            "value": 16,
+            "weight": 0.4459,
             "bias": null
           },
           "om_icon": {
-            "value": 97,
-            "weight": 0.2637,
+            "value": 38,
+            "weight": 0.2627,
             "bias": null
           }
         }
       },
       "training_sample_counts": {
         "high": {
-          "om_gfs": 219,
-          "om_ecmwf": 219,
-          "om_icon": 218,
+          "om_gfs": 220,
+          "om_ecmwf": 220,
+          "om_icon": 219,
           "hrrr": 0,
-          "nws": 213
+          "nws": 214
         },
         "low": {
-          "om_gfs": 219,
-          "om_ecmwf": 219,
-          "om_icon": 218,
-          "hrrr": 217,
-          "nws": 220
+          "om_gfs": 220,
+          "om_ecmwf": 220,
+          "om_icon": 219,
+          "hrrr": 218,
+          "nws": 221
         },
         "precip_amount": {
-          "om_gfs": 219,
-          "om_ecmwf": 219,
-          "om_icon": 218,
-          "hrrr": 217,
+          "om_gfs": 220,
+          "om_ecmwf": 220,
+          "om_icon": 219,
+          "hrrr": 218,
           "nws": 0
         },
         "precip_prob": {
-          "om_gfs": 219,
-          "om_ecmwf": 219,
-          "om_icon": 217,
+          "om_gfs": 220,
+          "om_ecmwf": 220,
+          "om_icon": 218,
           "hrrr": 0,
-          "nws": 220
+          "nws": 221
         },
         "cloud_cover": {
-          "om_gfs": 219,
-          "om_ecmwf": 219,
-          "om_icon": 218,
+          "om_gfs": 220,
+          "om_ecmwf": 220,
+          "om_icon": 219,
           "hrrr": 0,
           "nws": 0
         }
       },
       "precip_prob_experimental": true,
-      "high": 35,
-      "low": 25,
+      "high": 38,
+      "low": 21,
       "precip_amount": 0.05,
-      "precip_prob": 2,
-      "cloud_cover": 85
+      "precip_prob": 0,
+      "cloud_cover": 24
     },
     {
       "variant": "v3_biasskill_enh",
@@ -176,77 +176,77 @@
       "source_group": "enhanced",
       "engine_version": "forecast_engine/1.3.0",
       "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
-      "issuance_id": "7cb345c4-f79b-4f91-96b6-6313fb8868ac",
-      "issued_at": "2026-12-29T09:44:11.097258-05:00",
-      "training_window_end": "2026-12-28",
-      "logged_date": "2026-12-29",
-      "target_date": "2026-12-30",
+      "issuance_id": "03358ebf-3b35-476f-9a4e-0de008e2aa65",
+      "issued_at": "2026-12-30T08:53:18.515537-05:00",
+      "training_window_end": "2026-12-29",
+      "logged_date": "2026-12-30",
+      "target_date": "2026-12-31",
       "lead_days": 1,
       "inputs": {
         "high": {
           "om_gfs": {
-            "value": 38,
-            "weight": 0.2299,
-            "bias": -0.8211009174311926
+            "value": 40,
+            "weight": 0.2303,
+            "bias": -0.8082191780821918
           },
           "om_ecmwf": {
-            "value": 39,
-            "weight": 0.2422,
-            "bias": -0.7568807339449541
+            "value": 40,
+            "weight": 0.2418,
+            "bias": -0.7351598173515982
           },
           "om_icon": {
-            "value": 36,
-            "weight": 0.2605,
-            "bias": -0.5299539170506913
+            "value": 37,
+            "weight": 0.2616,
+            "bias": -0.5275229357798165
           },
           "nws": {
-            "value": 40,
-            "weight": 0.2674,
-            "bias": 0.4018264840182648
+            "value": 42,
+            "weight": 0.2663,
+            "bias": 0.42272727272727273
           }
         },
         "low": {
           "om_gfs": {
-            "value": 28,
-            "weight": 0.25,
-            "bias": 1.7935779816513762
+            "value": 24,
+            "weight": 0.2498,
+            "bias": 1.7945205479452055
           },
           "om_ecmwf": {
-            "value": 23,
-            "weight": 0.1915,
-            "bias": 2.8440366972477062
+            "value": 25,
+            "weight": 0.192,
+            "bias": 2.8310502283105023
           },
           "om_icon": {
-            "value": 26,
-            "weight": 0.1718,
-            "bias": 3.4055299539170507
+            "value": 27,
+            "weight": 0.1719,
+            "bias": 3.3990825688073394
           },
           "hrrr": {
-            "value": 28,
-            "weight": 0.2396,
-            "bias": 2.0277777777777777
+            "value": 26,
+            "weight": 0.2391,
+            "bias": 2.032258064516129
           },
           "nws": {
-            "value": 24,
-            "weight": 0.1472,
-            "bias": 1.264840182648402
+            "value": 30,
+            "weight": 0.1473,
+            "bias": 1.25
           }
         },
         "precip_amount": {
           "om_gfs": {
             "value": 0.0,
             "weight": 0.2494,
-            "bias": -0.06284403669724775
+            "bias": -0.06255707762557082
           },
           "om_ecmwf": {
             "value": 0.0,
             "weight": 0.2482,
-            "bias": -0.05477064220183489
+            "bias": -0.05452054794520551
           },
           "om_icon": {
             "value": 0.0,
             "weight": 0.2498,
-            "bias": -0.055944700460829486
+            "bias": -0.055688073394495406
           },
           "hrrr": {
             "value": 0.0,
@@ -256,7 +256,7 @@
         },
         "precip_prob": {
           "om_gfs": {
-            "value": 0,
+            "value": 1,
             "weight": 0.2486,
             "bias": null
           },
@@ -272,71 +272,71 @@
           },
           "nws": {
             "value": 0,
-            "weight": 0.2488,
+            "weight": 0.2487,
             "bias": null
           }
         },
         "cloud_cover": {
           "om_gfs": {
-            "value": 44,
-            "weight": 0.3411,
+            "value": 42,
+            "weight": 0.3399,
             "bias": null
           },
           "om_ecmwf": {
-            "value": 5,
-            "weight": 0.3739,
+            "value": 29,
+            "weight": 0.3743,
             "bias": null
           },
           "om_icon": {
-            "value": 55,
-            "weight": 0.285,
+            "value": 50,
+            "weight": 0.2858,
             "bias": null
           }
         }
       },
       "training_sample_counts": {
         "high": {
-          "om_gfs": 218,
-          "om_ecmwf": 218,
-          "om_icon": 217,
+          "om_gfs": 219,
+          "om_ecmwf": 219,
+          "om_icon": 218,
           "hrrr": 0,
-          "nws": 219
+          "nws": 220
         },
         "low": {
-          "om_gfs": 218,
-          "om_ecmwf": 218,
-          "om_icon": 217,
-          "hrrr": 216,
-          "nws": 219
+          "om_gfs": 219,
+          "om_ecmwf": 219,
+          "om_icon": 218,
+          "hrrr": 217,
+          "nws": 220
         },
         "precip_amount": {
-          "om_gfs": 218,
-          "om_ecmwf": 218,
-          "om_icon": 217,
-          "hrrr": 216,
+          "om_gfs": 219,
+          "om_ecmwf": 219,
+          "om_icon": 218,
+          "hrrr": 217,
           "nws": 0
         },
         "precip_prob": {
-          "om_gfs": 218,
-          "om_ecmwf": 218,
-          "om_icon": 216,
+          "om_gfs": 219,
+          "om_ecmwf": 219,
+          "om_icon": 217,
           "hrrr": 0,
-          "nws": 219
+          "nws": 220
         },
         "cloud_cover": {
-          "om_gfs": 218,
-          "om_ecmwf": 218,
-          "om_icon": 217,
+          "om_gfs": 219,
+          "om_ecmwf": 219,
+          "om_icon": 218,
           "hrrr": 0,
           "nws": 0
         }
       },
       "precip_prob_experimental": true,
-      "high": 39,
+      "high": 40,
       "low": 24,
       "precip_amount": 0.04,
       "precip_prob": 0,
-      "cloud_cover": 33
+      "cloud_cover": 39
     },
     {
       "variant": "v3_biasskill_enh",
@@ -344,167 +344,167 @@
       "source_group": "enhanced",
       "engine_version": "forecast_engine/1.3.0",
       "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
-      "issuance_id": "2625bd7f-0bcf-4250-a3b7-81c7f39a6379",
-      "issued_at": "2026-12-29T09:44:11.097258-05:00",
-      "training_window_end": "2026-12-28",
-      "logged_date": "2026-12-29",
-      "target_date": "2026-12-31",
+      "issuance_id": "ea829e8e-19c9-4fb0-bb15-edbf3e1f6958",
+      "issued_at": "2026-12-30T08:53:18.515537-05:00",
+      "training_window_end": "2026-12-29",
+      "logged_date": "2026-12-30",
+      "target_date": "2027-01-01",
       "lead_days": 2,
       "inputs": {
         "high": {
           "om_gfs": {
-            "value": 42,
-            "weight": 0.2314,
-            "bias": -1.5529953917050692
+            "value": 44,
+            "weight": 0.2311,
+            "bias": -1.5091743119266054
           },
           "om_ecmwf": {
-            "value": 41,
-            "weight": 0.2453,
-            "bias": -0.6082949308755761
+            "value": 42,
+            "weight": 0.2452,
+            "bias": -0.573394495412844
           },
           "om_icon": {
-            "value": 38,
-            "weight": 0.2524,
-            "bias": -0.41203703703703703
+            "value": 44,
+            "weight": 0.254,
+            "bias": -0.4009216589861751
           },
           "nws": {
-            "value": 41,
-            "weight": 0.271,
-            "bias": 0.6284403669724771
+            "value": 44,
+            "weight": 0.2697,
+            "bias": 0.6666666666666666
           }
         },
         "low": {
           "om_gfs": {
-            "value": 26,
-            "weight": 0.2572,
-            "bias": 1.5207373271889402
+            "value": 30,
+            "weight": 0.257,
+            "bias": 1.5229357798165137
           },
           "om_ecmwf": {
-            "value": 24,
-            "weight": 0.2127,
-            "bias": 2.815668202764977
+            "value": 29,
+            "weight": 0.2129,
+            "bias": 2.8073394495412844
           },
           "om_icon": {
-            "value": 27,
+            "value": 31,
             "weight": 0.1893,
-            "bias": 3.375
+            "bias": 3.3686635944700463
           },
           "hrrr": {
-            "value": 27,
-            "weight": 0.1676,
-            "bias": 3.84037558685446
+            "value": 32,
+            "weight": 0.1671,
+            "bias": 3.8457943925233646
           },
           "nws": {
-            "value": 30,
-            "weight": 0.1733,
-            "bias": 1.1605504587155964
+            "value": 35,
+            "weight": 0.1737,
+            "bias": 1.1552511415525115
           }
         },
         "precip_amount": {
           "om_gfs": {
             "value": 0.0,
             "weight": 0.2507,
-            "bias": -0.049861751152073766
+            "bias": -0.049633027522935816
           },
           "om_ecmwf": {
             "value": 0.0,
             "weight": 0.2534,
-            "bias": -0.06474654377880186
+            "bias": -0.0644495412844037
           },
           "om_icon": {
             "value": 0.0,
             "weight": 0.2498,
-            "bias": -0.0660648148148148
+            "bias": -0.06576036866359446
           },
           "hrrr": {
             "value": 0.0,
             "weight": 0.2461,
-            "bias": -0.16230046948356805
+            "bias": -0.16154205607476632
           }
         },
         "precip_prob": {
           "om_gfs": {
-            "value": 1,
+            "value": 5,
             "weight": 0.2408,
             "bias": null
           },
           "om_ecmwf": {
-            "value": 0,
+            "value": 16,
             "weight": 0.2502,
             "bias": null
           },
           "om_icon": {
-            "value": 0,
+            "value": 5,
             "weight": 0.2467,
             "bias": null
           },
           "nws": {
-            "value": 0,
+            "value": 4,
             "weight": 0.2623,
             "bias": null
           }
         },
         "cloud_cover": {
           "om_gfs": {
-            "value": 50,
-            "weight": 0.3234,
+            "value": 80,
+            "weight": 0.3237,
             "bias": null
           },
           "om_ecmwf": {
-            "value": 16,
-            "weight": 0.3635,
+            "value": 84,
+            "weight": 0.3637,
             "bias": null
           },
           "om_icon": {
-            "value": 47,
-            "weight": 0.3131,
+            "value": 82,
+            "weight": 0.3125,
             "bias": null
           }
         }
       },
       "training_sample_counts": {
         "high": {
-          "om_gfs": 217,
-          "om_ecmwf": 217,
-          "om_icon": 216,
+          "om_gfs": 218,
+          "om_ecmwf": 218,
+          "om_icon": 217,
           "hrrr": 0,
-          "nws": 218
+          "nws": 219
         },
         "low": {
-          "om_gfs": 217,
-          "om_ecmwf": 217,
-          "om_icon": 216,
-          "hrrr": 213,
-          "nws": 218
+          "om_gfs": 218,
+          "om_ecmwf": 218,
+          "om_icon": 217,
+          "hrrr": 214,
+          "nws": 219
         },
         "precip_amount": {
-          "om_gfs": 217,
-          "om_ecmwf": 217,
-          "om_icon": 216,
-          "hrrr": 213,
+          "om_gfs": 218,
+          "om_ecmwf": 218,
+          "om_icon": 217,
+          "hrrr": 214,
           "nws": 0
         },
         "precip_prob": {
-          "om_gfs": 217,
-          "om_ecmwf": 217,
-          "om_icon": 215,
+          "om_gfs": 218,
+          "om_ecmwf": 218,
+          "om_icon": 216,
           "hrrr": 0,
-          "nws": 218
+          "nws": 219
         },
         "cloud_cover": {
-          "om_gfs": 217,
-          "om_ecmwf": 217,
-          "om_icon": 216,
+          "om_gfs": 218,
+          "om_ecmwf": 218,
+          "om_icon": 217,
           "hrrr": 0,
           "nws": 0
         }
       },
       "precip_prob_experimental": true,
-      "high": 41,
-      "low": 24,
-      "precip_amount": 0.09,
-      "precip_prob": 0,
-      "cloud_cover": 37
+      "high": 44,
+      "low": 29,
+      "precip_amount": 0.08,
+      "precip_prob": 7,
+      "cloud_cover": 82
     },
     {
       "variant": "v3_biasskill_enh",
@@ -512,110 +512,263 @@
       "source_group": "enhanced",
       "engine_version": "forecast_engine/1.3.0",
       "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
-      "issuance_id": "ec11fbc7-0fd1-44fe-a802-516c986419e5",
-      "issued_at": "2026-12-29T09:44:11.097258-05:00",
-      "training_window_end": "2026-12-28",
-      "logged_date": "2026-12-29",
-      "target_date": "2027-01-01",
+      "issuance_id": "4144a75c-c2b7-4a1f-b9fd-4426a4a52641",
+      "issued_at": "2026-12-30T08:53:18.515537-05:00",
+      "training_window_end": "2026-12-29",
+      "logged_date": "2026-12-30",
+      "target_date": "2027-01-02",
       "lead_days": 3,
       "inputs": {
         "high": {
           "om_gfs": {
-            "value": 43,
-            "weight": 0.2473,
-            "bias": -1.3611111111111112
+            "value": 42,
+            "weight": 0.2479,
+            "bias": -1.336405529953917
           },
           "om_ecmwf": {
-            "value": 42,
-            "weight": 0.2473,
-            "bias": -0.7037037037037037
+            "value": 41,
+            "weight": 0.2472,
+            "bias": -0.6728110599078341
           },
           "om_icon": {
-            "value": 42,
-            "weight": 0.2409,
-            "bias": -0.3488372093023256
+            "value": 38,
+            "weight": 0.2414,
+            "bias": -0.3287037037037037
           },
           "nws": {
             "value": 44,
-            "weight": 0.2644,
-            "bias": 0.6543778801843319
+            "weight": 0.2634,
+            "bias": 0.6880733944954128
           }
         },
         "low": {
           "om_gfs": {
             "value": 31,
-            "weight": 0.2739,
-            "bias": 1.9166666666666667
+            "weight": 0.2738,
+            "bias": 1.912442396313364
           },
           "om_ecmwf": {
             "value": 30,
-            "weight": 0.2608,
-            "bias": 2.7731481481481484
+            "weight": 0.2611,
+            "bias": 2.76036866359447
           },
           "om_icon": {
-            "value": 32,
-            "weight": 0.2365,
-            "bias": 3.3348837209302324
+            "value": 31,
+            "weight": 0.236,
+            "bias": 3.3333333333333335
           },
           "nws": {
-            "value": 32,
-            "weight": 0.2289,
-            "bias": 1.3317972350230414
+            "value": 31,
+            "weight": 0.2292,
+            "bias": 1.3256880733944953
           }
         },
         "precip_amount": {
           "om_gfs": {
             "value": 0.0,
-            "weight": 0.3309,
-            "bias": -0.08231481481481483
+            "weight": 0.331,
+            "bias": -0.08193548387096775
           },
           "om_ecmwf": {
-            "value": 0.03,
+            "value": 0.02,
             "weight": 0.3401,
-            "bias": -0.06212962962962964
+            "bias": -0.06184331797235024
           },
           "om_icon": {
             "value": 0.0,
             "weight": 0.329,
-            "bias": -0.0649767441860465
+            "bias": -0.06449074074074074
           }
         },
         "precip_prob": {
           "om_gfs": {
-            "value": 13,
+            "value": 5,
             "weight": 0.2406,
             "bias": null
           },
           "om_ecmwf": {
-            "value": 14,
+            "value": 13,
             "weight": 0.2536,
             "bias": null
           },
           "om_icon": {
-            "value": 13,
+            "value": 3,
             "weight": 0.2354,
             "bias": null
           },
           "nws": {
-            "value": 12,
+            "value": 10,
             "weight": 0.2704,
             "bias": null
           }
         },
         "cloud_cover": {
           "om_gfs": {
-            "value": 95,
-            "weight": 0.3051,
+            "value": 80,
+            "weight": 0.305,
             "bias": null
           },
           "om_ecmwf": {
-            "value": 93,
-            "weight": 0.365,
+            "value": 70,
+            "weight": 0.3653,
             "bias": null
           },
           "om_icon": {
-            "value": 97,
-            "weight": 0.3299,
+            "value": 78,
+            "weight": 0.3297,
+            "bias": null
+          }
+        }
+      },
+      "training_sample_counts": {
+        "high": {
+          "om_gfs": 217,
+          "om_ecmwf": 217,
+          "om_icon": 216,
+          "nws": 218
+        },
+        "low": {
+          "om_gfs": 217,
+          "om_ecmwf": 217,
+          "om_icon": 216,
+          "nws": 218
+        },
+        "precip_amount": {
+          "om_gfs": 217,
+          "om_ecmwf": 217,
+          "om_icon": 216,
+          "nws": 0
+        },
+        "precip_prob": {
+          "om_gfs": 217,
+          "om_ecmwf": 217,
+          "om_icon": 215,
+          "nws": 218
+        },
+        "cloud_cover": {
+          "om_gfs": 217,
+          "om_ecmwf": 217,
+          "om_icon": 216,
+          "nws": 0
+        }
+      },
+      "precip_prob_experimental": true,
+      "high": 42,
+      "low": 28,
+      "precip_amount": 0.08,
+      "precip_prob": 8,
+      "cloud_cover": 76
+    },
+    {
+      "variant": "v3_biasskill_enh",
+      "method": "skill_bias",
+      "source_group": "enhanced",
+      "engine_version": "forecast_engine/1.3.0",
+      "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
+      "issuance_id": "86d87fd1-104d-4968-9667-ec531c7ed8c3",
+      "issued_at": "2026-12-30T08:53:18.515537-05:00",
+      "training_window_end": "2026-12-29",
+      "logged_date": "2026-12-30",
+      "target_date": "2027-01-03",
+      "lead_days": 4,
+      "inputs": {
+        "high": {
+          "om_gfs": {
+            "value": 42,
+            "weight": 0.2431,
+            "bias": -1.2314814814814814
+          },
+          "om_ecmwf": {
+            "value": 39,
+            "weight": 0.2521,
+            "bias": -0.5
+          },
+          "om_icon": {
+            "value": 40,
+            "weight": 0.2441,
+            "bias": -0.3953488372093023
+          },
+          "nws": {
+            "value": 45,
+            "weight": 0.2607,
+            "bias": 0.7339449541284404
+          }
+        },
+        "low": {
+          "om_gfs": {
+            "value": 29,
+            "weight": 0.2637,
+            "bias": 1.9675925925925926
+          },
+          "om_ecmwf": {
+            "value": 27,
+            "weight": 0.2544,
+            "bias": 2.939814814814815
+          },
+          "om_icon": {
+            "value": 30,
+            "weight": 0.2332,
+            "bias": 3.474418604651163
+          },
+          "nws": {
+            "value": 34,
+            "weight": 0.2487,
+            "bias": 1.3944954128440368
+          }
+        },
+        "precip_amount": {
+          "om_gfs": {
+            "value": 0.0,
+            "weight": 0.3281,
+            "bias": -0.06023148148148149
+          },
+          "om_ecmwf": {
+            "value": 0.0,
+            "weight": 0.3403,
+            "bias": -0.07472222222222225
+          },
+          "om_icon": {
+            "value": 0.0,
+            "weight": 0.3316,
+            "bias": -0.08381395348837213
+          }
+        },
+        "precip_prob": {
+          "om_gfs": {
+            "value": 9,
+            "weight": 0.2503,
+            "bias": null
+          },
+          "om_ecmwf": {
+            "value": 0,
+            "weight": 0.2597,
+            "bias": null
+          },
+          "om_icon": {
+            "value": 1,
+            "weight": 0.2369,
+            "bias": null
+          },
+          "nws": {
+            "value": 5,
+            "weight": 0.2531,
+            "bias": null
+          }
+        },
+        "cloud_cover": {
+          "om_gfs": {
+            "value": 69,
+            "weight": 0.3061,
+            "bias": null
+          },
+          "om_ecmwf": {
+            "value": 56,
+            "weight": 0.3687,
+            "bias": null
+          },
+          "om_icon": {
+            "value": 80,
+            "weight": 0.3252,
             "bias": null
           }
         }
@@ -625,13 +778,13 @@
           "om_gfs": 216,
           "om_ecmwf": 216,
           "om_icon": 215,
-          "nws": 217
+          "nws": 218
         },
         "low": {
           "om_gfs": 216,
           "om_ecmwf": 216,
           "om_icon": 215,
-          "nws": 217
+          "nws": 218
         },
         "precip_amount": {
           "om_gfs": 216,
@@ -643,7 +796,7 @@
           "om_gfs": 216,
           "om_ecmwf": 216,
           "om_icon": 214,
-          "nws": 217
+          "nws": 218
         },
         "cloud_cover": {
           "om_gfs": 216,
@@ -653,10 +806,424 @@
         }
       },
       "precip_prob_experimental": true,
-      "high": 43,
-      "low": 29,
-      "precip_amount": 0.08,
-      "precip_prob": 13,
+      "high": 42,
+      "low": 28,
+      "precip_amount": 0.07,
+      "precip_prob": 4,
+      "cloud_cover": 68
+    },
+    {
+      "variant": "v3_biasskill_enh",
+      "method": "skill_bias",
+      "source_group": "enhanced",
+      "engine_version": "forecast_engine/1.3.0",
+      "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
+      "issuance_id": "2972aa78-d389-4b34-b495-c66ee212387e",
+      "issued_at": "2026-12-30T08:53:18.515537-05:00",
+      "training_window_end": "2026-12-29",
+      "logged_date": "2026-12-30",
+      "target_date": "2027-01-04",
+      "lead_days": 5,
+      "inputs": {
+        "high": {
+          "om_gfs": {
+            "value": 39,
+            "weight": 0.2355,
+            "bias": -1.5488372093023255
+          },
+          "om_ecmwf": {
+            "value": 43,
+            "weight": 0.259,
+            "bias": -0.34418604651162793
+          },
+          "om_icon": {
+            "value": 45,
+            "weight": 0.2439,
+            "bias": -0.397196261682243
+          },
+          "nws": {
+            "value": 48,
+            "weight": 0.2616,
+            "bias": 0.6342592592592593
+          }
+        },
+        "low": {
+          "om_gfs": {
+            "value": 31,
+            "weight": 0.2557,
+            "bias": 2.2093023255813953
+          },
+          "om_ecmwf": {
+            "value": 32,
+            "weight": 0.2521,
+            "bias": 3.027906976744186
+          },
+          "om_icon": {
+            "value": 32,
+            "weight": 0.2384,
+            "bias": 3.378504672897196
+          },
+          "nws": {
+            "value": 38,
+            "weight": 0.2538,
+            "bias": 1.412037037037037
+          }
+        },
+        "precip_amount": {
+          "om_gfs": {
+            "value": 0.11,
+            "weight": 0.3378,
+            "bias": -0.08186046511627908
+          },
+          "om_ecmwf": {
+            "value": 0.17,
+            "weight": 0.3248,
+            "bias": -0.0839069767441861
+          },
+          "om_icon": {
+            "value": 0.12,
+            "weight": 0.3374,
+            "bias": -0.07579439252336448
+          }
+        },
+        "precip_prob": {
+          "om_gfs": {
+            "value": 55,
+            "weight": 0.2428,
+            "bias": null
+          },
+          "om_ecmwf": {
+            "value": 53,
+            "weight": 0.2586,
+            "bias": null
+          },
+          "om_icon": {
+            "value": 41,
+            "weight": 0.2476,
+            "bias": null
+          },
+          "nws": {
+            "value": 66,
+            "weight": 0.2509,
+            "bias": null
+          }
+        },
+        "cloud_cover": {
+          "om_gfs": {
+            "value": 94,
+            "weight": 0.2996,
+            "bias": null
+          },
+          "om_ecmwf": {
+            "value": 99,
+            "weight": 0.3581,
+            "bias": null
+          },
+          "om_icon": {
+            "value": 97,
+            "weight": 0.3423,
+            "bias": null
+          }
+        }
+      },
+      "training_sample_counts": {
+        "high": {
+          "om_gfs": 215,
+          "om_ecmwf": 215,
+          "om_icon": 214,
+          "nws": 216
+        },
+        "low": {
+          "om_gfs": 215,
+          "om_ecmwf": 215,
+          "om_icon": 214,
+          "nws": 216
+        },
+        "precip_amount": {
+          "om_gfs": 215,
+          "om_ecmwf": 215,
+          "om_icon": 214,
+          "nws": 0
+        },
+        "precip_prob": {
+          "om_gfs": 215,
+          "om_ecmwf": 215,
+          "om_icon": 211,
+          "nws": 216
+        },
+        "cloud_cover": {
+          "om_gfs": 215,
+          "om_ecmwf": 215,
+          "om_icon": 214,
+          "nws": 0
+        }
+      },
+      "precip_prob_experimental": true,
+      "high": 44,
+      "low": 31,
+      "precip_amount": 0.21,
+      "precip_prob": 54,
+      "cloud_cover": 97
+    },
+    {
+      "variant": "v3_biasskill_enh",
+      "method": "skill_bias",
+      "source_group": "enhanced",
+      "engine_version": "forecast_engine/1.3.0",
+      "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
+      "issuance_id": "65267d64-f030-42a2-8c66-3495cb703a42",
+      "issued_at": "2026-12-30T08:53:18.515537-05:00",
+      "training_window_end": "2026-12-29",
+      "logged_date": "2026-12-30",
+      "target_date": "2027-01-05",
+      "lead_days": 6,
+      "inputs": {
+        "high": {
+          "om_gfs": {
+            "value": 45,
+            "weight": 0.2251,
+            "bias": -1.925233644859813
+          },
+          "om_ecmwf": {
+            "value": 50,
+            "weight": 0.252,
+            "bias": -0.8925233644859814
+          },
+          "om_icon": {
+            "value": 51,
+            "weight": 0.2477,
+            "bias": -0.4326923076923077
+          },
+          "nws": {
+            "value": 50,
+            "weight": 0.2753,
+            "bias": 0.4
+          }
+        },
+        "low": {
+          "om_gfs": {
+            "value": 36,
+            "weight": 0.2427,
+            "bias": 2.2476635514018692
+          },
+          "om_ecmwf": {
+            "value": 40,
+            "weight": 0.2491,
+            "bias": 2.9345794392523366
+          },
+          "om_icon": {
+            "value": 44,
+            "weight": 0.2391,
+            "bias": 3.644230769230769
+          },
+          "nws": {
+            "value": 39,
+            "weight": 0.2691,
+            "bias": 1.4929577464788732
+          }
+        },
+        "precip_amount": {
+          "om_gfs": {
+            "value": 0.14,
+            "weight": 0.3365,
+            "bias": -0.1009813084112149
+          },
+          "om_ecmwf": {
+            "value": 0.03,
+            "weight": 0.3282,
+            "bias": -0.06415887850467293
+          },
+          "om_icon": {
+            "value": 0.26,
+            "weight": 0.3353,
+            "bias": -0.09331730769230774
+          }
+        },
+        "precip_prob": {
+          "om_gfs": {
+            "value": 36,
+            "weight": 0.2472,
+            "bias": null
+          },
+          "om_ecmwf": {
+            "value": 26,
+            "weight": 0.2648,
+            "bias": null
+          },
+          "om_icon": {
+            "value": 40,
+            "weight": 0.2395,
+            "bias": null
+          },
+          "nws": {
+            "value": 29,
+            "weight": 0.2485,
+            "bias": null
+          }
+        },
+        "cloud_cover": {
+          "om_gfs": {
+            "value": 100,
+            "weight": 0.3215,
+            "bias": null
+          },
+          "om_ecmwf": {
+            "value": 100,
+            "weight": 0.3356,
+            "bias": null
+          },
+          "om_icon": {
+            "value": 99,
+            "weight": 0.3428,
+            "bias": null
+          }
+        }
+      },
+      "training_sample_counts": {
+        "high": {
+          "om_gfs": 214,
+          "om_ecmwf": 214,
+          "om_icon": 208,
+          "nws": 215
+        },
+        "low": {
+          "om_gfs": 214,
+          "om_ecmwf": 214,
+          "om_icon": 208,
+          "nws": 213
+        },
+        "precip_amount": {
+          "om_gfs": 214,
+          "om_ecmwf": 214,
+          "om_icon": 208,
+          "nws": 0
+        },
+        "precip_prob": {
+          "om_gfs": 214,
+          "om_ecmwf": 214,
+          "om_icon": 204,
+          "nws": 215
+        },
+        "cloud_cover": {
+          "om_gfs": 214,
+          "om_ecmwf": 214,
+          "om_icon": 208,
+          "nws": 0
+        }
+      },
+      "precip_prob_experimental": true,
+      "high": 50,
+      "low": 37,
+      "precip_amount": 0.23,
+      "precip_prob": 33,
+      "cloud_cover": 100
+    },
+    {
+      "variant": "v3_biasskill_enh",
+      "method": "skill_bias",
+      "source_group": "enhanced",
+      "engine_version": "forecast_engine/1.3.0",
+      "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
+      "issuance_id": "1403dbda-2c36-4bb8-a7c1-fc8285c9c624",
+      "issued_at": "2026-12-30T08:53:18.515537-05:00",
+      "training_window_end": "2026-12-29",
+      "logged_date": "2026-12-30",
+      "target_date": "2027-01-06",
+      "lead_days": 7,
+      "inputs": {
+        "high": {
+          "om_gfs": {
+            "value": 48,
+            "weight": 0.4629,
+            "bias": -2.2347417840375585
+          },
+          "om_ecmwf": {
+            "value": 50,
+            "weight": 0.5371,
+            "bias": -1.295774647887324
+          }
+        },
+        "low": {
+          "om_gfs": {
+            "value": 42,
+            "weight": 0.4976,
+            "bias": 2.211267605633803
+          },
+          "om_ecmwf": {
+            "value": 40,
+            "weight": 0.5024,
+            "bias": 3.084507042253521
+          }
+        },
+        "precip_amount": {
+          "om_gfs": {
+            "value": 0.13,
+            "weight": 0.5045,
+            "bias": -0.0969014084507042
+          },
+          "om_ecmwf": {
+            "value": 0.0,
+            "weight": 0.4955,
+            "bias": -0.05117370892018783
+          }
+        },
+        "precip_prob": {
+          "om_gfs": {
+            "value": 43,
+            "weight": 0.4761,
+            "bias": null
+          },
+          "om_ecmwf": {
+            "value": 27,
+            "weight": 0.5239,
+            "bias": null
+          }
+        },
+        "cloud_cover": {
+          "om_gfs": {
+            "value": 98,
+            "weight": 0.4976,
+            "bias": null
+          },
+          "om_ecmwf": {
+            "value": 92,
+            "weight": 0.5024,
+            "bias": null
+          }
+        }
+      },
+      "training_sample_counts": {
+        "high": {
+          "om_gfs": 213,
+          "om_ecmwf": 213,
+          "om_icon": 2
+        },
+        "low": {
+          "om_gfs": 213,
+          "om_ecmwf": 213,
+          "om_icon": 2
+        },
+        "precip_amount": {
+          "om_gfs": 213,
+          "om_ecmwf": 213,
+          "om_icon": 2
+        },
+        "precip_prob": {
+          "om_gfs": 213,
+          "om_ecmwf": 213,
+          "om_icon": 0
+        },
+        "cloud_cover": {
+          "om_gfs": 213,
+          "om_ecmwf": 213,
+          "om_icon": 2
+        }
+      },
+      "precip_prob_experimental": true,
+      "high": 51,
+      "low": 38,
+      "precip_amount": 0.14,
+      "precip_prob": 35,
       "cloud_cover": 95
     },
     {
@@ -665,674 +1232,107 @@
       "source_group": "enhanced",
       "engine_version": "forecast_engine/1.3.0",
       "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
-      "issuance_id": "21dc134a-10ac-4977-896e-17df9c38caa6",
-      "issued_at": "2026-12-29T09:44:11.097258-05:00",
-      "training_window_end": "2026-12-28",
-      "logged_date": "2026-12-29",
-      "target_date": "2027-01-02",
-      "lead_days": 4,
-      "inputs": {
-        "high": {
-          "om_gfs": {
-            "value": 46,
-            "weight": 0.243,
-            "bias": -1.2511627906976743
-          },
-          "om_ecmwf": {
-            "value": 40,
-            "weight": 0.2514,
-            "bias": -0.49767441860465117
-          },
-          "om_icon": {
-            "value": 39,
-            "weight": 0.244,
-            "bias": -0.411214953271028
-          },
-          "nws": {
-            "value": 42,
-            "weight": 0.2616,
-            "bias": 0.7096774193548387
-          }
-        },
-        "low": {
-          "om_gfs": {
-            "value": 38,
-            "weight": 0.2634,
-            "bias": 1.9813953488372094
-          },
-          "om_ecmwf": {
-            "value": 31,
-            "weight": 0.2547,
-            "bias": 2.9674418604651165
-          },
-          "om_icon": {
-            "value": 30,
-            "weight": 0.2332,
-            "bias": 3.4813084112149535
-          },
-          "nws": {
-            "value": 29,
-            "weight": 0.2487,
-            "bias": 1.4101382488479262
-          }
-        },
-        "precip_amount": {
-          "om_gfs": {
-            "value": 0.01,
-            "weight": 0.328,
-            "bias": -0.06051162790697675
-          },
-          "om_ecmwf": {
-            "value": 0.04,
-            "weight": 0.3403,
-            "bias": -0.07506976744186049
-          },
-          "om_icon": {
-            "value": 0.0,
-            "weight": 0.3316,
-            "bias": -0.08420560747663554
-          }
-        },
-        "precip_prob": {
-          "om_gfs": {
-            "value": 6,
-            "weight": 0.2503,
-            "bias": null
-          },
-          "om_ecmwf": {
-            "value": 4,
-            "weight": 0.2597,
-            "bias": null
-          },
-          "om_icon": {
-            "value": 6,
-            "weight": 0.2369,
-            "bias": null
-          },
-          "nws": {
-            "value": 9,
-            "weight": 0.2531,
-            "bias": null
-          }
-        },
-        "cloud_cover": {
-          "om_gfs": {
-            "value": 100,
-            "weight": 0.3059,
-            "bias": null
-          },
-          "om_ecmwf": {
-            "value": 84,
-            "weight": 0.3689,
-            "bias": null
-          },
-          "om_icon": {
-            "value": 83,
-            "weight": 0.3252,
-            "bias": null
-          }
-        }
-      },
-      "training_sample_counts": {
-        "high": {
-          "om_gfs": 215,
-          "om_ecmwf": 215,
-          "om_icon": 214,
-          "nws": 217
-        },
-        "low": {
-          "om_gfs": 215,
-          "om_ecmwf": 215,
-          "om_icon": 214,
-          "nws": 217
-        },
-        "precip_amount": {
-          "om_gfs": 215,
-          "om_ecmwf": 215,
-          "om_icon": 214,
-          "nws": 0
-        },
-        "precip_prob": {
-          "om_gfs": 215,
-          "om_ecmwf": 215,
-          "om_icon": 213,
-          "nws": 217
-        },
-        "cloud_cover": {
-          "om_gfs": 215,
-          "om_ecmwf": 215,
-          "om_icon": 214,
-          "nws": 0
-        }
-      },
-      "precip_prob_experimental": true,
-      "high": 42,
-      "low": 30,
-      "precip_amount": 0.09,
-      "precip_prob": 6,
-      "cloud_cover": 89
-    },
-    {
-      "variant": "v3_biasskill_enh",
-      "method": "skill_bias",
-      "source_group": "enhanced",
-      "engine_version": "forecast_engine/1.3.0",
-      "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
-      "issuance_id": "6286627b-d2d6-4010-a9d7-54f491ddab2d",
-      "issued_at": "2026-12-29T09:44:11.097258-05:00",
-      "training_window_end": "2026-12-28",
-      "logged_date": "2026-12-29",
-      "target_date": "2027-01-03",
-      "lead_days": 5,
-      "inputs": {
-        "high": {
-          "om_gfs": {
-            "value": 41,
-            "weight": 0.2352,
-            "bias": -1.5654205607476634
-          },
-          "om_ecmwf": {
-            "value": 42,
-            "weight": 0.2587,
-            "bias": -0.35514018691588783
-          },
-          "om_icon": {
-            "value": 33,
-            "weight": 0.2438,
-            "bias": -0.4131455399061033
-          },
-          "nws": {
-            "value": 43,
-            "weight": 0.2623,
-            "bias": 0.6139534883720931
-          }
-        },
-        "low": {
-          "om_gfs": {
-            "value": 31,
-            "weight": 0.2558,
-            "bias": 2.2289719626168223
-          },
-          "om_ecmwf": {
-            "value": 27,
-            "weight": 0.2519,
-            "bias": 3.046728971962617
-          },
-          "om_icon": {
-            "value": 27,
-            "weight": 0.2387,
-            "bias": 3.380281690140845
-          },
-          "nws": {
-            "value": 35,
-            "weight": 0.2536,
-            "bias": 1.4232558139534883
-          }
-        },
-        "precip_amount": {
-          "om_gfs": {
-            "value": 0.0,
-            "weight": 0.3378,
-            "bias": -0.08224299065420561
-          },
-          "om_ecmwf": {
-            "value": 0.0,
-            "weight": 0.3248,
-            "bias": -0.08429906542056079
-          },
-          "om_icon": {
-            "value": 0.0,
-            "weight": 0.3374,
-            "bias": -0.07619718309859155
-          }
-        },
-        "precip_prob": {
-          "om_gfs": {
-            "value": 8,
-            "weight": 0.2428,
-            "bias": null
-          },
-          "om_ecmwf": {
-            "value": 3,
-            "weight": 0.2586,
-            "bias": null
-          },
-          "om_icon": {
-            "value": 3,
-            "weight": 0.2478,
-            "bias": null
-          },
-          "nws": {
-            "value": 3,
-            "weight": 0.2509,
-            "bias": null
-          }
-        },
-        "cloud_cover": {
-          "om_gfs": {
-            "value": 72,
-            "weight": 0.2993,
-            "bias": null
-          },
-          "om_ecmwf": {
-            "value": 35,
-            "weight": 0.3581,
-            "bias": null
-          },
-          "om_icon": {
-            "value": 60,
-            "weight": 0.3426,
-            "bias": null
-          }
-        }
-      },
-      "training_sample_counts": {
-        "high": {
-          "om_gfs": 214,
-          "om_ecmwf": 214,
-          "om_icon": 213,
-          "nws": 215
-        },
-        "low": {
-          "om_gfs": 214,
-          "om_ecmwf": 214,
-          "om_icon": 213,
-          "nws": 215
-        },
-        "precip_amount": {
-          "om_gfs": 214,
-          "om_ecmwf": 214,
-          "om_icon": 213,
-          "nws": 0
-        },
-        "precip_prob": {
-          "om_gfs": 214,
-          "om_ecmwf": 214,
-          "om_icon": 210,
-          "nws": 215
-        },
-        "cloud_cover": {
-          "om_gfs": 214,
-          "om_ecmwf": 214,
-          "om_icon": 213,
-          "nws": 0
-        }
-      },
-      "precip_prob_experimental": true,
-      "high": 40,
-      "low": 28,
-      "precip_amount": 0.08,
-      "precip_prob": 4,
-      "cloud_cover": 55
-    },
-    {
-      "variant": "v3_biasskill_enh",
-      "method": "skill_bias",
-      "source_group": "enhanced",
-      "engine_version": "forecast_engine/1.3.0",
-      "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
-      "issuance_id": "1ad09844-f24d-42e8-9e42-8d9128813d7d",
-      "issued_at": "2026-12-29T09:44:11.097258-05:00",
-      "training_window_end": "2026-12-28",
-      "logged_date": "2026-12-29",
-      "target_date": "2027-01-04",
-      "lead_days": 6,
-      "inputs": {
-        "high": {
-          "om_gfs": {
-            "value": 37,
-            "weight": 0.2253,
-            "bias": -1.9624413145539905
-          },
-          "om_ecmwf": {
-            "value": 40,
-            "weight": 0.2521,
-            "bias": -0.92018779342723
-          },
-          "om_icon": {
-            "value": 34,
-            "weight": 0.2476,
-            "bias": -0.45410628019323673
-          },
-          "nws": {
-            "value": 47,
-            "weight": 0.275,
-            "bias": 0.3878504672897196
-          }
-        },
-        "low": {
-          "om_gfs": {
-            "value": 34,
-            "weight": 0.2427,
-            "bias": 2.248826291079812
-          },
-          "om_ecmwf": {
-            "value": 28,
-            "weight": 0.2489,
-            "bias": 2.9530516431924885
-          },
-          "om_icon": {
-            "value": 25,
-            "weight": 0.2391,
-            "bias": 3.652173913043478
-          },
-          "nws": {
-            "value": 38,
-            "weight": 0.2694,
-            "bias": 1.5141509433962264
-          }
-        },
-        "precip_amount": {
-          "om_gfs": {
-            "value": 0.55,
-            "weight": 0.3365,
-            "bias": -0.1014553990610328
-          },
-          "om_ecmwf": {
-            "value": 0.0,
-            "weight": 0.3282,
-            "bias": -0.06446009389671364
-          },
-          "om_icon": {
-            "value": 0.0,
-            "weight": 0.3353,
-            "bias": -0.09376811594202904
-          }
-        },
-        "precip_prob": {
-          "om_gfs": {
-            "value": 45,
-            "weight": 0.247,
-            "bias": null
-          },
-          "om_ecmwf": {
-            "value": 45,
-            "weight": 0.2645,
-            "bias": null
-          },
-          "om_icon": {
-            "value": 27,
-            "weight": 0.2402,
-            "bias": null
-          },
-          "nws": {
-            "value": 52,
-            "weight": 0.2483,
-            "bias": null
-          }
-        },
-        "cloud_cover": {
-          "om_gfs": {
-            "value": 100,
-            "weight": 0.3213,
-            "bias": null
-          },
-          "om_ecmwf": {
-            "value": 98,
-            "weight": 0.3367,
-            "bias": null
-          },
-          "om_icon": {
-            "value": 30,
-            "weight": 0.342,
-            "bias": null
-          }
-        }
-      },
-      "training_sample_counts": {
-        "high": {
-          "om_gfs": 213,
-          "om_ecmwf": 213,
-          "om_icon": 207,
-          "nws": 214
-        },
-        "low": {
-          "om_gfs": 213,
-          "om_ecmwf": 213,
-          "om_icon": 207,
-          "nws": 212
-        },
-        "precip_amount": {
-          "om_gfs": 213,
-          "om_ecmwf": 213,
-          "om_icon": 207,
-          "nws": 0
-        },
-        "precip_prob": {
-          "om_gfs": 213,
-          "om_ecmwf": 213,
-          "om_icon": 204,
-          "nws": 214
-        },
-        "cloud_cover": {
-          "om_gfs": 213,
-          "om_ecmwf": 213,
-          "om_icon": 207,
-          "nws": 0
-        }
-      },
-      "precip_prob_experimental": true,
-      "high": 40,
-      "low": 29,
-      "precip_amount": 0.27,
-      "precip_prob": 42,
-      "cloud_cover": 75
-    },
-    {
-      "variant": "v3_biasskill_enh",
-      "method": "skill_bias",
-      "source_group": "enhanced",
-      "engine_version": "forecast_engine/1.3.0",
-      "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
-      "issuance_id": "b9b615db-6480-493c-bc3d-9ca623afa5a1",
-      "issued_at": "2026-12-29T09:44:11.097258-05:00",
-      "training_window_end": "2026-12-28",
-      "logged_date": "2026-12-29",
-      "target_date": "2027-01-05",
-      "lead_days": 7,
-      "inputs": {
-        "high": {
-          "om_gfs": {
-            "value": 37,
-            "weight": 0.4618,
-            "bias": -2.2452830188679247
-          },
-          "om_ecmwf": {
-            "value": 51,
-            "weight": 0.5382,
-            "bias": -1.3254716981132075
-          }
-        },
-        "low": {
-          "om_gfs": {
-            "value": 30,
-            "weight": 0.4972,
-            "bias": 2.231132075471698
-          },
-          "om_ecmwf": {
-            "value": 36,
-            "weight": 0.5028,
-            "bias": 3.1179245283018866
-          }
-        },
-        "precip_amount": {
-          "om_gfs": {
-            "value": 0.02,
-            "weight": 0.5045,
-            "bias": -0.09735849056603772
-          },
-          "om_ecmwf": {
-            "value": 0.01,
-            "weight": 0.4955,
-            "bias": -0.05141509433962268
-          }
-        },
-        "precip_prob": {
-          "om_gfs": {
-            "value": 45,
-            "weight": 0.4761,
-            "bias": null
-          },
-          "om_ecmwf": {
-            "value": 37,
-            "weight": 0.5239,
-            "bias": null
-          }
-        },
-        "cloud_cover": {
-          "om_gfs": {
-            "value": 100,
-            "weight": 0.4996,
-            "bias": null
-          },
-          "om_ecmwf": {
-            "value": 98,
-            "weight": 0.5004,
-            "bias": null
-          }
-        }
-      },
-      "training_sample_counts": {
-        "high": {
-          "om_gfs": 212,
-          "om_ecmwf": 212,
-          "om_icon": 2
-        },
-        "low": {
-          "om_gfs": 212,
-          "om_ecmwf": 212,
-          "om_icon": 2
-        },
-        "precip_amount": {
-          "om_gfs": 212,
-          "om_ecmwf": 212,
-          "om_icon": 2
-        },
-        "precip_prob": {
-          "om_gfs": 212,
-          "om_ecmwf": 212,
-          "om_icon": 0
-        },
-        "cloud_cover": {
-          "om_gfs": 212,
-          "om_ecmwf": 212,
-          "om_icon": 2
-        }
-      },
-      "precip_prob_experimental": true,
-      "high": 46,
-      "low": 30,
-      "precip_amount": 0.09,
-      "precip_prob": 41,
-      "cloud_cover": 99
-    },
-    {
-      "variant": "v3_biasskill_enh",
-      "method": "skill_bias",
-      "source_group": "enhanced",
-      "engine_version": "forecast_engine/1.3.0",
-      "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
-      "issuance_id": "108a7034-aa80-4ebe-966e-ae4c037080f8",
-      "issued_at": "2026-12-29T09:44:11.097258-05:00",
-      "training_window_end": "2026-12-28",
-      "logged_date": "2026-12-29",
-      "target_date": "2027-01-06",
+      "issuance_id": "c790e736-ac50-4617-b583-05ea37db691a",
+      "issued_at": "2026-12-30T08:53:18.515537-05:00",
+      "training_window_end": "2026-12-29",
+      "logged_date": "2026-12-30",
+      "target_date": "2027-01-07",
       "lead_days": 8,
       "inputs": {
         "high": {
           "om_gfs": {
-            "value": 33,
-            "weight": 0.4797,
-            "bias": -2.5829383886255926
+            "value": 46,
+            "weight": 0.479,
+            "bias": -2.542452830188679
           },
           "om_ecmwf": {
-            "value": 47,
-            "weight": 0.5203,
-            "bias": -1.838862559241706
+            "value": 46,
+            "weight": 0.521,
+            "bias": -1.820754716981132
           }
         },
         "low": {
           "om_gfs": {
-            "value": 27,
+            "value": 38,
             "weight": 0.4914,
-            "bias": 1.6445497630331753
+            "bias": 1.6415094339622642
           },
           "om_ecmwf": {
             "value": 36,
             "weight": 0.5086,
-            "bias": 2.748815165876777
+            "bias": 2.731132075471698
           }
         },
         "precip_amount": {
           "om_gfs": {
-            "value": 0.02,
+            "value": 0.15,
             "weight": 0.5057,
-            "bias": -0.10924170616113743
+            "bias": -0.10867924528301885
           },
           "om_ecmwf": {
             "value": 0.02,
             "weight": 0.4943,
-            "bias": -0.0704739336492891
+            "bias": -0.07014150943396226
           }
         },
         "precip_prob": {
           "om_gfs": {
-            "value": 39,
+            "value": 44,
             "weight": 0.482,
             "bias": null
           },
           "om_ecmwf": {
-            "value": 29,
+            "value": 27,
             "weight": 0.518,
             "bias": null
           }
         },
         "cloud_cover": {
           "om_gfs": {
-            "value": 99,
-            "weight": 0.4842,
+            "value": 98,
+            "weight": 0.4845,
             "bias": null
           },
           "om_ecmwf": {
-            "value": 80,
-            "weight": 0.5158,
+            "value": 96,
+            "weight": 0.5155,
             "bias": null
           }
         }
       },
       "training_sample_counts": {
         "high": {
-          "om_gfs": 211,
-          "om_ecmwf": 211,
+          "om_gfs": 212,
+          "om_ecmwf": 212,
           "om_icon": 2
         },
         "low": {
-          "om_gfs": 211,
-          "om_ecmwf": 211,
+          "om_gfs": 212,
+          "om_ecmwf": 212,
           "om_icon": 2
         },
         "precip_amount": {
-          "om_gfs": 211,
-          "om_ecmwf": 211,
+          "om_gfs": 212,
+          "om_ecmwf": 212,
           "om_icon": 2
         },
         "precip_prob": {
-          "om_gfs": 211,
-          "om_ecmwf": 211,
+          "om_gfs": 212,
+          "om_ecmwf": 212,
           "om_icon": 0
         },
         "cloud_cover": {
-          "om_gfs": 211,
-          "om_ecmwf": 211,
+          "om_gfs": 212,
+          "om_ecmwf": 212,
           "om_icon": 2
         }
       },
       "precip_prob_experimental": true,
-      "high": 42,
-      "low": 29,
-      "precip_amount": 0.11,
-      "precip_prob": 34,
-      "cloud_cover": 89
+      "high": 48,
+      "low": 35,
+      "precip_amount": 0.18,
+      "precip_prob": 35,
+      "cloud_cover": 97
     },
     {
       "variant": "v3_biasskill_enh",
@@ -1340,107 +1340,107 @@
       "source_group": "enhanced",
       "engine_version": "forecast_engine/1.3.0",
       "algorithm_version": "skill-shrunk-prior-biascorr/1.0",
-      "issuance_id": "7b755e19-783c-4018-abbf-eaa808ad0929",
-      "issued_at": "2026-12-29T09:44:11.097258-05:00",
-      "training_window_end": "2026-12-28",
-      "logged_date": "2026-12-29",
-      "target_date": "2027-01-07",
+      "issuance_id": "3bd7ae8d-1769-426d-b5d0-c96b41f2dba6",
+      "issued_at": "2026-12-30T08:53:18.515537-05:00",
+      "training_window_end": "2026-12-29",
+      "logged_date": "2026-12-30",
+      "target_date": "2027-01-08",
       "lead_days": 9,
       "inputs": {
         "high": {
           "om_gfs": {
-            "value": 33,
-            "weight": 0.4905,
-            "bias": -1.957142857142857
+            "value": 52,
+            "weight": 0.4894,
+            "bias": -1.914691943127962
           },
           "om_ecmwf": {
-            "value": 48,
-            "weight": 0.5095,
-            "bias": -1.8
+            "value": 40,
+            "weight": 0.5106,
+            "bias": -1.7867298578199051
           }
         },
         "low": {
           "om_gfs": {
-            "value": 28,
+            "value": 44,
             "weight": 0.5061,
-            "bias": 1.776190476190476
+            "bias": 1.7772511848341233
           },
           "om_ecmwf": {
-            "value": 30,
+            "value": 33,
             "weight": 0.4939,
-            "bias": 2.6666666666666665
+            "bias": 2.6445497630331753
           }
         },
         "precip_amount": {
           "om_gfs": {
-            "value": 0.19,
+            "value": 0.01,
             "weight": 0.5059,
-            "bias": -0.10623809523809527
+            "bias": -0.10554502369668249
           },
           "om_ecmwf": {
-            "value": 0.0,
+            "value": 0.01,
             "weight": 0.4941,
-            "bias": -0.10119047619047612
+            "bias": -0.10052132701421794
           }
         },
         "precip_prob": {
           "om_gfs": {
-            "value": 39,
-            "weight": 0.4784,
+            "value": 27,
+            "weight": 0.4785,
             "bias": null
           },
           "om_ecmwf": {
-            "value": 43,
-            "weight": 0.5216,
+            "value": 16,
+            "weight": 0.5215,
             "bias": null
           }
         },
         "cloud_cover": {
           "om_gfs": {
             "value": 100,
-            "weight": 0.5189,
+            "weight": 0.5192,
             "bias": null
           },
           "om_ecmwf": {
-            "value": 53,
-            "weight": 0.4811,
+            "value": 100,
+            "weight": 0.4808,
             "bias": null
           }
         }
       },
       "training_sample_counts": {
         "high": {
-          "om_gfs": 210,
-          "om_ecmwf": 210,
+          "om_gfs": 211,
+          "om_ecmwf": 211,
           "om_icon": 1
         },
         "low": {
-          "om_gfs": 210,
-          "om_ecmwf": 210,
+          "om_gfs": 211,
+          "om_ecmwf": 211,
           "om_icon": 1
         },
         "precip_amount": {
-          "om_gfs": 210,
-          "om_ecmwf": 210,
+          "om_gfs": 211,
+          "om_ecmwf": 211,
           "om_icon": 1
         },
         "precip_prob": {
-          "om_gfs": 210,
-          "om_ecmwf": 209,
+          "om_gfs": 211,
+          "om_ecmwf": 210,
           "om_icon": 0
         },
         "cloud_cover": {
-          "om_gfs": 210,
-          "om_ecmwf": 210,
+          "om_gfs": 211,
+          "om_ecmwf": 211,
           "om_icon": 1
         }
       },
       "precip_prob_experimental": true,
-      "high": 43,
-      "low": 27,
-      "precip_amount": 0.2,
-      "precip_prob": 41,
-      "cloud_cover": 77
+      "high": 48,
+      "low": 36,
+      "precip_amount": 0.11,
+      "precip_prob": 21,
+      "cloud_cover": 100
     }
   ]
 }
